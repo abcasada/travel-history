@@ -181,10 +181,10 @@ Frontend conventions: [docs/design/frontend-patterns.md](docs/design/frontend-pa
 - D-109 No trip becomes public before T37: 422 on create, edit, bulk; services refuse it everywhere else
 - D-110 e2e leftovers: dev copy and `e2e_cleanup` remove E2E persons, e2e tags and SYNTHETIC trip-sheet batches (by workbook title); raw files kept
 - D-111 Base digests refreshed; builds run `apt-get upgrade` (Debian security updates); CPU smoke passed (amends D-78)
+- D-112 Boundaries + offline reverse geocoding: Natural Earth v5.1.2 (commit + SHA-256) and Census 2025 counties (URL + SHA-256), upsert by `ne_id`/GEOID, polygons repaired; "near <town>, <its state>, <its country>" within 25 km by distance / log population
 - D-120 After the hourly re-check's 401 the SPA goes straight to sign-in and back to the same page, at most once a minute per tab; other 401s keep the Sign in screen
 - D-121 Lane builds tag every image `lane-<item>` (backup included); the main checkout's tags and rendered config unchanged (amends D-98)
 - D-122 After the hourly re-check falls due, writes still land for a grace of the interval (at most an hour) and reads start the sign-in with the session kept; past it every request ends the session. Removal from travel-users: reads end within 1 h, writes within 2 h (amends D-108, D-120)
-- D-107 Boundaries + offline reverse geocoding: Natural Earth v5.1.2 (commit + SHA-256) and Census 2025 counties (URL + SHA-256), upsert by `ne_id`/GEOID, polygons repaired; "near <town>, <its state>, <its country>" within 25 km by distance / log population
 
 ## 25. Open questions (for Adam, answer whenever — nothing is blocked on these)
 
