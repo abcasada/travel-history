@@ -110,10 +110,10 @@ Tiers: [M] builder-medium, [H] builder-high, [X] builder-xhigh, [R] reviewer-xhi
     - Status: done (2026-11-19, synthetic data; Adam's spreadsheet not yet provided)
 11. **[M] T14 + T15:** flights on the map, grouping into trips, and dedupe against Timeline. ← my flights become viewable
     - Footprint: `flights` (grouping), `trips` (trips and legs from flights), `history` (dedupe against FLYING segments), fe:map (flight arcs), fe:flights (new: grouping review). Flags: api, migrations (?).
-    - Status: todo
+    - Status: done (2026-12-06; D-123; synthetic data until Adam's spreadsheet)
 12. **[M] T10:** coverage report, without the trip comparison.
     - Footprint: `history` (coverage report), `core.jobs` (daily job), `tracking` (?), fe:history (bake-off page). Flags: api, migrations (?).
-    - Status: todo
+    - Status: in progress (2026-12-06, lane 1)
     - **→ Review pause A:** history, flights, and tracking are live. I'll try them.
 13. **[H] The rest of T18:** tags, stops, notes, media, tracks, the routes listing, bulk edit, duplicates/join/merge, leg reorder and list filters. Make sure a removed participant can no longer edit or delete their notes and tracks, matching the leg rule from item 6. Apply Adam's answer to Q-16.
     - Status: done (2026-11-19)
@@ -623,3 +623,4 @@ Nature: mech = mechanical, mod = moderate, hard. Size is S/M/L/XL with approxima
 - 2026-11-24: milestone check: full suite `./dev test` 2776 + 193 passed on main 0674b52.
 - 2026-12-06 (autonomous run, docs/autonomous-run.md: no backend freeze, review pauses don't block): 14a-1 and 21b rebased and merged (`./dev test-quick` green after each; 21b: 2871 + 214 passed; OpenAPI unchanged by the rebase). `load_boundaries` run in dev (258 / 4,596 / 3,235 rows). Next: 11 ∥ 32a in lanes.
 - 2026-12-06: item 32a done and verified in lane 2, merged (`./dev test-quick` 2871 + 227 passed in the main checkout; e2e incl. the new PWA check green in the lane). D-130. Lane 2 takes 43e [H].
+- 2026-12-06: item 11 done and verified in lane 1, merged (`./dev test-quick` 2940 + 233 passed in the main checkout; e2e green in the lane; flights 0003–0004 applied in dev). D-123. Lane 1 takes 12.
