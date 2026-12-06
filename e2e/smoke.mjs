@@ -32,6 +32,8 @@ await notice.waitFor({ timeout: 10000 }).then(() => notice.click(), () => {});
 await page.getByRole("navigation", { name: "Tabs" }).getByRole("link", { name: "Me" }).click();
 await page.getByLabel("Layout").selectOption("desktop");
 await page.getByRole("link", { name: "Review" }).waitFor();
+// Back to the map home from the Me page (now in the desktop shell).
+await page.getByRole("link", { name: "Map", exact: true }).click();
 try {
   await page.locator("canvas.maplibregl-canvas").waitFor({ timeout: 20000 });
 } catch (e) {
