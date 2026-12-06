@@ -526,10 +526,10 @@ export interface GroupResultOut {
   trips_created: number;
 }
 
-export type Kind = typeof Kind[keyof typeof Kind];
+export type HomePeriodInKind = typeof HomePeriodInKind[keyof typeof HomePeriodInKind];
 
 
-export const Kind = {
+export const HomePeriodInKind = {
   home: 'home',
   long_stay: 'long_stay',
 } as const;
@@ -538,7 +538,7 @@ export interface HomePeriodIn {
   /** @maxLength 300 */
   address?: string;
   from_precision?: DatePrecision;
-  kind?: Kind;
+  kind?: HomePeriodInKind;
   /** @maxLength 100 */
   label?: string;
   lat?: number | null;
@@ -550,6 +550,32 @@ export interface HomePeriodIn {
   to_precision?: DatePrecision;
   valid_from?: string | null;
   valid_to?: string | null;
+}
+
+export type HomePeriodListParamsKind = typeof HomePeriodListParamsKind[keyof typeof HomePeriodListParamsKind] | null;
+
+
+export const HomePeriodListParamsKind = {
+  home: 'home',
+  long_stay: 'long_stay',
+} as const;
+
+export type HomePeriodListParamsStatusItem = typeof HomePeriodListParamsStatusItem[keyof typeof HomePeriodListParamsStatusItem];
+
+
+export const HomePeriodListParamsStatusItem = {
+  suggested: 'suggested',
+  confirmed: 'confirmed',
+  rejected: 'rejected',
+} as const;
+
+export interface HomePeriodListParams {
+  /** add other members' family-shared periods */
+  include_shared?: boolean;
+  kind?: HomePeriodListParamsKind;
+  person?: number | null;
+  /** repeat for any of; default suggested and confirmed */
+  status?: HomePeriodListParamsStatusItem[];
 }
 
 /**
@@ -583,6 +609,14 @@ export interface HomePeriodOut {
   valid_to: string | null;
 }
 
+export type HomePeriodPatchKind = typeof HomePeriodPatchKind[keyof typeof HomePeriodPatchKind] | null;
+
+
+export const HomePeriodPatchKind = {
+  home: 'home',
+  long_stay: 'long_stay',
+} as const;
+
 export type HomePeriodPatchStatus = typeof HomePeriodPatchStatus[keyof typeof HomePeriodPatchStatus] | null;
 
 
@@ -598,7 +632,7 @@ export const HomePeriodPatchStatus = {
 export interface HomePeriodPatch {
   address?: string | null;
   from_precision?: DatePrecision | null;
-  kind?: Kind | null;
+  kind?: HomePeriodPatchKind;
   label?: string | null;
   lat?: number | null;
   lon?: number | null;
@@ -623,6 +657,22 @@ export interface ImportBatchOut {
   status: string;
   summary: ImportBatchOutSummary;
 }
+
+export type Kind = typeof Kind[keyof typeof Kind];
+
+
+export const Kind = {
+  google_timeline: 'google_timeline',
+  flights_template: 'flights_template',
+  myflightradar24: 'myflightradar24',
+  flighty: 'flighty',
+  appintheair: 'appintheair',
+  tripit: 'tripit',
+  jetlog: 'jetlog',
+  byair: 'byair',
+  gpx: 'gpx',
+  trip_sheet: 'trip_sheet',
+} as const;
 
 export type TravelMode = typeof TravelMode[keyof typeof TravelMode];
 
@@ -775,24 +825,6 @@ export interface LegPatchIn {
   time_precision?: DatePrecision | null;
   /** a vehicle the caller can see */
   vehicle_id?: number | null;
-}
-
-export type ListParamsStatusItem = typeof ListParamsStatusItem[keyof typeof ListParamsStatusItem];
-
-
-export const ListParamsStatusItem = {
-  suggested: 'suggested',
-  confirmed: 'confirmed',
-  rejected: 'rejected',
-} as const;
-
-export interface ListParams {
-  /** add other members' family-shared periods */
-  include_shared?: boolean;
-  kind?: Kind | null;
-  person?: number | null;
-  /** repeat for any of; default suggested and confirmed */
-  status?: ListParamsStatusItem[];
 }
 
 export interface MapLegOut {
@@ -1809,7 +1841,7 @@ person?: number | null;
  * repeat for any of; default suggested and confirmed
  */
 status?: ListHomePeriodsStatusItem[];
-kind?: Kind | null;
+kind?: ListHomePeriodsKind;
 /**
  * add other members' family-shared periods
  */
@@ -1823,6 +1855,14 @@ export const ListHomePeriodsStatusItem = {
   suggested: 'suggested',
   confirmed: 'confirmed',
   rejected: 'rejected',
+} as const;
+
+export type ListHomePeriodsKind = typeof ListHomePeriodsKind[keyof typeof ListHomePeriodsKind] | null;
+
+
+export const ListHomePeriodsKind = {
+  home: 'home',
+  long_stay: 'long_stay',
 } as const;
 
 export type ListHomeSuggestionsParams = {

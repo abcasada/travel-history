@@ -12,6 +12,11 @@ Fold into NEXT.md at merge, then delete.
   client. Apply history 0016 in dev. Optionally run `./dev manage shell -c "from
   travel.core.jobs import run_job; print(run_job('home_periods'))"` in dev to get suggestions for
   the real history before item 16 (suggestions only; nothing confirmed is touched).
+- **Tests (lane):** `./dev test-quick` backend 3073 passed; frontend type-check + 42 Vitest files
+  green after the schema fix below; `./dev lint` green.
+- **Schema names:** the endpoints use literals for kind/status, because Ninja names an enum schema
+  after its class and `Kind`/`Status` already exist (using `HomePeriod.Kind` retyped the upload
+  kind in the generated client). Existing schemas and paths are unchanged; only additions.
 - **Scale:** `./dev manage shell -c "from tests.scale.home_scale import main; main()"` (lane or
   dev; makes and deletes its own throwaway user). Numbers in D-160 (10).
 

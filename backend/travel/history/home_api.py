@@ -29,6 +29,11 @@ from .models import HomePeriod
 
 router = Router(tags=["homes"])
 
+# Literals, not the model's enums: Ninja names an enum schema after its class, and `Kind` and
+# `Status` are already other models' enums in the OpenAPI schema (D-113).
+KindValue = Literal["home", "long_stay"]
+StatusValue = Literal["suggested", "confirmed", "rejected"]
+
 Kind = HomePeriod.Kind
 PeriodStatus = HomePeriod.Status
 
@@ -66,7 +71,7 @@ class HomePeriodIn(Schema):
     valid_to: dt.date | None = None
     from_precision: DatePrecision = DatePrecision.DAY
     to_precision: DatePrecision = DatePrecision.DAY
-    kind: Kind = Kind.HOME
+    kind: KindValue = "home"
     overlap_allowed: bool = False
     shared_with_family: bool = False
 
@@ -84,7 +89,7 @@ class HomePeriodPatch(Schema):
     valid_to: dt.date | None = None
     from_precision: DatePrecision | None = None
     to_precision: DatePrecision | None = None
-    kind: Kind | None = None
+    kind: KindValue | None = None
     overlap_allowed: bool | None = None
     shared_with_family: bool | None = None
 
@@ -126,13 +131,13 @@ class DetectOut(Schema):
     queued: bool
 
 
-class ListParams(Schema):
+class HomePeriodListParams(Schema):
     person: int | None = None
-    status: list[PeriodStatus] = Field(
-        default_factory=lambda: [PeriodStatus.SUGGESTED, PeriodStatus.CONFIRMED],
+    status: list[StatusValue] = Field(
+        default_factory=lambda: ["suggested", "confirmed"],
         description="repeat for any of; default suggested and confirmed",
     )
-    kind: Kind | None = None
+    kind: KindValue | None = None
     include_shared: bool = Field(False, description="add other members' family-shared periods")
 
 
@@ -252,7 +257,7 @@ def _save(period: HomePeriod) -> None:
 
 
 @router.get("/home-periods", response=list[HomePeriodOut], operation_id="listHomePeriods")
-def list_home_periods(request, params: Query[ListParams]):
+def list_home_periods(request, params: Query[HomePeriodListParams]):
     """The caller's own periods (all the people they manage), oldest first; with
     `include_shared`, other members' family-shared ones too (read-only)."""
     _require_family(request)

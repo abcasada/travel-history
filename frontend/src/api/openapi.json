@@ -1722,12 +1722,13 @@
             "default": "day"
           },
           "kind": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/Kind"
-              }
+            "default": "home",
+            "enum": [
+              "home",
+              "long_stay"
             ],
-            "default": "home"
+            "title": "Kind",
+            "type": "string"
           },
           "label": {
             "default": "",
@@ -1817,6 +1818,57 @@
           }
         },
         "title": "HomePeriodIn",
+        "type": "object"
+      },
+      "HomePeriodListParams": {
+        "properties": {
+          "include_shared": {
+            "default": false,
+            "description": "add other members' family-shared periods",
+            "title": "Include Shared",
+            "type": "boolean"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "home",
+                  "long_stay"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "person": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person"
+          },
+          "status": {
+            "description": "repeat for any of; default suggested and confirmed",
+            "items": {
+              "enum": [
+                "suggested",
+                "confirmed",
+                "rejected"
+              ],
+              "type": "string"
+            },
+            "title": "Status",
+            "type": "array"
+          }
+        },
+        "title": "HomePeriodListParams",
         "type": "object"
       },
       "HomePeriodOut": {
@@ -1991,12 +2043,17 @@
           "kind": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Kind"
+                "enum": [
+                  "home",
+                  "long_stay"
+                ],
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Kind"
           },
           "label": {
             "anyOf": [
@@ -2213,8 +2270,16 @@
       },
       "Kind": {
         "enum": [
-          "home",
-          "long_stay"
+          "google_timeline",
+          "flights_template",
+          "myflightradar24",
+          "flighty",
+          "appintheair",
+          "tripit",
+          "jetlog",
+          "byair",
+          "gpx",
+          "trip_sheet"
         ],
         "title": "Kind",
         "type": "string"
@@ -3026,53 +3091,6 @@
           }
         },
         "title": "LegPatchIn",
-        "type": "object"
-      },
-      "ListParams": {
-        "properties": {
-          "include_shared": {
-            "default": false,
-            "description": "add other members' family-shared periods",
-            "title": "Include Shared",
-            "type": "boolean"
-          },
-          "kind": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Kind"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "person": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Person"
-          },
-          "status": {
-            "description": "repeat for any of; default suggested and confirmed",
-            "items": {
-              "enum": [
-                "suggested",
-                "confirmed",
-                "rejected"
-              ],
-              "title": "Status",
-              "type": "string"
-            },
-            "title": "Status",
-            "type": "array"
-          }
-        },
-        "title": "ListParams",
         "type": "object"
       },
       "MapLegOut": {
@@ -8383,7 +8401,6 @@
                   "confirmed",
                   "rejected"
                 ],
-                "title": "Status",
                 "type": "string"
               },
               "title": "Status",
@@ -8397,12 +8414,17 @@
             "schema": {
               "anyOf": [
                 {
-                  "$ref": "#/components/schemas/Kind"
+                  "enum": [
+                    "home",
+                    "long_stay"
+                  ],
+                  "type": "string"
                 },
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "title": "Kind"
             }
           },
           {
