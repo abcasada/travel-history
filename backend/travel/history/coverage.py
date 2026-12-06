@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import bisect
 import datetime as dt
+import itertools
 import math
 from collections import defaultdict
 from collections.abc import Iterable
@@ -69,9 +70,7 @@ def day_bounds(day: dt.date, zone: ZoneInfo) -> tuple[dt.datetime, dt.datetime]:
     """UTC start and end of a local calendar day. A midnight the clocks skip resolves to the
     first instant after it (zoneinfo maps a missing time with the offset before the change)."""
     start = dt.datetime.combine(day, dt.time(), tzinfo=zone).astimezone(dt.UTC)
-    end = dt.datetime.combine(day + dt.timedelta(days=1), dt.time(), tzinfo=zone).astimezone(
-        dt.UTC
-    )
+    end = dt.datetime.combine(day + dt.timedelta(days=1), dt.time(), tzinfo=zone).astimezone(dt.UTC)
     return start, end
 
 
@@ -194,7 +193,7 @@ def _row(owner_id: int, day: dt.date, source: str, dz: DayZone, s: _Series) -> C
         if k_end >= start:
             _mark(covered, k_start, k_end, start, n)
     edges = [start, *inside, end]
-    gap = max(b - a for a, b in zip(edges, edges[1:], strict=False))
+    gap = max(b - a for a, b in itertools.pairwise(edges))
     return CoverageReport(
         owner_id=owner_id,
         day=day,
@@ -414,9 +413,7 @@ def summarize(rows: Iterable[CoverageReport]) -> Summary:
     start = min(tracking_days)
     compared = [g for d, g in by_day.items() if d >= start]
     ok = sum(
-        1
-        for g in compared
-        if g.get(CoverageSource.TRACKING, 0) >= g.get(CoverageSource.GOOGLE, 0)
+        1 for g in compared if g.get(CoverageSource.TRACKING, 0) >= g.get(CoverageSource.GOOGLE, 0)
     )
     share = ok / len(compared)
     return Summary(

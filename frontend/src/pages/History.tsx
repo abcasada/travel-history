@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { getListImportsQueryKey, type ImportBatchOut, useListImports } from "../api/generated";
 import { CoverageStrip } from "../history/CoverageStrip";
 import { type HistoryFilter, readFilter, writeFilter } from "../history/filter";
@@ -161,6 +161,14 @@ export function HistoryPage() {
         into cells; zoom in for single points, and click one to see when it was recorded.
       </p>
       <HistoryMapControls />
+      <p className="mb-4 text-sm">
+        <Link to="/history/bakeoff" className="text-blue-700 underline">
+          Tracking bake-off
+        </Link>{" "}
+        <span className="text-slate-600">
+          : daily coverage of self-hosted tracking against Google.
+        </span>
+      </p>
       <h3 className="mb-1 font-medium">Import</h3>
       <p className="mb-3 text-sm text-slate-600">
         Import your Google Timeline export. Re-importing a newer export only adds what changed; the

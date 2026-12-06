@@ -359,9 +359,7 @@ class CoverageReport(models.Model):
     day = models.DateField()
     source = models.CharField(max_length=16, choices=CoverageSource.choices)
     tz = models.CharField(max_length=64, default="UTC")
-    tz_source = models.CharField(
-        max_length=8, choices=ZoneSource.choices, default=ZoneSource.UTC
-    )
+    tz_source = models.CharField(max_length=8, choices=ZoneSource.choices, default=ZoneSource.UTC)
     day_start = models.DateTimeField()
     hours_in_day = models.PositiveSmallIntegerField(default=24)
     points = models.PositiveIntegerField(default=0)

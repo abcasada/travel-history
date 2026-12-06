@@ -55,7 +55,9 @@ def test_api_bakeoff_shows_only_own_coverage(client, history, actor):
     response = client.get(URL)
     assert response.status_code == 200
     body = response.json()
-    points = sum(s["points"] for d in body["days"] for s in d["sources"] if s["source"] == "owntracks")
+    points = sum(
+        s["points"] for d in body["days"] for s in d["sources"] if s["source"] == "owntracks"
+    )
     assert points == POINTS.get(actor, 0)
     assert body["summary"]["days_compared"] == (1 if actor in POINTS else 0)
     assert body["summary"]["trip_comparison"] == "pending"
@@ -77,9 +79,7 @@ def test_api_bakeoff_day_is_own_only(client, history, actor):
 @pytest.mark.parametrize("actor", ACTORS)
 def test_api_refresh_recomputes_only_the_callers_rows(client, history, actor):
     with as_owner():
-        before = {
-            (r.owner_id, r.source): r.computed_at for r in CoverageReport.objects.all()
-        }
+        before = {(r.owner_id, r.source): r.computed_at for r in CoverageReport.objects.all()}
     login(client, getattr(history, actor))
     response = client.post(
         "/api/v1/history/bakeoff/refresh",

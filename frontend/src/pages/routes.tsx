@@ -1,5 +1,6 @@
 import { Route, Routes } from "react-router";
 import { FlightsPage } from "../flights/FlightsPage";
+import { BakeoffPage } from "../history/BakeoffPage";
 import { ImportsPage } from "../imports/ImportsPage";
 import { TripSheetPreviewPage } from "../imports/TripSheetPreviewPage";
 import { PeoplePage } from "../people/PeoplePage";
@@ -35,6 +36,7 @@ export function ListRoutes() {
       <Route path="imports" element={<ImportsPage />} />
       <Route path="imports/:batchId" element={<TripSheetPreviewPage />} />
       <Route path="history" element={<HistoryPage />} />
+      <Route path="history/bakeoff" element={<BakeoffPage />} />
       <Route path="trackers" element={<TrackersPage />} />
       <Route path="about" element={<AboutPage />} />
       <Route path="*" element={<Placeholder title="Not found" phase="—" />} />

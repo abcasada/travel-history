@@ -96,9 +96,11 @@ def test_empty_hours_count_from_the_local_midnight_on_the_fall_back_day():
     set_zone(user)
     day = dt.date(2026, 11, 1)
     start, end = coverage.day_bounds(day, CHICAGO)
-    times = [t for t in every(start, end, dt.timedelta(minutes=20)) if not (
-        start + dt.timedelta(hours=2) <= t < start + dt.timedelta(hours=3)
-    )]
+    times = [
+        t
+        for t in every(start, end, dt.timedelta(minutes=20))
+        if not (start + dt.timedelta(hours=2) <= t < start + dt.timedelta(hours=3))
+    ]
     add_points(user, times)
     compute(user, day)
     row = rows(user, day)["owntracks"]
@@ -212,9 +214,7 @@ def test_zone_comes_from_home_then_points_then_account_then_utc():
     for day in days[:2]:
         add_points(user, [dt.datetime.combine(day, dt.time(12), tzinfo=dt.UTC)])
     # Day 3's point is in the middle of the ocean: no town nearby.
-    add_points(
-        user, [dt.datetime(2026, 6, 3, 12, tzinfo=dt.UTC)], geom=Point(-40, 30, srid=4326)
-    )
+    add_points(user, [dt.datetime(2026, 6, 3, 12, tzinfo=dt.UTC)], geom=Point(-40, 30, srid=4326))
     compute(user, days[0], days[-1])
     got = {d: rows(user, d)["owntracks"] for d in days}
     assert (got[days[0]].tz, got[days[0]].tz_source) == ("Europe/Berlin", "home")
@@ -299,7 +299,11 @@ def test_backfill_of_years_of_history_is_fast():
               FROM generate_series(%s::timestamptz, %s::timestamptz, interval '10 minutes') t
              WHERE extract(hour FROM t AT TIME ZONE 'America/Chicago') BETWEEN 7 AND 22
             """,
-            [user.pk, dt.datetime(2016, 1, 1, tzinfo=dt.UTC), dt.datetime(2026, 1, 1, tzinfo=dt.UTC)],  # noqa: E501
+            [
+                user.pk,
+                dt.datetime(2016, 1, 1, tzinfo=dt.UTC),
+                dt.datetime(2026, 1, 1, tzinfo=dt.UTC),
+            ],
         )
         cursor.execute(
             """
@@ -307,7 +311,11 @@ def test_backfill_of_years_of_history_is_fast():
             SELECT %s, t, ST_SetSRID(ST_MakePoint(-97.3375, 37.6922), 4326), 'owntracks', now()
               FROM generate_series(%s::timestamptz, %s::timestamptz, interval '30 seconds') t
             """,
-            [user.pk, dt.datetime(2025, 11, 1, tzinfo=dt.UTC), dt.datetime(2025, 12, 13, tzinfo=dt.UTC)],  # noqa: E501
+            [
+                user.pk,
+                dt.datetime(2025, 11, 1, tzinfo=dt.UTC),
+                dt.datetime(2025, 12, 13, tzinfo=dt.UTC),
+            ],
         )
         cursor.execute("SELECT count(*) FROM history_locationpoint WHERE owner_id = %s", [user.pk])
         (count,) = cursor.fetchone()
