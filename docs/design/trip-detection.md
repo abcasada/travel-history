@@ -114,3 +114,11 @@ imports that made candidates, and after the user's own confirmed home or long-st
 
 **Settings** (the table above) come from the preference `trip_detection` (`PUT
 /preferences/trip_detection`), each value checked against a sane range; others stay defaults.
+
+**Scale** (D-200; lane 2, Xeon W3565): a synthetic 12-year history a little larger than the real
+dev data (`tests/scale/trip_scale.py`: 217,095 points, 55,008 Timeline segments, three confirmed
+homes and a long stay, 101 overnight trips and 171 day trips seeded). Every seeded trip was found
+(272 candidates, 1,123 legs, 5,029 stops) and nothing else. The first run, which creates them all
+(places reverse geocoded once), takes 153 s; a second run changes nothing in 15.4 s; a 30-day
+range run (what an import or a home change triggers) 0.9 s. Peak Python allocations 19 MiB
+(points are fetched 60 days at a time); the process's peak RSS didn't grow (237 MiB).
