@@ -3954,6 +3954,24 @@
         "title": "PersonRef",
         "type": "object"
       },
+      "PersonRefOut": {
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "display_name"
+        ],
+        "title": "PersonRefOut",
+        "type": "object"
+      },
       "PersonVisibility": {
         "enum": [
           "family",
@@ -5957,6 +5975,292 @@
           }
         },
         "title": "TagPatchIn",
+        "type": "object"
+      },
+      "TerritoryCountsOut": {
+        "properties": {
+          "country": {
+            "title": "Country",
+            "type": "integer"
+          },
+          "county": {
+            "title": "County",
+            "type": "integer"
+          },
+          "region": {
+            "title": "Region",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "country",
+          "region",
+          "county"
+        ],
+        "title": "TerritoryCountsOut",
+        "type": "object"
+      },
+      "TerritoryFilterIn": {
+        "properties": {
+          "mode": {
+            "default": "through",
+            "description": "through (default) or stopped (stricter)",
+            "enum": [
+              "through",
+              "stopped"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "person_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "whose statistics; default: your own person",
+            "title": "Person Id"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "maximum": 2200,
+                "minimum": 1900,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "only visits in this year",
+            "title": "Year"
+          }
+        },
+        "title": "TerritoryFilterIn",
+        "type": "object"
+      },
+      "TerritoryOut": {
+        "properties": {
+          "code": {
+            "description": "ISO 3166-1 alpha-2, ISO 3166-2, or the county's GEOID",
+            "title": "Code",
+            "type": "string"
+          },
+          "country_code": {
+            "title": "Country Code",
+            "type": "string"
+          },
+          "first_date": {
+            "description": "first visit (in the year, when filtered)",
+            "format": "date",
+            "title": "First Date",
+            "type": "string"
+          },
+          "first_ever": {
+            "description": "first visit in any year",
+            "format": "date",
+            "title": "First Ever",
+            "type": "string"
+          },
+          "last_date": {
+            "format": "date",
+            "title": "Last Date",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "region_code": {
+            "description": "a county's state (ISO 3166-2); empty otherwise",
+            "title": "Region Code",
+            "type": "string"
+          },
+          "trip_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Trip Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "country_code",
+          "region_code",
+          "first_date",
+          "last_date",
+          "first_ever",
+          "trip_ids"
+        ],
+        "title": "TerritoryOut",
+        "type": "object"
+      },
+      "TerritoryShapeOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "geometry": {
+            "additionalProperties": true,
+            "description": "GeoJSON (multi)polygon, simplified for the map",
+            "title": "Geometry",
+            "type": "object"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "trips": {
+            "title": "Trips",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "trips",
+          "geometry"
+        ],
+        "title": "TerritoryShapeOut",
+        "type": "object"
+      },
+      "TerritoryShapesIn": {
+        "properties": {
+          "level": {
+            "default": "country",
+            "enum": [
+              "country",
+              "region",
+              "county"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "mode": {
+            "default": "through",
+            "description": "through (default) or stopped (stricter)",
+            "enum": [
+              "through",
+              "stopped"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "person_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "whose statistics; default: your own person",
+            "title": "Person Id"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "maximum": 2200,
+                "minimum": 1900,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "only visits in this year",
+            "title": "Year"
+          }
+        },
+        "title": "TerritoryShapesIn",
+        "type": "object"
+      },
+      "TerritoryStatsOut": {
+        "properties": {
+          "boundaries_loaded": {
+            "title": "Boundaries Loaded",
+            "type": "boolean"
+          },
+          "counties": {
+            "items": {
+              "$ref": "#/components/schemas/TerritoryOut"
+            },
+            "title": "Counties",
+            "type": "array"
+          },
+          "countries": {
+            "items": {
+              "$ref": "#/components/schemas/TerritoryOut"
+            },
+            "title": "Countries",
+            "type": "array"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/TerritoryCountsOut"
+          },
+          "mode": {
+            "enum": [
+              "through",
+              "stopped"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "pending": {
+            "description": "trips whose territories are being recomputed",
+            "title": "Pending",
+            "type": "integer"
+          },
+          "person": {
+            "$ref": "#/components/schemas/PersonRefOut"
+          },
+          "regions": {
+            "items": {
+              "$ref": "#/components/schemas/TerritoryOut"
+            },
+            "title": "Regions",
+            "type": "array"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          },
+          "years": {
+            "description": "years with any visit, for the year filter",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "person",
+          "mode",
+          "year",
+          "counts",
+          "countries",
+          "regions",
+          "counties",
+          "years",
+          "pending",
+          "boundaries_loaded"
+        ],
+        "title": "TerritoryStatsOut",
         "type": "object"
       },
       "TimeRangeIn": {
@@ -10328,6 +10632,197 @@
         "summary": "Propose Route",
         "tags": [
           "routing"
+        ]
+      }
+    },
+    "/api/v1/stats/territories": {
+      "get": {
+        "description": "Countries, states/provinces and US counties a person visited, with first-visit dates,\nfrom the trips the caller can see. Stale trips are recomputed in the background\n(`pending`); ask again shortly.",
+        "operationId": "getTerritoryStats",
+        "parameters": [
+          {
+            "description": "whose statistics; default: your own person",
+            "in": "query",
+            "name": "person_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "whose statistics; default: your own person",
+              "title": "Person Id"
+            }
+          },
+          {
+            "description": "only visits in this year",
+            "in": "query",
+            "name": "year",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2200,
+                  "minimum": 1900,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "only visits in this year",
+              "title": "Year"
+            }
+          },
+          {
+            "description": "through (default) or stopped (stricter)",
+            "in": "query",
+            "name": "mode",
+            "required": false,
+            "schema": {
+              "default": "through",
+              "description": "through (default) or stopped (stricter)",
+              "enum": [
+                "through",
+                "stopped"
+              ],
+              "title": "Mode",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerritoryStatsOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Territory Stats",
+        "tags": [
+          "stats"
+        ]
+      }
+    },
+    "/api/v1/stats/territories/shapes": {
+      "get": {
+        "description": "Simplified outlines of the visited territories of one level, with the number of trips\neach was visited on: the choropleth on the statistics page's map.",
+        "operationId": "getTerritoryShapes",
+        "parameters": [
+          {
+            "description": "whose statistics; default: your own person",
+            "in": "query",
+            "name": "person_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "whose statistics; default: your own person",
+              "title": "Person Id"
+            }
+          },
+          {
+            "description": "only visits in this year",
+            "in": "query",
+            "name": "year",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2200,
+                  "minimum": 1900,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "only visits in this year",
+              "title": "Year"
+            }
+          },
+          {
+            "description": "through (default) or stopped (stricter)",
+            "in": "query",
+            "name": "mode",
+            "required": false,
+            "schema": {
+              "default": "through",
+              "description": "through (default) or stopped (stricter)",
+              "enum": [
+                "through",
+                "stopped"
+              ],
+              "title": "Mode",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "level",
+            "required": false,
+            "schema": {
+              "default": "country",
+              "enum": [
+                "country",
+                "region",
+                "county"
+              ],
+              "title": "Level",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TerritoryShapeOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Territory Shapes",
+        "tags": [
+          "stats"
         ]
       }
     },

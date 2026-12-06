@@ -1040,6 +1040,11 @@ export interface PersonPatchIn {
   visibility?: PersonVisibility | null;
 }
 
+export interface PersonRefOut {
+  display_name: string;
+  id: number;
+}
+
 export interface PlaceOut {
   address: string;
   country_code: string;
@@ -1475,6 +1480,113 @@ export interface TagOut {
 export interface TagPatchIn {
   color?: string | null;
   name?: string | null;
+}
+
+export interface TerritoryCountsOut {
+  country: number;
+  county: number;
+  region: number;
+}
+
+/**
+ * through (default) or stopped (stricter)
+ */
+export type TerritoryFilterInMode = typeof TerritoryFilterInMode[keyof typeof TerritoryFilterInMode];
+
+
+export const TerritoryFilterInMode = {
+  through: 'through',
+  stopped: 'stopped',
+} as const;
+
+export interface TerritoryFilterIn {
+  /** through (default) or stopped (stricter) */
+  mode?: TerritoryFilterInMode;
+  /** whose statistics; default: your own person */
+  person_id?: number | null;
+  /** only visits in this year */
+  year?: number | null;
+}
+
+export interface TerritoryOut {
+  /** ISO 3166-1 alpha-2, ISO 3166-2, or the county's GEOID */
+  code: string;
+  country_code: string;
+  /** first visit (in the year, when filtered) */
+  first_date: string;
+  /** first visit in any year */
+  first_ever: string;
+  last_date: string;
+  name: string;
+  /** a county's state (ISO 3166-2); empty otherwise */
+  region_code: string;
+  trip_ids: number[];
+}
+
+/**
+ * GeoJSON (multi)polygon, simplified for the map
+ */
+export type TerritoryShapeOutGeometry = { [key: string]: unknown };
+
+export interface TerritoryShapeOut {
+  code: string;
+  /** GeoJSON (multi)polygon, simplified for the map */
+  geometry: TerritoryShapeOutGeometry;
+  name: string;
+  trips: number;
+}
+
+export type TerritoryShapesInLevel = typeof TerritoryShapesInLevel[keyof typeof TerritoryShapesInLevel];
+
+
+export const TerritoryShapesInLevel = {
+  country: 'country',
+  region: 'region',
+  county: 'county',
+} as const;
+
+/**
+ * through (default) or stopped (stricter)
+ */
+export type TerritoryShapesInMode = typeof TerritoryShapesInMode[keyof typeof TerritoryShapesInMode];
+
+
+export const TerritoryShapesInMode = {
+  through: 'through',
+  stopped: 'stopped',
+} as const;
+
+export interface TerritoryShapesIn {
+  level?: TerritoryShapesInLevel;
+  /** through (default) or stopped (stricter) */
+  mode?: TerritoryShapesInMode;
+  /** whose statistics; default: your own person */
+  person_id?: number | null;
+  /** only visits in this year */
+  year?: number | null;
+}
+
+export type TerritoryStatsOutMode = typeof TerritoryStatsOutMode[keyof typeof TerritoryStatsOutMode];
+
+
+export const TerritoryStatsOutMode = {
+  through: 'through',
+  stopped: 'stopped',
+} as const;
+
+export interface TerritoryStatsOut {
+  boundaries_loaded: boolean;
+  counties: TerritoryOut[];
+  countries: TerritoryOut[];
+  counts: TerritoryCountsOut;
+  mode: TerritoryStatsOutMode;
+  /** trips whose territories are being recomputed */
+  pending: number;
+  person: PersonRefOut;
+  regions: TerritoryOut[];
+  year: number | null;
+  /** years with any visit, for the year filter */
+  years: number[];
 }
 
 export interface TimeRangeIn {
@@ -1935,6 +2047,62 @@ lon: number;
  */
 lat: number;
 };
+
+export type GetTerritoryStatsParams = {
+/**
+ * whose statistics; default: your own person
+ */
+person_id?: number | null;
+/**
+ * only visits in this year
+ */
+year?: number | null;
+/**
+ * through (default) or stopped (stricter)
+ */
+mode?: GetTerritoryStatsMode;
+};
+
+export type GetTerritoryStatsMode = typeof GetTerritoryStatsMode[keyof typeof GetTerritoryStatsMode];
+
+
+export const GetTerritoryStatsMode = {
+  through: 'through',
+  stopped: 'stopped',
+} as const;
+
+export type GetTerritoryShapesParams = {
+/**
+ * whose statistics; default: your own person
+ */
+person_id?: number | null;
+/**
+ * only visits in this year
+ */
+year?: number | null;
+/**
+ * through (default) or stopped (stricter)
+ */
+mode?: GetTerritoryShapesMode;
+level?: GetTerritoryShapesLevel;
+};
+
+export type GetTerritoryShapesMode = typeof GetTerritoryShapesMode[keyof typeof GetTerritoryShapesMode];
+
+
+export const GetTerritoryShapesMode = {
+  through: 'through',
+  stopped: 'stopped',
+} as const;
+
+export type GetTerritoryShapesLevel = typeof GetTerritoryShapesLevel[keyof typeof GetTerritoryShapesLevel];
+
+
+export const GetTerritoryShapesLevel = {
+  country: 'country',
+  region: 'region',
+  county: 'county',
+} as const;
 
 export type ListTripsParams = {
 /**
@@ -7314,6 +7482,227 @@ export const useProposeRoute = <TError = RoutingErrorOut,
       > => {
       return useMutation(getProposeRouteMutationOptions(options), queryClient);
     }
+
+export const getGetTerritoryStatsUrl = (params?: GetTerritoryStatsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/stats/territories?${stringifiedParams}` : `/api/v1/stats/territories`
+}
+
+/**
+ * Countries, states/provinces and US counties a person visited, with first-visit dates,
+ * from the trips the caller can see. Stale trips are recomputed in the background
+ * (`pending`); ask again shortly.
+ * @summary Territory Stats
+ */
+export const getTerritoryStats = async (params?: GetTerritoryStatsParams, options?: Parameters<typeof apiFetch>[1]): Promise<TerritoryStatsOut> => {
+
+  return apiFetch<TerritoryStatsOut>(getGetTerritoryStatsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetTerritoryStatsQueryKey = (params?: GetTerritoryStatsParams,) => {
+    return [
+    `/api/v1/stats/territories`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetTerritoryStatsQueryOptions = <TData = Awaited<ReturnType<typeof getTerritoryStats>>, TError = unknown>(params?: GetTerritoryStatsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTerritoryStats>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTerritoryStatsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTerritoryStats>>> = ({ signal }) => getTerritoryStats(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTerritoryStats>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTerritoryStatsQueryResult = NonNullable<Awaited<ReturnType<typeof getTerritoryStats>>>
+export type GetTerritoryStatsQueryError = unknown
+
+
+export function useGetTerritoryStats<TData = Awaited<ReturnType<typeof getTerritoryStats>>, TError = unknown>(
+ params: undefined |  GetTerritoryStatsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTerritoryStats>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTerritoryStats>>,
+          TError,
+          Awaited<ReturnType<typeof getTerritoryStats>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetTerritoryStats<TData = Awaited<ReturnType<typeof getTerritoryStats>>, TError = unknown>(
+ params?: GetTerritoryStatsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTerritoryStats>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTerritoryStats>>,
+          TError,
+          Awaited<ReturnType<typeof getTerritoryStats>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetTerritoryStats<TData = Awaited<ReturnType<typeof getTerritoryStats>>, TError = unknown>(
+ params?: GetTerritoryStatsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTerritoryStats>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Territory Stats
+ */
+
+export function useGetTerritoryStats<TData = Awaited<ReturnType<typeof getTerritoryStats>>, TError = unknown>(
+ params?: GetTerritoryStatsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTerritoryStats>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTerritoryStatsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetTerritoryShapesUrl = (params?: GetTerritoryShapesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/stats/territories/shapes?${stringifiedParams}` : `/api/v1/stats/territories/shapes`
+}
+
+/**
+ * Simplified outlines of the visited territories of one level, with the number of trips
+ * each was visited on: the choropleth on the statistics page's map.
+ * @summary Territory Shapes
+ */
+export const getTerritoryShapes = async (params?: GetTerritoryShapesParams, options?: Parameters<typeof apiFetch>[1]): Promise<TerritoryShapeOut[]> => {
+
+  return apiFetch<TerritoryShapeOut[]>(getGetTerritoryShapesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetTerritoryShapesQueryKey = (params?: GetTerritoryShapesParams,) => {
+    return [
+    `/api/v1/stats/territories/shapes`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetTerritoryShapesQueryOptions = <TData = Awaited<ReturnType<typeof getTerritoryShapes>>, TError = unknown>(params?: GetTerritoryShapesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTerritoryShapes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTerritoryShapesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTerritoryShapes>>> = ({ signal }) => getTerritoryShapes(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTerritoryShapes>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTerritoryShapesQueryResult = NonNullable<Awaited<ReturnType<typeof getTerritoryShapes>>>
+export type GetTerritoryShapesQueryError = unknown
+
+
+export function useGetTerritoryShapes<TData = Awaited<ReturnType<typeof getTerritoryShapes>>, TError = unknown>(
+ params: undefined |  GetTerritoryShapesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTerritoryShapes>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTerritoryShapes>>,
+          TError,
+          Awaited<ReturnType<typeof getTerritoryShapes>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetTerritoryShapes<TData = Awaited<ReturnType<typeof getTerritoryShapes>>, TError = unknown>(
+ params?: GetTerritoryShapesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTerritoryShapes>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTerritoryShapes>>,
+          TError,
+          Awaited<ReturnType<typeof getTerritoryShapes>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetTerritoryShapes<TData = Awaited<ReturnType<typeof getTerritoryShapes>>, TError = unknown>(
+ params?: GetTerritoryShapesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTerritoryShapes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Territory Shapes
+ */
+
+export function useGetTerritoryShapes<TData = Awaited<ReturnType<typeof getTerritoryShapes>>, TError = unknown>(
+ params?: GetTerritoryShapesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTerritoryShapes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTerritoryShapesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getDeleteStopUrl = (stopId: number,) => {
 
