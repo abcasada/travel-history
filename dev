@@ -150,8 +150,10 @@ case "$cmd" in
     if [ "$script" = smoke.mjs ] && [ "$status" = 0 ] && [ "$pwa" = 1 ]; then
       scripts/e2e-pwa.sh "$cdp" "$oidc_port" && status=0 || status=$?
     fi
-    # Each run re-uploads the same synthetic fixture; drop the duplicate batches it leaves.
-    "$0" manage e2e_cleanup "$(sha256sum e2e/fixtures/timeline-synthetic.json | cut -d' ' -f1)"
+    # Each run re-uploads the same synthetic fixtures; drop the duplicate batches they leave.
+    for fixture in e2e/fixtures/timeline-synthetic.json e2e/fixtures/timeline-homes-synthetic.json; do
+      "$0" manage e2e_cleanup "$(sha256sum "$fixture" | cut -d' ' -f1)"
+    done
     exit "$status"
     ;;
   import-scale-test) scripts/import-scale-test.sh "$@" ;;

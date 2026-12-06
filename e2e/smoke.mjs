@@ -501,6 +501,69 @@ await page.waitForURL(/\/app\/trips$/);
 const failedSheet = sheetRequests.filter(([, , status]) => status >= 400);
 const committed = sheetRequests.some(([m, path, status]) => m === "POST" && path.endsWith("/commit") && status === 200);
 if (failedSheet.length || !committed) throw new Error(`trip sheet requests: ${JSON.stringify(sheetRequests)}`);
+// Home history (item 16): import a SYNTHETIC Timeline of 30 nights at one place (built by
+// scripts/make_e2e_home_timeline.py), detect, confirm the suggested home, add a childhood home by
+// hand (town search, years) and see the gap between them flagged; then delete both. Leftovers of
+// a run that stopped midway (the fixture's January 2020 home, "E2E" homes) go first, since a
+// confirmed home would stop the suggestion from coming back.
+const homeLeftovers = async () => {
+  const rows = await api("GET", "/api/v1/home-periods?status=suggested&status=confirmed&status=rejected");
+  for (const row of rows) {
+    if (row.editable && (row.label.startsWith("E2E") || (row.valid_from ?? "").startsWith("2020-01"))) {
+      await api("DELETE", `/api/v1/home-periods/${row.id}`);
+    }
+  }
+};
+await homeLeftovers();
+await page.getByRole("link", { name: "History" }).click();
+const homesChooser = page.waitForEvent("filechooser");
+await page.getByRole("button", { name: /Import Google Timeline/ }).click();
+const homesUpload = page.waitForResponse(
+  (r) => /\/api\/v1\/uploads\/[^/]+\/complete$/.test(r.url()) && r.request().method() === "POST",
+  { timeout: 60000 },
+);
+await (await homesChooser).setFiles("fixtures/timeline-homes-synthetic.json");
+const homesBatch = (await (await homesUpload).json()).id;
+await page
+  .locator(`li[data-import-id="${homesBatch}"]`)
+  .getByText(/(new|unchanged) segments|already imported/)
+  .waitFor({ timeout: 60000 });
+await page.goto(`${base}/app/homes`);
+await page.getByRole("heading", { name: "Homes" }).waitFor();
+await page.getByRole("button", { name: "Detect again" }).click();
+await page.getByRole("status").filter({ hasText: /Looking for homes|already waiting/ }).waitFor();
+const homeSuggestion = page.getByRole("listitem", { name: /^Suggested Home .*2020/ });
+await homeSuggestion.waitFor({ timeout: 90000 });
+await homeSuggestion.getByText(/Slept here \d+ nights/).waitFor();
+await page.screenshot({ path: "out/homes-suggestion.png" });
+await homeSuggestion.getByRole("button", { name: "Confirm" }).click();
+await homeSuggestion.waitFor({ state: "detached" });
+const homesTimeline = page.getByRole("region", { name: "Timeline" });
+await homesTimeline.getByText(/2020/).first().waitFor();
+await page.getByRole("link", { name: "Add a home" }).click();
+const homeForm = page.getByRole("form", { name: "Add a home" });
+await homeForm.getByLabel("Name", { exact: true }).fill("E2E childhood home");
+await homeForm.getByLabel("Find a town or city").fill("Wichita");
+await homeForm.getByRole("button", { name: /^Wichita, Kansas/ }).first().click();
+await homeForm.getByTestId("home-pin").getByText(/near Wichita/).waitFor();
+await page.locator(".maplibregl-marker").waitFor();
+await homeForm.getByLabel("From year").fill("1985");
+await homeForm.getByLabel("To year").fill("1995");
+await homeForm.getByRole("button", { name: "Save" }).click();
+await page.waitForURL(/\/app\/homes\?person=\d+$/);
+await homesTimeline.getByRole("listitem", { name: "Home E2E childhood home" }).waitFor();
+await homesTimeline.getByText(/Gap:/).first().waitFor();
+await page.waitForTimeout(1500);
+await page.screenshot({ path: "out/homes.png" });
+// The same page in the mobile shell, from the Me tab.
+await m.goto(`${base}/app/me`);
+await m.getByRole("link", { name: "Homes" }).tap();
+await m.getByRole("region", { name: "Timeline" }).getByText(/Gap:/).first().waitFor({ timeout: 20000 });
+await m.screenshot({ path: "out/mobile-homes.png" });
+page.once("dialog", (dialog) => dialog.accept());
+await page.getByRole("button", { name: "Delete E2E childhood home" }).click();
+await homesTimeline.getByRole("listitem", { name: "Home E2E childhood home" }).waitFor({ state: "detached" });
+await homeLeftovers();
 } catch (e) {
   await page.screenshot({ path: "out/failure.png" }).catch(() => {});
   console.log(JSON.stringify({ failedAt: page.url(), consoleErrors: log, body: (await page.locator("body").innerText().catch(() => "")).slice(0, 400), error: String(e).slice(0, 300) }));
