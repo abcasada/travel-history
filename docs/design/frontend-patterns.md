@@ -119,7 +119,9 @@ No form library. Every editor follows the same shape (see `TripFieldsForm`, `Sto
    A city (`CitySearch`, `GET /reference/places`, D-94) suggests the stop's name ("Wichita,
    KS") and, while no times are entered, its time zone; a typed name is never replaced. No
    street-address search: no forward geocoder (D-20).
-8. Big records are edited in sections that save on their own (the trip edit page: fields,
+8. Unsaved input: `useUnsavedInput(changed(values, loaded))` (see "Errors and permissions",
+   D-131), so the hourly re-check waits for the form.
+9. Big records are edited in sections that save on their own (the trip edit page: fields,
    people, stops, legs), not one giant form.
 
 ## 4. Errors and permissions
@@ -131,6 +133,13 @@ No form library. Every editor follows the same shape (see `TripFieldsForm`, `Sto
   re-check is handled once, in `apiFetch` (`auth/recheck.ts`, D-120): the tab goes back through
   sign-in by itself; pages don't handle it. Saves don't meet it for an hour after it falls due
   (D-122): only reads get that 401 then.
+- **Unsaved input** (D-131): an editor whose input a page load would lose calls
+  `useUnsavedInput(dirty)` (`auth/unsaved.ts`) and nothing else; the re-check redirect waits
+  until no editor is dirty, so a refetch or a search during an edit can't throw the form away.
+  Compute `dirty` against what the server has: values vs. the loaded record for forms that
+  close on save, vs. the last saved values (`changed(values, saved)`) for forms that stay open
+  (`TripFieldsForm`). A search box counts while it has text. `QueryState` and AuthGate keep
+  loaded data through a refetch refused by the re-check, so the form below them stays mounted.
 - **Loading one thing**: `<QueryState query what="trip">` renders loading, then for 404 "This
   trip doesn't exist or isn't shared with you.", for 403 the server's reason, for 5xx/network a
   message with "Try again". Use it for every by-id page.

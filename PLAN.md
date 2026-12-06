@@ -190,6 +190,7 @@ Frontend conventions: [docs/design/frontend-patterns.md](docs/design/frontend-pa
 - D-122 After the hourly re-check falls due, writes still land for a grace of the interval (at most an hour) and reads start the sign-in with the session kept; past it every request ends the session. Removal from travel-users: reads end within 1 h, writes within 2 h (amends D-108, D-120)
 - D-123 Flights → trips (item 11): `flight_link` per record; match existing flight legs first; trip_key → confirmed trip, else private candidates (36 h connections, return within 60 days) reviewed on /flights (confirm/split/reject); every flight leg gets a frozen 128-point great-circle route split at ±180°; Timeline FLYING segments (±2 h, ≤ 30 km) link to the leg
 - D-130 PWA: the service worker precaches the shell only (no API or tile caching, scope `/app/`, 401s and sign-in untouched); offline reload shows "You're offline"; updates apply at launch, else a Reload banner (prompt mode); install entry in the account menu; e2e PWA check on a build ([docs/pwa.md](docs/pwa.md))
+- D-131 Forms with unsaved input hold the re-check redirect until saved or discarded (a registry in `auth/unsaved.ts`); past the grace the save is refused, the input stays and a notice offers sign-in in a new tab (amends D-120)
 
 ## 25. Open questions (for Adam, answer whenever — nothing is blocked on these)
 

@@ -88,7 +88,10 @@ budget ~2–2.5 GB RAM (§21, §26).
    can't loop). Any other 401 (signed out, refused) shows the Sign in screen. Writes don't
    trigger the trip (D-122): for a grace of the interval, at most an hour, a POST, PUT, PATCH or
    DELETE still goes through and the session stays, so a form filled in across the check is
-   saved and the next read makes the trip. To check in 40c-2 against the deployed version.
+   saved and the next read makes the trip. While a form has unsaved input the SPA holds the trip
+   (D-131): the page stays, a notice says the sign-in follows the save or discard, and it goes
+   once the input is saved or dropped; a save refused past the grace leaves the input in place
+   and offers sign-in in a new tab, after which the same save works. To check in 40c-2 against the deployed version.
 6. **API token** for this app (user `travel-provisioner`, intent `api`) with permission to
    create users and invitations and add users to `travel-users`, used by the approval flow:
    `POST /api/v3/stages/invitation/invitations/` (+ `.../send_email/`) or

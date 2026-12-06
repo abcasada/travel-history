@@ -69,7 +69,11 @@ the lane's `.env` (never the main one), `./dev up`, then `./dev e2e --recheck`: 
 the mock provider, waits until the session is due, saves a preference (`e2e_recheck`, left
 behind) within the grace for writes (D-122: 15 s with this interval), opens Trips and expects
 the provider's page (no Sign in screen), a return to `/app/trips` and the saved value, then
-expects the Sign in screen for a second re-check within the minute. Remove the line afterwards: the ordinary `./dev e2e` takes longer
+expects the Sign in screen for a second re-check within the minute. Then, in fresh tabs (D-131):
+a stop being added when the check falls due stays through a place search's refused read, with
+the "held" notice, and saving it lands and then signs in; past the grace a trip-title save is
+refused with the input kept, "Sign in again in a new tab" signs in, and the same save lands
+with no redirect (the trip it makes is deleted). About two minutes. Remove the line afterwards: the ordinary `./dev e2e` takes longer
 than 15 seconds and would be sent to sign-in midway.
 
 **Scratch files and logs:** lane builders run under one orchestrator session, so they share
