@@ -81,7 +81,7 @@ intersection), `travel/stats/territories.py` (rules, cache refresh), `travel/sta
   territory build and the rules' version). `refresh_owner` recomputes, as the trips' owner,
   only trips whose fingerprint changed, so an edit through any code path (API, spreadsheet,
   flight grouping, a new route version, participation) is picked up without hooks in the trips
-  code. It runs nightly (`territory_stats` job, `core.jobs`, 03:47 UTC), and whenever
+  code. It runs nightly (`territory_stats` job, `core.jobs`, 05:17 UTC), and whenever
   `GET /stats/territories` sees a stale trip it queues `stats.refresh_territories` for that
   trip's owner (`pending` in the answer; the page polls). `./dev manage rebuild_territories
   [--full] [--user]` does the same by hand; after new boundaries the next refresh recomputes
