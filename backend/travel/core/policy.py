@@ -67,9 +67,15 @@ def is_trip_participant(user, trip: Trip) -> bool:
 
 
 def can_view_trip(user, trip: Trip) -> bool:
+    """§6.2 by visibility, except that a candidate (a guess made from its owner's history, not
+    yet reviewed) is its owner's alone whatever its visibility (D-200; trips migration 0010)."""
     if not is_family(user):
         return False
-    if trip.owner_id == user.pk or trip.visibility in (Visibility.FAMILY, Visibility.PUBLIC):
+    if trip.owner_id == user.pk:
+        return True
+    if trip.status != "confirmed":
+        return False
+    if trip.visibility in (Visibility.FAMILY, Visibility.PUBLIC):
         return True
     return trip.visibility == Visibility.PARTICIPANTS and is_trip_participant(user, trip)
 
@@ -89,10 +95,10 @@ def visible_trips(user) -> QuerySet[Trip]:
                 leg__trip=OuterRef("pk"), person_id=user.person_id, include=True
             )
         )
-    condition = Q(owner_id=user.pk) | Q(visibility__in=[Visibility.FAMILY, Visibility.PUBLIC])
+    shared = Q(visibility__in=[Visibility.FAMILY, Visibility.PUBLIC])
     if user.person_id is not None:
-        condition |= Q(visibility=Visibility.PARTICIPANTS) & participates
-    return Trip.objects.filter(condition)
+        shared |= Q(visibility=Visibility.PARTICIPANTS) & participates
+    return Trip.objects.filter(Q(owner_id=user.pk) | (Q(status="confirmed") & shared))
 
 
 def can_edit_trip_core(user, trip: Trip) -> bool:
@@ -433,10 +439,21 @@ def can_group_flights(user) -> bool:
 
 
 def can_review_candidate(user, trip: Trip) -> bool:
-    """Confirm, split or reject a trip candidate (§12.4, item 19 later): its owner only.
-    Candidates are guesses made from the owner's raw history, private until confirmed, so not
-    even the Admin reviews them."""
+    """Confirm, split, merge or reject a trip candidate (§11, §12.4): its owner only.
+    Candidates are guesses made from the owner's raw history, their owner's alone until
+    confirmed (D-200), so not even the Admin reviews them."""
     return can_import(user) and trip.owner_id == user.pk and trip.status == "candidate"
+
+
+def can_detect_trips(user) -> bool:
+    """Run trip detection over one's own raw history (§11, D-200); Viewers have none."""
+    return can_create(user) and can_access_raw_history(user, user.pk)
+
+
+def can_resolve_review_flag(user, trip: Trip) -> bool:
+    """See and resolve a trip's review flags ("its source changed", rule 7): the trip's owner,
+    whose imports and history raised them (D-200)."""
+    return can_import(user) and trip.owner_id == user.pk
 
 
 # --- Device tokens and tracker ingestion (PLAN.md §9.1) ------------------------------------

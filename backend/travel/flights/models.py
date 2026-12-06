@@ -98,6 +98,7 @@ class FlightLink(models.Model):
     class How(models.TextChoices):
         CREATED = "created", "Leg made from the record"
         MATCHED = "matched", "Matched an existing leg"
+        DETECTED = "detected", "Matched a leg detected from location history"
 
     owner = models.ForeignKey(User, on_delete=models.DO_NOTHING, related_name="+")
     record = models.OneToOneField(FlightRecord, on_delete=models.DB_CASCADE, related_name="link")

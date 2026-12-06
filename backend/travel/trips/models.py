@@ -469,6 +469,50 @@ class RejectedCandidate(models.Model):
         return self.fingerprint
 
 
+class TripDetection(models.Model):
+    """What trip detection saw when it made a trip (trip-detection.md §11.10, D-200): the
+    excursion's time range and §11's fingerprint, hashes of what the candidate was built from
+    (`content_hash`: its legs and stops; `source_hash`: the raw history inside the range) and the
+    evidence shown in the review queue (counts and distances, never coordinates).
+
+    Own-only row-level security, like the raw history it comes from: it stays the owner's
+    after the trip is confirmed and shared. Kept after confirmation so a later run can tell
+    that the trip's source changed (a review flag, rule 7) without ever changing the trip."""
+
+    class Kind(models.TextChoices):
+        OVERNIGHT = "overnight", "Overnight trip"
+        DAY = "day", "Day trip"
+
+    trip = models.OneToOneField(Trip, on_delete=models.DB_CASCADE, related_name="detection")
+    owner = models.ForeignKey(User, on_delete=models.DB_CASCADE, related_name="+")
+    kind = models.CharField(max_length=16, choices=Kind.choices)
+    fingerprint = models.CharField(max_length=64)
+    time_range = DateTimeRangeField()
+    content_hash = models.CharField(max_length=64)
+    source_hash = models.CharField(max_length=64)
+    # The source hash a review flag was last raised for, so one change flags the trip once.
+    flagged_source_hash = models.CharField(max_length=64, blank=True)
+    algorithm = models.CharField(max_length=32)
+    evidence = models.JSONField(default=dict, blank=True)
+    run = models.ForeignKey(
+        "history.DetectionRun",
+        null=True,
+        blank=True,
+        on_delete=models.DB_SET_NULL,
+        related_name="+",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["owner", "fingerprint"], name="tripdetection_owner_fp_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.kind} detection of trip {self.trip_id}"
+
+
 class TransferOffer(models.Model):
     class Kind(models.TextChoices):
         TRIP = "trip", "Trip"

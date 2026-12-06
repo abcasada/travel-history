@@ -12,8 +12,12 @@ from contextlib import contextmanager
 from django.db import connections, transaction
 
 # 'jobs': a periodic job listing the users it will visit (app.job_user_ids, core migration 0003);
-# no policy grants it any rows.
-SYSTEM_CONTEXTS = frozenset({"", "auth", "ingest", "jobs", "public_form", "transfer"})
+# no policy grants it any rows. 'detection': trip detection writing as the user; it grants
+# nothing either, and guard triggers refuse its writes to confirmed, locked or edited trips
+# (trips migration 0010, D-200).
+SYSTEM_CONTEXTS = frozenset(
+    {"", "auth", "detection", "ingest", "jobs", "public_form", "transfer"}
+)
 
 
 def set_context(user_id: int | None, ctx: str = "", using: str = "default") -> None:
