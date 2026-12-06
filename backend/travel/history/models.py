@@ -323,13 +323,53 @@ class PlaceHint(models.Model):
         return f"{self.label} hint {self.place_id}"
 
 
+class CoverageSource(models.TextChoices):
+    """A coverage row's series: one point source, or a group of them (tracking.md §9.3)."""
+
+    OWNTRACKS = "owntracks", "OwnTracks"
+    OVERLAND = "overland", "Overland"
+    GPSLOGGER = "gpslogger", "GPSLogger"
+    COLOTA = "colota", "Colota"
+    GOOGLE_RAW = "google_raw", "Google raw signal"
+    GOOGLE_PATH = "google_path", "Google timeline path"
+    GPX = "gpx", "GPX"
+    OTHER = "other", "Other"
+    # Groups compared by the bake-off: Google Timeline (its points, plus the hours its current
+    # segments cover) and self-hosted tracking (every tracker app's points).
+    GOOGLE = "google", "Google Timeline (all)"
+    TRACKING = "tracking", "Self-hosted tracking (all)"
+
+
 class CoverageReport(models.Model):
+    """One local day of one series' coverage (work-order item 12, T10; tracking.md §9.3, D-140).
+
+    Derived data, rebuilt by travel/history/coverage.py (nightly job and backfill); a rebuild
+    replaces a day's rows. The day is a calendar day in `tz` (IANA): it starts at `day_start`
+    (UTC) and has `hours_in_day` hours (23 or 25 on a DST change). Hours are counted from
+    `day_start`, so hour i is [day_start + i h, day_start + (i + 1) h) and stays unambiguous
+    when local clock hours repeat or are skipped."""
+
+    class ZoneSource(models.TextChoices):
+        HOME = "home", "Home period"
+        POINTS = "points", "The day's points"
+        ACCOUNT = "account", "Account preference"
+        UTC = "utc", "UTC (nothing else known)"
+
     owner = models.ForeignKey(User, on_delete=models.DB_CASCADE, related_name="+")
     day = models.DateField()
-    source = models.CharField(max_length=16, choices=PointSource.choices)
+    source = models.CharField(max_length=16, choices=CoverageSource.choices)
+    tz = models.CharField(max_length=64, default="UTC")
+    tz_source = models.CharField(
+        max_length=8, choices=ZoneSource.choices, default=ZoneSource.UTC
+    )
+    day_start = models.DateTimeField()
+    hours_in_day = models.PositiveSmallIntegerField(default=24)
     points = models.PositiveIntegerField(default=0)
     hours_with_points = models.PositiveSmallIntegerField(default=0)
-    gap_hours = ArrayField(models.PositiveSmallIntegerField(), default=list, blank=True)
+    # Hours with a point, or inside a stationary stretch (or, for Google, a current segment).
+    hours_covered = models.PositiveSmallIntegerField(default=0)
+    empty_hours = ArrayField(models.PositiveSmallIntegerField(), default=list, blank=True)
+    longest_gap_s = models.PositiveIntegerField(default=0)
     computed_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -338,7 +378,7 @@ class CoverageReport(models.Model):
         ]
 
     def __str__(self) -> str:
-        return f"{self.day} {self.source}: {self.hours_with_points}/24"
+        return f"{self.day} {self.source}: {self.hours_with_points}/{self.hours_in_day}"
 
 
 class DetectionRun(models.Model):

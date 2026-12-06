@@ -13,8 +13,8 @@ from ninja.errors import HttpError
 
 from travel.core import policy
 
-from . import tiles, uploads
-from .models import ImportBatch, PointSource, RawFile, UploadSession
+from . import coverage, tiles, uploads
+from .models import CoverageReport, ImportBatch, PointSource, RawFile, UploadSession
 
 router = Router(tags=["imports"])
 
@@ -287,3 +287,177 @@ def history_coverage(request, params: Query[CoverageIn]):
         raise HttpError(422, str(error)) from None
     except tiles.TileTimeout:
         raise HttpError(503, "coverage took too long; try a shorter range") from None
+
+
+# --- Daily coverage and the bake-off (work-order item 12, tracking.md §9.3, D-140) ----------
+# Own rows only: the policy check here and the row policy on history_coveragereport.
+
+MAX_BAKEOFF_DAYS = 400
+
+
+class BakeoffIn(Schema):
+    first: dt.date = Field(alias="from")
+    last: dt.date = Field(alias="to")
+
+
+class CoverageRowOut(Schema):
+    source: str
+    points: int
+    hours_with_points: int
+    hours_covered: int
+    empty_count: int
+    longest_gap_s: int
+
+    @staticmethod
+    def resolve_empty_count(obj) -> int:
+        return len(obj.empty_hours)
+
+
+class BakeoffDayOut(Schema):
+    day: dt.date
+    tz: str
+    tz_source: str
+    hours_in_day: int
+    sources: list[CoverageRowOut]
+
+
+class BakeoffSummaryOut(Schema):
+    first_tracking_day: dt.date | None
+    days_compared: int
+    days_tracking_ok: int
+    share: float | None
+    meets_rule: bool
+    required_share: float
+    required_days: int
+    trip_comparison: str = Field(description="'pending' until trip detection (item 22)")
+
+
+class BakeoffOut(Schema):
+    days: list[BakeoffDayOut]
+    summary: BakeoffSummaryOut
+    computed_at: dt.datetime | None
+
+
+class EmptyHourOut(Schema):
+    hour: int = Field(description="hours since the local day's start")
+    start: dt.datetime = Field(description="local start of the hour, with offset")
+
+
+class SourceEmptyHoursOut(Schema):
+    source: str
+    empty_hours: list[EmptyHourOut]
+
+
+class BakeoffDayDetailOut(Schema):
+    day: dt.date
+    tz: str
+    day_start: dt.datetime
+    hours_in_day: int
+    sources: list[SourceEmptyHoursOut]
+
+
+class RefreshOut(Schema):
+    days: int
+    rows: int
+
+
+def _bakeoff_range(first: dt.date, last: dt.date) -> None:
+    if last < first:
+        raise HttpError(422, "'to' is before 'from'")
+    if (last - first).days + 1 > MAX_BAKEOFF_DAYS:
+        raise HttpError(422, f"at most {MAX_BAKEOFF_DAYS} days per request")
+
+
+def _source_order(source: str) -> tuple[int, str]:
+    # Groups first (what the bake-off compares), then single sources.
+    return (0 if source in coverage.GROUPS else 1, source)
+
+
+@router.get("/history/bakeoff", response=BakeoffOut, operation_id="getBakeoff", tags=["history"])
+def history_bakeoff(request, params: Query[BakeoffIn]):
+    """The caller's daily coverage per source for local days [from, to] (at most 400), with the
+    bake-off's ≥ 95 %-of-days comparison of self-hosted tracking against Google Timeline.
+    Days without data are omitted."""
+    _require_raw_history(request)
+    _bakeoff_range(params.first, params.last)
+    rows = list(
+        CoverageReport.objects.filter(
+            owner_id=request.user.pk, day__range=(params.first, params.last)
+        ).order_by("day")
+    )
+    days: dict[dt.date, dict] = {}
+    for row in rows:
+        entry = days.setdefault(
+            row.day,
+            {
+                "day": row.day,
+                "tz": row.tz,
+                "tz_source": row.tz_source,
+                "hours_in_day": row.hours_in_day,
+                "sources": [],
+            },
+        )
+        entry["sources"].append(row)
+    for entry in days.values():
+        entry["sources"].sort(key=lambda r: _source_order(r.source))
+    summary = coverage.summarize(rows)
+    return {
+        "days": list(days.values()),
+        "summary": {
+            **summary.__dict__,
+            "required_share": coverage.BAKEOFF_SHARE,
+            "required_days": coverage.BAKEOFF_MIN_DAYS,
+            "trip_comparison": "pending",
+        },
+        "computed_at": max((r.computed_at for r in rows), default=None),
+    }
+
+
+@router.get(
+    "/history/bakeoff/days/{day}",
+    response=BakeoffDayDetailOut,
+    operation_id="getBakeoffDay",
+    tags=["history"],
+)
+def history_bakeoff_day(request, day: dt.date):
+    """One day's empty hours per source, with each hour's local start time."""
+    _require_raw_history(request)
+    rows = sorted(
+        CoverageReport.objects.filter(owner_id=request.user.pk, day=day),
+        key=lambda r: _source_order(r.source),
+    )
+    if not rows:
+        raise HttpError(404, "no coverage for that day")
+    zone = ZoneInfo(rows[0].tz)
+    start = rows[0].day_start
+    return {
+        "day": day,
+        "tz": rows[0].tz,
+        "day_start": start.astimezone(zone),
+        "hours_in_day": rows[0].hours_in_day,
+        "sources": [
+            {
+                "source": r.source,
+                "empty_hours": [
+                    {"hour": h, "start": (start + dt.timedelta(hours=h)).astimezone(zone)}
+                    for h in r.empty_hours
+                ],
+            }
+            for r in rows
+        ],
+    }
+
+
+@router.post(
+    "/history/bakeoff/refresh",
+    response=RefreshOut,
+    operation_id="refreshBakeoff",
+    tags=["history"],
+)
+def history_bakeoff_refresh(request, payload: BakeoffIn):
+    """Recompute the caller's coverage for [from, to] now (after an import, say); at most 400
+    days. Idempotent."""
+    _require_raw_history(request)
+    _bakeoff_range(payload.first, payload.last)
+    result = coverage.compute_days(request.user.pk, payload.first, payload.last)
+    return {"days": result.days, "rows": result.rows}

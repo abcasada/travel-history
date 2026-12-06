@@ -80,7 +80,14 @@ REGISTRY: dict[str, UserJob] = {
             body="travel.routing.services.purge_expired_cache",
             cron="41 * * * *",
         ),
-        UserJob("coverage_reports", RAW_HISTORY_ROLES, planned="work-order item 12 (T10)"),
+        # Daily coverage per source for the bake-off (tracking.md §9.3, D-140): the last few
+        # days that have ended in the user's zone, recomputed (idempotent).
+        UserJob(
+            "coverage_reports",
+            RAW_HISTORY_ROLES,
+            body="travel.history.coverage.nightly",
+            cron="37 4 * * *",
+        ),
         UserJob("trip_detection", RAW_HISTORY_ROLES, planned="phase 4 trip detection (§11)"),
         UserJob(
             "public_snapshots",
