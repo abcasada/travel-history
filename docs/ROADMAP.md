@@ -157,10 +157,10 @@ Tiers: [M] builder-medium, [H] builder-high, [X] builder-xhigh, [R] reviewer-xhi
     - Status: done (2026-11-19)
 18. **[X] T20 core:** trip detection and data integrity, including the locking of confirmed trips.
     - Footprint: `history` (detection runs), `trips` (candidates, review flags, rejected candidates, locking), `flights` (matching), `core.jobs`, `core.policy` (?). Flags: migrations, api (?).
-    - Status: in progress (2026-12-06, lane 2)
+    - Status: done (2026-12-06; D-200; trips 0010 + flights 0005 applied in dev; nothing detected in dev until a home period is confirmed)
 19. **[H] T20:** the review queue.
     - Footprint: fe:review (new), `trips` (review actions) (?). Flags: api (?).
-    - Status: todo
+    - Status: in progress (2026-12-06, lane 2)
 20. **[H] T19 session 1:** catalog UI architecture plus `docs/design/frontend-patterns.md`.
     - Status: done (2026-11-19)
 21. **[M] The rest of T19,** following the patterns doc (2 dispatches, frontend-patterns.md §8).
@@ -636,3 +636,4 @@ Nature: mech = mechanical, mod = moderate, hard. Size is S/M/L/XL with approxima
 - 2026-12-06: item 28 done and verified in lane 2, merged (`./dev test-quick` 3152 + 303 passed in the main checkout; e2e green in the lane). D-180. At the rebase the orchestrator merged both job registrations in core/jobs.py and moved `territory_stats` to 05:17 UTC (`home_periods` had 03:47); OpenAPI and client regenerated identical. Lane 2 takes 18 [X].
 - 2026-12-06: item 16 done and verified in lane 1, merged (`./dev test-quick` 3152 + 331 passed in the main checkout; e2e green in the lane after rebasing on 28; the orchestrator resolved mobileTabs map-size rules and their test table). D-190. Lane 1 takes 29 (19, 22 and 24 wait for 18; 23 overlaps 18's core.policy).
 - 2026-12-06: item 29 done and verified in lane 1, merged (`./dev test-quick` 3185 passed; frontend 336/337 with one MobileShell flake, 337/337 on rerun; e2e green in the lane). D-210. Added 43f [M] for that flake and the e2e map wait. Lane 1 takes 31 (23 overlaps 18's core.policy).
+- 2026-12-06: item 18 done and verified in lane 2, merged (`./dev test-quick` 3272 + 337 passed in the main checkout; the orchestrator regenerated openapi.json and the client mid-rebase onto 29; final schema re-exported identical). D-200. Lane 2 takes 19.
