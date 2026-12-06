@@ -1,5 +1,7 @@
 # Orchestration
 
+If my message mentions autonomous mode or docs/autonomous-run.md, read that file too: its standing answers amend this file and the roadmap order for that run.
+
 ## Planning principles
 - **About me:**
   - I use Opus only, and I prefer lower effort on Opus over a weaker model.
