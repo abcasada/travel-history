@@ -11,7 +11,7 @@ export function AppStatus() {
   const hold = useRecheckHold();
   if (online && update === "none" && hold === "none") return null;
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-16 z-50 flex flex-col items-center gap-2 px-4">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-50 flex flex-col items-center gap-2 px-4">
       {hold !== "none" && <RecheckNotice hold={hold} />}
       {!online && (
         <p

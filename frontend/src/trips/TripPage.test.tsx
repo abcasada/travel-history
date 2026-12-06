@@ -280,3 +280,36 @@ test("flight legs show airport codes, airline, seat and cabin", async () => {
   expect(legs).toHaveTextContent("Flight SYA → SYB");
   expect(legs).toHaveTextContent("SYA → SYB · SY 123 · seat 12A · Premium economy");
 });
+
+test("whoever may edit the trip changes who went on the trip page (D-150)", async () => {
+  const user = userEvent.setup();
+  const owned = makeDetail({ participants: [makeParticipant(8, "Synthetic Kid")] });
+  const { fetchMock } = renderAt("/trips/10", [
+    MAP,
+    { path: "/api/v1/trips/10", body: owned },
+    { path: "/api/v1/trips/10/tags", body: [] },
+    { path: "/api/v1/trips/10/notes", body: [] },
+    { path: "/api/v1/persons", body: [{ id: 9, display_name: "Synthetic Aunt", is_me: false }] },
+    { method: "POST", path: "/api/v1/trips/10/participants", body: {} },
+  ]);
+  const people = await screen.findByRole("region", { name: "Who went" });
+  await user.click(within(people).getByRole("button", { name: "Edit who went" }));
+  await user.selectOptions(
+    await screen.findByLabelText("Person to add"),
+    await screen.findByRole("option", { name: "Synthetic Aunt" }),
+  );
+  await user.click(screen.getByRole("button", { name: "Add" }));
+  await waitFor(() =>
+    expect(lastBody(fetchMock, "POST", "/api/v1/trips/10/participants")).toEqual({
+      person_id: 9,
+    }),
+  );
+  await user.click(screen.getByRole("button", { name: "Done" }));
+  expect(screen.queryByLabelText("Person to add")).toBeNull();
+});
+
+test("a participant who can't edit the trip gets no Edit for who went", async () => {
+  page();
+  const people = await screen.findByRole("region", { name: "Who went" });
+  expect(within(people).queryByRole("button", { name: "Edit who went" })).toBeNull();
+});

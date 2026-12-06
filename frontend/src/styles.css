@@ -9,3 +9,25 @@ body,
 body {
   @apply bg-slate-50 text-slate-900 antialiased;
 }
+
+/* Touch targets in the mobile shell (ui.md §18.3, D-150): controls at least 44 px high (Apple's
+   guideline; Android asks 48 dp), checkboxes big enough to hit. Unlayered, so it outranks
+   Tailwind's utilities; the desktop shell is untouched. */
+.touch-ui
+:is(
+  button,
+  select,
+  summary,
+  input:not([type="checkbox"], [type="radio"], [type="hidden"]),
+  textarea
+) {
+  min-height: 2.75rem;
+}
+.touch-ui :is(input[type="checkbox"], input[type="radio"]) {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+/* Small icon buttons (a chip's ×) get a square target too. */
+.touch-ui button[aria-label^="Remove"] {
+  min-width: 2.75rem;
+}

@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, type ReactNode, useState } from "react";
 import {
   getGetMeQueryKey,
   getListPersonsQueryKey,
@@ -21,7 +21,14 @@ import { useInvalidateTrip } from "./cache";
  * your traveller profile if your account has none), or a new person (e.g. a child without an
  * account). Per-leg participation is item 21.
  */
-export function ParticipantsEditor({ trip }: { trip: TripDetailOut }) {
+export function ParticipantsEditor({
+  trip,
+  actions,
+}: {
+  trip: TripDetailOut;
+  /** Extra buttons beside the heading (the trip page's "Done"). */
+  actions?: ReactNode;
+}) {
   const me = useMe();
   const client = useQueryClient();
   const invalidate = useInvalidateTrip();
@@ -69,7 +76,7 @@ export function ParticipantsEditor({ trip }: { trip: TripDetailOut }) {
   const quietly = (run: () => Promise<unknown>) => () => void run().catch(() => {});
 
   return (
-    <Section title="Who went">
+    <Section title="Who went" actions={actions}>
       <ul className="mb-2 flex flex-wrap gap-2 text-sm">
         {trip.participants.map((p) => (
           <li

@@ -12,6 +12,8 @@ export const paths = {
   tags: "/tags",
   purposes: "/purposes",
   people: "/people",
+  /** The mobile shell's Me tab: the account menu as a page (D-150). */
+  me: "/me",
   /** Imported flights and their suggested trips (item 11). */
   flights: "/flights",
 };

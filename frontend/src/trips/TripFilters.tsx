@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useSearchParams } from "react-router";
 import {
   type TravelMode,
@@ -51,17 +52,55 @@ export function TitleSearch({ q, onSearch }: { q: string; onSearch: (q: string) 
 export function TripFilters() {
   const [params, setParams] = useSearchParams();
   const filter = readTripFilter(params);
-  const purposes = useListPurposes();
-  const tags = useListTags();
-  const persons = useListPersons();
   // The desktop shell's header search box edits the same `q` (and "/" focuses it).
   const { mode: shell } = useShellMode();
   const update = (change: Partial<TripFilter>) =>
     setParams(writeTripFilter(params, { ...filter, ...change }), { replace: true });
 
+  // On a phone the filters fold away under the search box (D-150); the count says what's on.
+  const [open, setOpen] = useState(false);
+  const active = activeFilters(filter);
+  const folded = shell === "mobile" && !open;
+
   return (
     <section aria-label="Trip filters" className="mb-3 space-y-2 text-sm">
-      {shell === "mobile" && <TitleSearch q={filter.q} onSearch={(q) => update({ q })} />}
+      {shell === "mobile" && (
+        <div className="flex gap-2">
+          <TitleSearch q={filter.q} onSearch={(q) => update({ q })} />
+          <button
+            type="button"
+            aria-expanded={open}
+            className={`shrink-0 rounded border px-3 ${active ? "border-blue-700 text-blue-800" : ""}`}
+            onClick={() => setOpen((o) => !o)}
+          >
+            Filters{active ? ` · ${active}` : ""}
+          </button>
+        </div>
+      )}
+      {!folded && <FilterControls filter={filter} update={update} />}
+    </section>
+  );
+}
+
+/** How many filters other than the title search are set (the mobile Filters button's count). */
+export function activeFilters(filter: TripFilter): number {
+  return (Object.keys(EMPTY_FILTER) as (keyof TripFilter)[]).filter(
+    (key) => key !== "q" && JSON.stringify(filter[key]) !== JSON.stringify(EMPTY_FILTER[key]),
+  ).length;
+}
+
+function FilterControls({
+  filter,
+  update,
+}: {
+  filter: TripFilter;
+  update: (change: Partial<TripFilter>) => void;
+}) {
+  const purposes = useListPurposes();
+  const tags = useListTags();
+  const persons = useListPersons();
+  return (
+    <>
       <div className="flex flex-wrap items-end gap-2">
         <label className="flex flex-col text-xs">
           From
@@ -192,6 +231,6 @@ export function TripFilters() {
           Clear filters
         </button>
       )}
-    </section>
+    </>
   );
 }

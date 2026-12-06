@@ -20,6 +20,7 @@ import { MyLegToggle } from "./LegPeople";
 import { LegForm } from "./LegsEditor";
 import { CABIN_LABELS, label, MODE_LABELS, STOP_KIND_LABELS, VISIBILITY_LABELS } from "./labels";
 import { NotesSection } from "./NotesSection";
+import { ParticipantsEditor } from "./ParticipantsEditor";
 import { paths } from "./paths";
 import { TripTags } from "./TripTags";
 
@@ -130,21 +131,7 @@ function TripDetail({ trip }: { trip: TripDetailOut }) {
         <MutationError error={remove.error} what="trip" />
       </header>
       {trip.notes && <p className="mb-4 whitespace-pre-wrap text-sm">{trip.notes}</p>}
-      <Section title="Who went">
-        {trip.participants.length === 0 ? (
-          <p className="text-sm text-slate-600">Nobody recorded yet.</p>
-        ) : (
-          <ul className="flex flex-wrap gap-2 text-sm">
-            {trip.participants.map((p) => (
-              <li key={p.person.id} className="rounded-full bg-slate-100 px-2 py-0.5">
-                {p.person.display_name}
-                {!p.on_trip && <span className="text-slate-500"> (some legs)</span>}
-                {p.can_set_consent && <ConsentToggle trip={trip} participant={p} />}
-              </li>
-            ))}
-          </ul>
-        )}
-      </Section>
+      <WhoWent trip={trip} />
       <Itinerary trip={trip} />
       <Section title="Stops">
         {trip.stops.length === 0 ? (
@@ -168,6 +155,49 @@ function TripDetail({ trip }: { trip: TripDetailOut }) {
       </Section>
       <NotesSection trip={trip} />
     </article>
+  );
+}
+
+/** Who went. People are edited right here by whoever may edit the trip (the same editor as the
+ * edit page), so a phone needs no trip to open the full editor for it (D-150). */
+function WhoWent({ trip }: { trip: TripDetailOut }) {
+  const [editing, setEditing] = useState(false);
+  if (editing)
+    return (
+      <ParticipantsEditor
+        trip={trip}
+        actions={
+          <Button variant="primary" onClick={() => setEditing(false)}>
+            Done
+          </Button>
+        }
+      />
+    );
+  return (
+    <Section
+      title="Who went"
+      actions={
+        trip.access.edit && (
+          <Button onClick={() => setEditing(true)} aria-label="Edit who went">
+            Edit
+          </Button>
+        )
+      }
+    >
+      {trip.participants.length === 0 ? (
+        <p className="text-sm text-slate-600">Nobody recorded yet.</p>
+      ) : (
+        <ul className="flex flex-wrap gap-2 text-sm">
+          {trip.participants.map((p) => (
+            <li key={p.person.id} className="rounded-full bg-slate-100 px-2 py-0.5">
+              {p.person.display_name}
+              {!p.on_trip && <span className="text-slate-500"> (some legs)</span>}
+              {p.can_set_consent && <ConsentToggle trip={trip} participant={p} />}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
   );
 }
 

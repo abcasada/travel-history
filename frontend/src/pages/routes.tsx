@@ -12,6 +12,7 @@ import { TripEditPage, TripNewPage } from "../trips/TripEditPage";
 import { TripListPage } from "../trips/TripListPage";
 import { AboutPage } from "./About";
 import { HistoryPage } from "./History";
+import { MePage } from "./Me";
 import { Placeholder } from "./Placeholder";
 import { TrackersPage } from "./Trackers";
 
@@ -39,6 +40,7 @@ export function ListRoutes() {
       <Route path="history/bakeoff" element={<BakeoffPage />} />
       <Route path="trackers" element={<TrackersPage />} />
       <Route path="about" element={<AboutPage />} />
+      <Route path="me" element={<MePage />} />
       <Route path="*" element={<Placeholder title="Not found" phase="—" />} />
     </Routes>
   );

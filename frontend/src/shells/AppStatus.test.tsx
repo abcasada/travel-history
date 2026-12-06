@@ -73,10 +73,14 @@ test("a new version found while the page is in use is offered, not forced", asyn
   expect(reload).toHaveBeenCalledTimes(1);
 });
 
-test("the account menu offers installing when the browser allows it", async () => {
+test("the desktop account menu offers installing when the browser allows it", async () => {
+  // The mobile shell's Me page is covered in MobileShell.test.tsx.
   const stop = listenForInstallPrompt();
-  setDesktopMedia(false);
-  stubFetch([{ path: "/api/v1/me", body: ME }]);
+  setDesktopMedia(true);
+  stubFetch([
+    { path: "/api/v1/me", body: ME },
+    { path: "/api/v1/preferences", body: {} },
+  ]);
   renderApp();
   await userEvent.click(await screen.findByText("Synthetic Member"));
   expect(screen.queryByRole("button", { name: "Install app" })).not.toBeInTheDocument();
