@@ -77,6 +77,9 @@ Built in item 30 (D-150):
   opens count as the Me tab. The header has no menu. Each tab returns to the page and filters it
   was left on; tapping the open tab goes to its first page. "Add" from the sketch was dropped:
   New trip is a button on Trips, and photos (item 31) are added on a trip's page.
+- **Homes** (item 16, D-190): `/homes` is an account page (desktop account menu, mobile Me
+  tab) with half the map, so the home editor's pin can be placed and dragged on a phone too
+  (home-history.md §10.4).
 - **Map share:** large on the map home, smaller on trip, history and spreadsheet-preview pages,
   hidden (still mounted) on pages that draw nothing; the "Larger map / Larger list" bar flips it.
 - **Editing:** the trip page has tags, notes, own legs, "I was on this leg" and Who went

@@ -96,3 +96,35 @@ family-shared periods are listed only with `include_shared`, read-only and witho
 
 **Scale** (D-160): a synthetic 12-year history the size of the real dev data (187k points, 51k
 visits) takes 3.7 s per run with 3 MiB of peak Python allocations (`tests/scale/home_scale.py`).
+
+### 10.4 The Homes page (work-order item 16, D-190)
+
+Code: `frontend/src/homes/` (`HomesPage`, `HomeEditor`, `HomeLayers`, pure rules in `periods.ts`).
+No API change: it uses §10.3's endpoints only.
+
+- **Where:** `/homes`, from the account menu ("Homes", Members and the Admin), so on a phone from
+  the Me tab; the map takes half the screen there. One person at a time (`?person=` id; default
+  the user's own person, a picker for the people they manage; an account without a person is
+  offered "Add me").
+- **Suggestions** come first, each with its evidence in sentences (nights here of the nights
+  with a known place and the share, first and last night, the move gap, "your history starts
+  here", "still here", Google's home label) and Confirm / Edit / Reject. "Detect again" (own
+  person only) queues a run and refreshes the list every 5 s for 90 s.
+- **Timeline:** confirmed homes and long stays oldest first (long stays indented), each gap from
+  the validation report in place ("no home recorded for N days", with "Add a home for this gap",
+  which opens the editor with the gap's days), disallowed overlaps named on both rows, "Current"
+  on open-ended homes and a note when more than one is open. Rejected suggestions sit behind a
+  fold (confirm after all, or delete).
+- **Editor** (`/homes/new`, `/homes/:id/edit`): kind, name, place (the GeoNames town search drops
+  a pin and flies there; a map click moves it; the pin drags; the address is free text, never
+  looked up), From and To with a precision (day, month, year, approximate) or open ("Start
+  unknown", "Still there"), and "may overlap". A month or year is stored as its first day for a
+  start and its last for an end. New entries default to year precision, for childhood homes.
+  Saving a suggestion confirms it, even unchanged; edits send only the changed fields. A 409
+  overlap lists the other periods and offers "Allow the overlap", which sets `overlap_allowed`
+  on them and then saves this one with it.
+- **Privacy:** pins only on `/homes` pages and only the user's own periods (never
+  `include_shared`); the editor's pin lives in memory (a zustand store), never in the URL or
+  browser storage; links carry ids only (a gap's dates travel in router state).
+  `shared_with_family` isn't offered (kept as stored, default off).
+

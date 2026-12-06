@@ -25,6 +25,9 @@ frontend/src/
                         slot for items 25-26
   imports/              trip spreadsheets (item 14c-2): ImportsPage (/imports), TripSheetPreviewPage
                         (/imports/:id), TabCard, SheetLayers (map), sheet.ts (pure logic), paths.ts
+  homes/                home history (item 16): HomesPage (/homes), HomeEditor (/homes/new,
+                        /homes/:id/edit), HomeLayers (pins; the editor's draggable Marker),
+                        periods.ts (dates with precision, evidence, timeline), store.ts (pin)
   upload/               chunkedUpload: the resumable upload every importer uses
   ui/                   form.tsx (Field, Button, Section, inputClass), QueryState.tsx
   lib/time.ts           wall-clock time in an IANA zone <-> UTC, display helpers
@@ -219,7 +222,8 @@ No form library. Every editor follows the same shape (see `TripFieldsForm`, `Sto
 
 - **Vitest + Testing Library**, files next to the code (`TripEditPage.test.tsx`). MapLibre is
   mocked (`test/setup.ts`): sources render as `data-testid="source-<id>"` with `data-tiles` or
-  `data-features` (GeoJSON feature count), so map layers are testable without WebGL.
+  `data-features` (GeoJSON feature count), so map layers are testable without WebGL. A `Marker` renders
+  `data-testid="marker"` with `data-lon`/`data-lat`.
 - **Pages**: `renderAt(url, routes, me?)` from `test/render.tsx` renders the real routes, map
   layers and auth gate at a URL against `stubFetch` (a route table of `{method, path, status,
   body}`; unmatched requests answer 404). It also renders a `data-testid="location"` probe for
