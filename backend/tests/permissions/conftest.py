@@ -33,7 +33,7 @@ from tests.factories import (
 )
 from tests.helpers import as_owner
 from travel.accounts.models import AccessRequest, DeviceToken, Person, Role, User
-from travel.flights.models import FlightRecord
+from travel.flights.models import FlightLink, FlightRecord
 from travel.history.models import (
     HomePeriod,
     ImportBatch,
@@ -300,7 +300,7 @@ def _row_counts():
         TimelineSegment, RawFile, HomePeriod, Vehicle, VehiclePrivate, Person, User,
         DeviceToken, AccessRequest, Purpose, Media, TripTag, FlightRecord, Tag,
         TrackContribution, Stop, Place, RouteRequestCache, ImportBatch, TripSheetRecord,
-        TripSheetLink,
+        TripSheetLink, FlightLink,
     )  # fmt: skip
     # One round trip per case: SELECT (SELECT count(*) FROM a), (SELECT count(*) FROM b), ...
     # Table names come from model metadata, never from input.
