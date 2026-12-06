@@ -6,8 +6,11 @@ been on, in a fixed number of queries (measured in resource-budget.md §21.8).
 
 - **Length of a leg:** a flight's is the great-circle distance between its two airports (on the
   spheroid, so an antimeridian crossing takes the short way); any other leg's is the length of
-  its **current** saved route version, `ST_Length(geom::geography)`. Superseded versions are
-  never read, and nothing is ever routed or recomputed (rule 5). A flight without both airports
+  its **current** saved route version, `route.length_m`: `ST_Length(geom::geography)` measured
+  when the version was saved (versions are immutable, a trigger refuses every UPDATE, so it
+  can't go stale; measuring every geometry again per request took 14 s at the scale set's 7.5 M
+  vertices against 0.12 s, D-210). Superseded versions are never read, and nothing is ever
+  routed or recomputed (rule 5). A flight without both airports
   falls back to its current route (a hand-drawn line).
 - **Legs without a length** (no current route, a flight without airports or route) are left out
   of every sum and counted by mode (`excluded`), never estimated as a straight line.
@@ -60,7 +63,7 @@ _LEG_SQL = """
 SELECT l.id, l.trip_id, l.mode, l.vehicle_id, l.participant_scope, l.author_id,
        l.start_utc, l.start_tz, l.end_utc, l.end_tz,
        CASE WHEN l.mode = %s THEN ST_Distance(oa.point::geography, da.point::geography) END,
-       ST_Length(r.geom::geography),
+       r.length_m,
        l.origin_airport_id, l.destination_airport_id,
        coalesce(l.airline_id, fr.airline_id),
        coalesce(l.aircraft_type_id, fr.aircraft_type_id),

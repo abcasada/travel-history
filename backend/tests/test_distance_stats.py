@@ -20,6 +20,7 @@ from travel.geo.models import AircraftType, Airline, Airport
 from travel.stats.distances import distance_summary, flight_summary, person_legs
 from travel.trips.great_circle import geodesic, split_antimeridian
 from travel.trips.models import Leg, LegParticipantOverride, Route, Trip
+from travel.trips.route_versions import _length_m
 from travel.vehicles.models import Vehicle, VehicleOwnership
 
 pytestmark = pytest.mark.django_db
@@ -56,17 +57,18 @@ def leg(t, **kwargs):
 
 
 def route(lg, coords_parts, version=1, current=True):
-    """A saved version (the stored length_m is deliberately wrong: the sums must measure the
-    geometry, ST_Length on geography)."""
+    """A saved version with its length measured as every saving path does
+    (`ST_Length(geom::geography)`, route_versions._length_m)."""
+    geom = MultiLineString(*[LineString(p, srid=4326) for p in coords_parts], srid=4326)
     with as_owner():
         r = Route.objects.create(
             leg=lg,
             version=version,
-            geom=MultiLineString(*[LineString(p, srid=4326) for p in coords_parts], srid=4326),
+            geom=geom,
             kind=Route.Kind.ROUTED,
             produced_at=timezone.now(),
             created_by=lg.author,
-            length_m=1.0,
+            length_m=_length_m(geom),
         )
         if current:
             Leg.objects.filter(pk=lg.pk).update(current_route=r)

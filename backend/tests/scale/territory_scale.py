@@ -46,20 +46,115 @@ def _random_point(rng, box):
     return (rng.uniform(west, east), rng.uniform(south, north))
 
 
-def main() -> None:
+def build(user, rng) -> tuple[int, int]:
+    """The SYNTHETIC trips for `user` (TRIPS_US, TRIPS_EU, TRIPS_FLIGHT): (legs, road vertices).
+    Also used by distance_scale.py (item 29)."""
     from django.contrib.gis.geos import LineString, MultiLineString, Point
-    from django.db import connection, transaction
     from django.utils import timezone
 
-    from tests.factories import ParticipantFactory, TripFactory, user_with_person
-    from travel.core.rls import rls_context
-    from travel.geo import territories as geo_territories
+    from tests.factories import ParticipantFactory, TripFactory
     from travel.geo.models import Airport
     from travel.geo.reverse import area_codes
-    from travel.stats.models import TerritoryVisit
-    from travel.stats.territories import refresh_owner, stale_owners
     from travel.trips.great_circle import geodesic, split_antimeridian
     from travel.trips.models import Leg, Place, Route, Stop
+
+    airports = list(
+        Airport.objects.filter(type="large_airport", scheduled_service=True)
+        .exclude(iata_code="")
+        .values_list("pk", "point")[:400]
+    )
+    vertices = 0
+    legs = 0
+
+    def place(point):
+        codes = area_codes(*point)
+        return Place.objects.create(
+            owner=user,
+            name="Synthetic stop",
+            point=Point(*point, srid=4326),
+            country_code=codes.country,
+            region_code=codes.region,
+            county_geoid=codes.county,
+            geocoded_at=timezone.now(),
+        )
+
+    def road_trip(box, legs_n):
+        nonlocal vertices, legs
+        trip = TripFactory(owner=user)
+        ParticipantFactory(trip=trip, person=user.person, added_by=user)
+        here = _random_point(rng, box)
+        stop = Stop.objects.create(trip=trip, place=place(here), kind="lodging", author=user)
+        for seq in range(1, legs_n + 1):
+            there = _random_point(rng, box)
+            nxt = Stop.objects.create(trip=trip, place=place(there), kind="lodging", author=user)
+            coords = _path(rng, here, there)
+            leg = Leg.objects.create(
+                trip=trip,
+                sequence=seq,
+                mode="drive",
+                author=user,
+                origin_stop=stop,
+                destination_stop=nxt,
+            )
+            route = Route.objects.create(
+                leg=leg,
+                version=1,
+                geom=MultiLineString(LineString(coords, srid=4326), srid=4326),
+                kind=Route.Kind.ROUTED,
+                produced_at=timezone.now(),
+                created_by=user,
+                length_m=1.0,
+            )
+            Leg.objects.filter(pk=leg.pk).update(current_route=route)
+            vertices += len(coords)
+            legs += 1
+            here, stop = there, nxt
+
+    for _ in range(TRIPS_US):
+        road_trip((-122, 30, -72, 47), rng.randint(1, 3))
+    for _ in range(TRIPS_EU):
+        road_trip((-2, 42, 22, 54), rng.randint(1, 3))
+    for _ in range(TRIPS_FLIGHT):
+        trip = TripFactory(owner=user)
+        ParticipantFactory(trip=trip, person=user.person, added_by=user)
+        (a, pa), (b, pb) = rng.sample(airports, 2)
+        for seq, (o, d, po, pd) in enumerate(((a, b, pa, pb), (b, a, pb, pa)), start=1):
+            leg = Leg.objects.create(
+                trip=trip,
+                sequence=seq,
+                mode="flight",
+                author=user,
+                origin_airport_id=o,
+                destination_airport_id=d,
+            )
+            coords, _ = geodesic((po.x, po.y), (pd.x, pd.y))
+            geom = MultiLineString(
+                *[LineString(part, srid=4326) for part in split_antimeridian(coords)],
+                srid=4326,
+            )
+            route = Route.objects.create(
+                leg=leg,
+                version=1,
+                geom=geom,
+                kind=Route.Kind.GREAT_CIRCLE,
+                produced_at=timezone.now(),
+                created_by=user,
+                length_m=1.0,
+            )
+            Leg.objects.filter(pk=leg.pk).update(current_route=route)
+            legs += 1
+    return legs, vertices
+
+
+def main() -> None:
+    from django.db import connection, transaction
+
+    from tests.factories import user_with_person
+    from travel.core.rls import rls_context
+    from travel.geo import territories as geo_territories
+    from travel.stats.models import TerritoryVisit
+    from travel.stats.territories import refresh_owner, stale_owners
+    from travel.trips.models import Leg
 
     if not geo_territories.is_built():
         raise SystemExit("no territories: run ./dev load-reference (or build_territories) first")
@@ -67,93 +162,7 @@ def main() -> None:
     with transaction.atomic():
         started = time.monotonic()
         user = user_with_person(display_name="Synthetic territory scale")
-        airports = list(
-            Airport.objects.filter(type="large_airport", scheduled_service=True)
-            .exclude(iata_code="")
-            .values_list("pk", "point")[:400]
-        )
-        vertices = 0
-        legs = 0
-
-        def place(point):
-            codes = area_codes(*point)
-            return Place.objects.create(
-                owner=user,
-                name="Synthetic stop",
-                point=Point(*point, srid=4326),
-                country_code=codes.country,
-                region_code=codes.region,
-                county_geoid=codes.county,
-                geocoded_at=timezone.now(),
-            )
-
-        def road_trip(box, legs_n):
-            nonlocal vertices, legs
-            trip = TripFactory(owner=user)
-            ParticipantFactory(trip=trip, person=user.person, added_by=user)
-            here = _random_point(rng, box)
-            stop = Stop.objects.create(trip=trip, place=place(here), kind="lodging", author=user)
-            for seq in range(1, legs_n + 1):
-                there = _random_point(rng, box)
-                nxt = Stop.objects.create(
-                    trip=trip, place=place(there), kind="lodging", author=user
-                )
-                coords = _path(rng, here, there)
-                leg = Leg.objects.create(
-                    trip=trip,
-                    sequence=seq,
-                    mode="drive",
-                    author=user,
-                    origin_stop=stop,
-                    destination_stop=nxt,
-                )
-                route = Route.objects.create(
-                    leg=leg,
-                    version=1,
-                    geom=MultiLineString(LineString(coords, srid=4326), srid=4326),
-                    kind=Route.Kind.ROUTED,
-                    produced_at=timezone.now(),
-                    created_by=user,
-                    length_m=1.0,
-                )
-                Leg.objects.filter(pk=leg.pk).update(current_route=route)
-                vertices += len(coords)
-                legs += 1
-                here, stop = there, nxt
-
-        for _ in range(TRIPS_US):
-            road_trip((-122, 30, -72, 47), rng.randint(1, 3))
-        for _ in range(TRIPS_EU):
-            road_trip((-2, 42, 22, 54), rng.randint(1, 3))
-        for _ in range(TRIPS_FLIGHT):
-            trip = TripFactory(owner=user)
-            ParticipantFactory(trip=trip, person=user.person, added_by=user)
-            (a, pa), (b, pb) = rng.sample(airports, 2)
-            for seq, (o, d, po, pd) in enumerate(((a, b, pa, pb), (b, a, pb, pa)), start=1):
-                leg = Leg.objects.create(
-                    trip=trip,
-                    sequence=seq,
-                    mode="flight",
-                    author=user,
-                    origin_airport_id=o,
-                    destination_airport_id=d,
-                )
-                coords, _ = geodesic((po.x, po.y), (pd.x, pd.y))
-                geom = MultiLineString(
-                    *[LineString(part, srid=4326) for part in split_antimeridian(coords)],
-                    srid=4326,
-                )
-                route = Route.objects.create(
-                    leg=leg,
-                    version=1,
-                    geom=geom,
-                    kind=Route.Kind.GREAT_CIRCLE,
-                    produced_at=timezone.now(),
-                    created_by=user,
-                    length_m=1.0,
-                )
-                Leg.objects.filter(pk=leg.pk).update(current_route=route)
-                legs += 1
+        legs, vertices = build(user, rng)
         trips = TRIPS_US + TRIPS_EU + TRIPS_FLIGHT
         print(
             f"built {trips} trips, {legs} legs, {vertices} road vertices in "
