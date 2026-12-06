@@ -1,7 +1,9 @@
 """Build e2e/fixtures/trip-sheet-synthetic.xlsx, the trip spreadsheet `./dev e2e` uploads and
 commits (work-order item 14c-2). SYNTHETIC: an invented two-stop trip at typed coordinates in
 Kansas (public city-centre points), one known person (`me`, made by the catalog step's Add me)
-and one unknown person, so the preview offers "create these people".
+and one unknown person, so the preview offers "create these people". It also builds
+trip-sheet-synthetic-changed.xlsx, the same trip with other notes: the e2e edits the trip in the
+app and imports this one, so the trip gets a review flag (rule 7) for the review queue (item 19).
 
 Run in a throwaway container of the pinned Python image from backend/Dockerfile (nothing is
 installed on the host):
@@ -18,6 +20,8 @@ from pathlib import Path
 from openpyxl import Workbook
 
 OUT = Path("e2e/fixtures/trip-sheet-synthetic.xlsx")
+CHANGED = Path("e2e/fixtures/trip-sheet-synthetic-changed.xlsx")
+CHANGED_NOTES = "SYNTHETIC e2e fixture, not a real trip. Changed in the sheet."
 FIXED_TIME = dt.datetime(2026, 11, 24)  # stable document properties between rebuilds
 TAB = "E2E sheet trip"
 
@@ -44,14 +48,14 @@ LEGS = [
 ]
 
 
-def main() -> None:
+def build(out: Path, notes_text: str) -> None:
     book = Workbook()
     notes = book.active
     notes.title = "Instructions"
     notes["A1"] = "SYNTHETIC e2e fixture: an invented trip; public city-centre points only."
     sheet = book.create_sheet(TAB)
     for label, value in TRIP:
-        sheet.append([label, value])
+        sheet.append([label, notes_text if label == "Notes" else value])
     sheet.append([])
     sheet.append(STOP_HEADERS)
     for row in STOPS:
@@ -64,9 +68,14 @@ def main() -> None:
     book.properties.title = "SYNTHETIC e2e trip sheet"
     book.properties.created = FIXED_TIME
     book.properties.modified = FIXED_TIME
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    book.save(OUT)
-    print(f"wrote {OUT}")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    book.save(out)
+    print(f"wrote {out}")
+
+
+def main() -> None:
+    build(OUT, dict(TRIP)["Notes"])
+    build(CHANGED, CHANGED_NOTES)
 
 
 if __name__ == "__main__":
