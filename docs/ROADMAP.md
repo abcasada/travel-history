@@ -152,7 +152,7 @@ Tiers: [M] builder-medium, [H] builder-high, [X] builder-xhigh, [R] reviewer-xhi
     - Status: done (2026-12-06; D-160; history 0016 tightens Viewer writes; `home_periods` run in dev: 7 home and 1 long-stay suggestions on the real history)
 16. **[M] T9:** the review UI and manual entry, on item 15's endpoints.
     - Footprint: fe:homes (new), fe:map (pin) (?). Flags: none.
-    - Status: in progress (2026-12-06, lane 1)
+    - Status: done (2026-12-06; D-190; /app/homes)
 17. **[M] T17:** Valhalla with a Kansas extract. Check free disk first.
     - Status: done (2026-11-19)
 18. **[X] T20 core:** trip detection and data integrity, including the locking of confirmed trips.
@@ -198,7 +198,7 @@ Tiers: [M] builder-medium, [H] builder-high, [X] builder-xhigh, [R] reviewer-xhi
     - Status: done (2026-12-06; D-180; territories built and rebuilt in dev; production needs `load_boundaries`, `build_territories`, `rebuild_territories` after its next deploy)
 29. **[M] T28:** distance and flight stats.
     - Footprint: item 28's stats app, fe:stats. Flags: api.
-    - Status: todo
+    - Status: in progress (2026-12-06, lane 1)
 30. **[M] T29:** mobile features. Decide the final mobile tabs here. Pulled forward to run beside item 12 after Review pause B (frontend-only; depends only on T18 and T19).
     - Footprint: fe:shells (mobile shell, final tabs), fe:trips (mobile variants) (?), fe:map (?). Flags: none.
     - Status: done (2026-12-06; D-150: mobile tabs Map / Trips / History / Me; real-device check in Adam's review batch)
@@ -631,3 +631,4 @@ Nature: mech = mechanical, mod = moderate, hard. Size is S/M/L/XL with approxima
 - 2026-12-06: item 14a-2 done and verified in lane 2, merged (`./dev test-quick` 3006 + 293 passed in the main checkout; e2e green in the lane on a rerun: the raw-history map wait failed once, flaky). D-170; trips 0009 applied and `geocode_places` run in dev. Lane 2 takes 28 beside 15. Pairing: 16, 18 and 23 overlap 15 (history or core.policy) and 24 needs 18 (T20), so 28 pairs with 15; their only shared file is the job registration in core/jobs.py, treated like the other one-line registrations (orchestrator resolves).
 - 2026-12-06: item 15 done and verified in lane 1, merged (`./dev test-quick` 3095 + 293 passed in the main checkout; OpenAPI and client unchanged by the rebase onto 14a-2). D-160; history 0016 applied in dev; the detection job's first run on the real dev history made 7 home and 1 long-stay suggestions. Lane 1 takes 16.
 - 2026-12-06: item 28 done and verified in lane 2, merged (`./dev test-quick` 3152 + 303 passed in the main checkout; e2e green in the lane). D-180. At the rebase the orchestrator merged both job registrations in core/jobs.py and moved `territory_stats` to 05:17 UTC (`home_periods` had 03:47); OpenAPI and client regenerated identical. Lane 2 takes 18 [X].
+- 2026-12-06: item 16 done and verified in lane 1, merged (`./dev test-quick` 3152 + 331 passed in the main checkout; e2e green in the lane after rebasing on 28; the orchestrator resolved mobileTabs map-size rules and their test table). D-190. Lane 1 takes 29 (19, 22 and 24 wait for 18; 23 overlaps 18's core.policy).
