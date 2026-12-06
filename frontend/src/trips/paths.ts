@@ -12,6 +12,8 @@ export const paths = {
   tags: "/tags",
   purposes: "/purposes",
   people: "/people",
+  /** Imported flights and their suggested trips (item 11). */
+  flights: "/flights",
 };
 
 /** The trip a URL is about (`/trips/12`, `/trips/12/edit`, …), else null. */

@@ -47,13 +47,32 @@ export function greatCircle(a: Position, b: Position, steps = 32): Position[] {
   return out;
 }
 
+/** Longitudes made continuous: each step moves less than 180°, so a line that crosses the
+ * antimeridian continues past ±180 instead of jumping across the world. A great-circle route
+ * is stored split at ±180° (flights.md §12.4); its parts arrive joined and are unwrapped here,
+ * so MapLibre draws one arc. */
+export function unwrapLongitudes(coords: Position[]): Position[] {
+  const out: Position[] = [];
+  let previous: number | null = null;
+  for (const point of coords) {
+    let lon = point[0] ?? 0;
+    if (previous !== null) {
+      while (lon - previous > 180) lon -= 360;
+      while (lon - previous < -180) lon += 360;
+    }
+    previous = lon;
+    out.push([lon, point[1] ?? 0]);
+  }
+  return out;
+}
+
 export function legLine(leg: MapLegOut): Position[] {
   const coords = leg.coordinates as Position[];
   const [start, end] = coords;
   if (!leg.routed && leg.mode === "flight" && coords.length === 2 && start && end) {
     return greatCircle(start, end);
   }
-  return coords;
+  return unwrapLongitudes(coords);
 }
 
 export function legFeatures(legs: MapLegOut[]): FeatureCollection<LineString, LegProps> {

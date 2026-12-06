@@ -1,5 +1,5 @@
 import type { MapLegOut } from "../api/generated";
-import { greatCircle, legFeatures, tripBounds } from "./geo";
+import { greatCircle, legFeatures, tripBounds, unwrapLongitudes } from "./geo";
 import { toBbox, useMapStore } from "./store";
 
 const leg = (over: Partial<MapLegOut>): MapLegOut => ({
@@ -20,6 +20,36 @@ test("drives stay straight; flights become great-circle arcs", () => {
   expect(drive?.geometry.coordinates).toHaveLength(2);
   expect(flight?.geometry.coordinates.length).toBeGreaterThan(10);
   expect(flight?.properties).toMatchObject({ trip_id: 10, leg_id: 2, mode: "flight" });
+});
+
+test("a stored great circle split at ±180° is drawn as one continuous arc", () => {
+  // A Pacific crossing as the server sends it: both parts of the MultiLineString, joined.
+  const coordinates = [
+    [113.9, 22.3],
+    [160, 45],
+    [180, 50],
+    [-180, 50],
+    [-150, 45],
+    [-118.4, 33.9],
+  ];
+  const [arc] = legFeatures([leg({ mode: "flight", routed: true, coordinates })]).features;
+  const lons = arc?.geometry.coordinates.map((p) => p[0] ?? 0) ?? [];
+  expect(lons).toEqual([113.9, 160, 180, 180, 210, 241.6].map((x) => expect.closeTo(x, 5)));
+  for (let i = 1; i < lons.length; i++) {
+    expect(Math.abs((lons[i] ?? 0) - (lons[i - 1] ?? 0))).toBeLessThan(180);
+  }
+});
+
+test("unwrapping leaves a line that doesn't cross the antimeridian alone", () => {
+  expect(
+    unwrapLongitudes([
+      [-97, 38],
+      [-96, 39],
+    ]),
+  ).toEqual([
+    [-97, 38],
+    [-96, 39],
+  ]);
 });
 
 test("a great circle starts and ends at its airports and bulges poleward", () => {

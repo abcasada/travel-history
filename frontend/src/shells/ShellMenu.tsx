@@ -53,6 +53,7 @@ export function ShellMenu() {
                 [paths.tags, "My tags"],
                 [paths.purposes, "My purposes"],
                 [paths.people, "People"],
+                [paths.flights, "Flights"],
               ] as const
             ).map(([to, text]) => (
               <Link
