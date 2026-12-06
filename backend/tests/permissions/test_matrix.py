@@ -713,6 +713,29 @@ ACTIONS = {
         lambda f, a: updates(HomePeriod, f.alice_shared_home.pk, label="x"),
         lambda f, u: policy.can_edit_home_period(u, f.alice_shared_home),
     ),
+    "delete_alice_home": (
+        lambda f, a: deletes(HomePeriod, f.alice_home.pk),
+        lambda f, u: policy.can_edit_home_period(u, f.alice_home),
+    ),
+    "create_own_home_period": (
+        lambda f, a: inserts(
+            lambda: HomePeriod.objects.create(
+                person=person_of(f, a), managed_by_id=uid(f, a), address="3 Synthetic St"
+            )
+        ),
+        # A stand-in for the actor's own person: a deactivated account can't load its row.
+        lambda f, u: policy.can_create_home_period(
+            u, Person(pk=u.person_id) if u.is_authenticated else f.bob.person
+        ),
+    ),
+    "create_home_period_for_kid": (
+        lambda f, a: inserts(
+            lambda: HomePeriod.objects.create(
+                person=f.kid, managed_by_id=uid(f, a), address="4 Synthetic St"
+            )
+        ),
+        lambda f, u: policy.can_create_home_period(u, f.kid),
+    ),
     "view_vehicle": (
         lambda f, a: sees(Vehicle, f.vehicle.pk),
         lambda f, u: policy.can_view_vehicle(u, f.vehicle),
@@ -865,6 +888,9 @@ MATRIX = {
     "view_alice_home":             (F, T, F, F, F, F, F),
     "view_alice_shared_home":      (T, T, T, T, T, F, F),
     "edit_alice_shared_home":      (F, T, F, F, F, F, F),
+    "delete_alice_home":           (F, T, F, F, F, F, F),
+    "create_own_home_period":      (T, T, T, T, F, F, F),
+    "create_home_period_for_kid":  (T, F, F, F, F, F, F),
     "view_vehicle":                (T, T, T, T, T, F, F),
     "view_hidden_vehicle":         (F, T, F, F, F, F, F),
     "edit_vehicle":                (T, T, F, F, F, F, F),
