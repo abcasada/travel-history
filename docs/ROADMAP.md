@@ -627,3 +627,4 @@ Nature: mech = mechanical, mod = moderate, hard. Size is S/M/L/XL with approxima
 - 2026-12-06: item 43e done and verified in lane 2, merged (`./dev test-quick` 2940 + 249 passed in the main checkout; `./dev e2e --recheck` green in the lane). D-131. Lane 2 takes 30.
 - 2026-12-06: item 12 done and verified in lane 1, merged (`./dev test-quick` 2984 + 254 passed in the main checkout; e2e green in the lane; history 0015 applied and `coverage_backfill` run in dev: 4,487 days, 98 s). D-140. Lane 1 takes 15 (14a-2 waits: its fe:trips stop editor overlaps 30's fe:trips).
 - 2026-12-06: item 30 done and verified in lane 2, merged (`./dev test-quick` 2984 + 292 passed in the main checkout; e2e green in the lane after rebasing on 12). D-150. Lane 2 takes 14a-2.
+- 2026-12-06: milestone check (Review pause A's scope: history, flights, coverage; pause not blocking in the autonomous run): full suite `./dev test` 3017 + 292 passed on main 3dca9b5.
