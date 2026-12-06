@@ -111,14 +111,16 @@ def generate(user) -> dict:
         if trip_left:
             trip_left -= 1
             if trip_site is None or rng.random() < 0.6:
-                trip_site = near(home, rng.uniform(-400_000, 400_000), rng.uniform(-300_000, 300_000))
+                east, north = rng.uniform(-400_000, 400_000), rng.uniform(-300_000, 300_000)
+                trip_site = near(home, east, north)
             sleep = trip_site
         else:
             trip_site = None
             sleep = home
         evening = dt.datetime.combine(day, dt.time(21), tzinfo=zone).astimezone(dt.UTC)
         if rng.random() < 0.7:  # Google recorded the night as a visit
-            visit(evening, evening + dt.timedelta(hours=10), sleep, "INFERRED_HOME" if sleep == home else "")
+            label = "INFERRED_HOME" if sleep == home else ""
+            visit(evening, evening + dt.timedelta(hours=10), sleep, label)
         for k in range(rng.randint(3, 6)):  # a few night fixes
             when = evening + dt.timedelta(minutes=120 * k + rng.randint(0, 30))
             point(when, near(sleep, rng.uniform(-30, 30), rng.uniform(-30, 30)))
@@ -133,7 +135,8 @@ def generate(user) -> dict:
                 point(t + dt.timedelta(minutes=rng.randint(0, 40)), where)
             t += length + dt.timedelta(minutes=rng.randint(5, 20))
         for _ in range(6):
-            point(morning + dt.timedelta(minutes=rng.randint(0, 720)), near(sleep, 2000, 2000), "google_path")
+            when = morning + dt.timedelta(minutes=rng.randint(0, 720))
+            point(when, near(sleep, 2000, 2000), "google_path")
         flush()
         day += dt.timedelta(days=1)
     flush(force=True)
@@ -198,6 +201,7 @@ def main() -> None:
         print(f"second run (traced): {warm:.1f} s, peak Python allocations {peak / 2**20:.0f} MiB")
         print(f"second run: created {again['created']}, unchanged {again['unchanged']}")
         for p in HomePeriod.objects.filter(managed_by=user).order_by("valid_from"):
-            print(f"  {p.kind:9} {p.valid_from} .. {p.valid_to} {p.from_precision}/{p.to_precision}")
+            precision = f"{p.from_precision}/{p.to_precision}"
+            print(f"  {p.kind:9} {p.valid_from} .. {p.valid_to} {precision}")
     finally:
         cleanup()
