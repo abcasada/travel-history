@@ -7,6 +7,7 @@ import {
   getRoute,
   type LegOut,
 } from "../../api/generated";
+import { useUnsavedInput } from "../../auth/unsaved";
 import type { LngLat } from "../../map/store";
 import { useShortcuts } from "../../platform/shortcuts";
 import { useInvalidateTrip } from "../../trips/cache";
@@ -135,6 +136,8 @@ function Toolbar({ leg }: { leg: LegOut }) {
   const setEditing = useRoutingStore((s) => s.setEditing);
   const clearProposal = useRoutingStore((s) => s.clear);
   const [note, setNote] = useState("");
+  // The reshaped, unsaved line (or its note) holds the re-check redirect (D-131).
+  useUnsavedInput(past.length > 0 || note !== "");
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const noteId = useId();

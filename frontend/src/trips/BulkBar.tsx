@@ -11,6 +11,7 @@ import {
   useListTags,
   type Visibility,
 } from "../api/generated";
+import { useUnsavedInput } from "../auth/unsaved";
 import { MutationError } from "../ui/QueryState";
 import { MAX_BULK, purposeKeys, refusals, trips } from "./bulk";
 import { invalidateTrips } from "./cache";
@@ -145,6 +146,7 @@ function TagPanel({ change, disabled }: PanelProps) {
   const create = useCreateTag();
   const [tagId, setTagId] = useState("");
   const [name, setName] = useState("");
+  useUnsavedInput(name.trim() !== "");
   const busy = disabled || change.mutation.isPending || create.isPending;
 
   const add = async () => {

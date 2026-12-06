@@ -9,6 +9,7 @@ import {
   useListPersons,
   useUpdatePerson,
 } from "../api/generated";
+import { useUnsavedInput } from "../auth/unsaved";
 import { invalidateTrip } from "../trips/cache";
 import { Button, inputClass } from "../ui/form";
 import { MutationError, QueryState } from "../ui/QueryState";
@@ -72,6 +73,7 @@ function PersonRow({ person }: { person: PersonOut }) {
   const client = useQueryClient();
   const update = useUpdatePerson();
   const [name, setName] = useState<string | null>(null);
+  useUnsavedInput(name !== null && name !== person.display_name);
   const [shown, setShown] = useState<Record<string, string>>({});
   const errors = { ...fieldErrors(update.error), ...shown };
   // Names show on trips and in the participant pickers; "me" carries the person link.

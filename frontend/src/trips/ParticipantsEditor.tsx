@@ -11,6 +11,7 @@ import {
   useRemoveParticipant,
 } from "../api/generated";
 import { useMe } from "../auth/AuthGate";
+import { useUnsavedInput } from "../auth/unsaved";
 import { Button, inputClass, Section } from "../ui/form";
 import { MutationError } from "../ui/QueryState";
 import { useInvalidateTrip } from "./cache";
@@ -31,6 +32,7 @@ export function ParticipantsEditor({ trip }: { trip: TripDetailOut }) {
   const createMine = useCreateMyPerson();
   const [chosen, setChosen] = useState("");
   const [newName, setNewName] = useState("");
+  useUnsavedInput(chosen !== "" || newName.trim() !== "");
 
   const onTrip = new Set(trip.participants.filter((p) => p.on_trip).map((p) => p.person.id));
   const candidates = (persons.data ?? []).filter((p) => !onTrip.has(p.id));

@@ -10,6 +10,7 @@ import {
   useUpdatePurpose,
 } from "../api/generated";
 import { useMe } from "../auth/AuthGate";
+import { useUnsavedInput } from "../auth/unsaved";
 import { Button, Field, inputClass } from "../ui/form";
 import { MutationError, QueryState } from "../ui/QueryState";
 import { invalidateTrip } from "./cache";
@@ -97,6 +98,7 @@ function PurposeRow({
   const refresh = useRefresh();
   const update = useUpdatePurpose();
   const [name, setName] = useState<string | null>(null);
+  useUnsavedInput(name !== null && name !== purpose.name);
 
   const change = (data: Parameters<typeof update.mutate>[0]["data"]) =>
     update.mutate({ purposeId: purpose.id, data }, { onSuccess: () => refresh() });
@@ -202,6 +204,7 @@ function NewPurpose() {
   const create = useCreatePurpose();
   const [name, setName] = useState("");
   const [visibility, setVisibility] = useState<PurposeVisibility>("participants");
+  useUnsavedInput(name.trim() !== "");
   const [shown, setShown] = useState<Record<string, string>>({});
   const errors = { ...fieldErrors(create.error), ...shown };
 

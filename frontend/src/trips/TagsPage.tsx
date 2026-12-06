@@ -3,6 +3,7 @@ import { type FormEvent, useState } from "react";
 import { fieldErrors } from "../api/errors";
 import { type TagOut, useDeleteTag, useListTags, useUpdateTag } from "../api/generated";
 import { useMe } from "../auth/AuthGate";
+import { useUnsavedInput } from "../auth/unsaved";
 import { Button, inputClass } from "../ui/form";
 import { MutationError, QueryState } from "../ui/QueryState";
 import { invalidateTrip } from "./cache";
@@ -54,6 +55,7 @@ function TagRow({ tag }: { tag: TagOut }) {
   const [name, setName] = useState(tag.name);
   const [color, setColor] = useState(tag.color);
   const [shown, setShown] = useState<Record<string, string>>({});
+  useUnsavedInput(editing && (name !== tag.name || color !== tag.color));
   const update = useUpdateTag();
   const remove = useDeleteTag();
   const errors = { ...fieldErrors(update.error), ...shown };

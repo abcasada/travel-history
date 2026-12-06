@@ -7,6 +7,7 @@ import {
   useSetMyLegParticipation,
 } from "../api/generated";
 import { useMe } from "../auth/AuthGate";
+import { useUnsavedInput } from "../auth/unsaved";
 import { Button, inputClass } from "../ui/form";
 import { MutationError } from "../ui/QueryState";
 import { useInvalidateTrip } from "./cache";
@@ -18,6 +19,7 @@ export function LegPeople({ trip, leg }: { trip: TripDetailOut; leg: LegOut }) {
   const persons = useListPersons();
   const set = useSetLegParticipation();
   const [chosen, setChosen] = useState("");
+  useUnsavedInput(chosen !== "");
   const known = new Set(trip.participants.map((p) => p.person.id));
   const others = (persons.data ?? []).filter((p) => !known.has(p.id));
 

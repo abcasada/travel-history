@@ -8,6 +8,7 @@ import {
   useDeleteStop,
   useUpdateStop,
 } from "../api/generated";
+import { changed, useUnsavedInput } from "../auth/unsaved";
 import { browserZone, isValidZone, utcToZoned, zonedToUtc } from "../lib/time";
 import type { LngLat } from "../map/store";
 import { Button, Field, inputClass, Section } from "../ui/form";
@@ -122,7 +123,9 @@ function StopForm({
   stop?: StopOut;
   onDone: () => void;
 }) {
-  const [values, setValues] = useState(() => initial(stop));
+  const [loaded] = useState(() => initial(stop));
+  const [values, setValues] = useState(loaded);
+  useUnsavedInput(changed(values, loaded));
   const [shown, setShown] = useState<Record<string, string>>({});
   const [suggested, setSuggested] = useState("");
   const invalidate = useInvalidateTrip();

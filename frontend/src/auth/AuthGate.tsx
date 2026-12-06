@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 import { createContext, useContext } from "react";
-import { ApiError, signInUrl } from "../api/client";
+import { ApiError, isRecheckError, signInUrl } from "../api/client";
 import { type MeOut, useGetMe } from "../api/generated";
 import { useOnline } from "../platform/network";
 import { PrivacyNotice } from "./PrivacyNotice";
-import { recheckRedirecting } from "./recheck";
+import { recheckRedirecting, recheckRefused, useRecheckHold } from "./recheck";
 
 const MeContext = createContext<MeOut | null>(null);
 
@@ -18,6 +18,8 @@ export function useMe(): MeOut {
 export function AuthGate({ children }: { children: ReactNode }) {
   const me = useGetMe();
   const online = useOnline();
+  // Re-render when a held re-check ends (the loop guard may then refuse the redirect).
+  useRecheckHold();
   // Offline before the account loaded (the service worker's shell after an offline reload):
   // say so instead of "Loading…" forever. React Query fetches again when the network returns.
   if (!online && !me.data) return <Offline />;
@@ -25,6 +27,17 @@ export function AuthGate({ children }: { children: ReactNode }) {
     return <Centered>Loading…</Centered>;
   }
   if (me.isError) {
+    // A re-check held for unsaved input (D-131), or a session made fresh again since (sign-in in
+    // another tab): keep the page, and the form, on screen. Only the loop guard's refusal shows
+    // the Sign in screen here.
+    if (
+      me.data?.privacy_notice_ack_at &&
+      isRecheckError(me.error) &&
+      !recheckRedirecting() &&
+      !recheckRefused()
+    ) {
+      return <MeContext value={me.data}>{children}</MeContext>;
+    }
     if (me.error instanceof ApiError && me.error.status === 401) {
       // The hourly re-check already sent this page to sign-in (recheck.ts); don't offer a button.
       if (recheckRedirecting()) return <Centered>Signing in again…</Centered>;

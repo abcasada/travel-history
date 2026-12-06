@@ -14,6 +14,7 @@ import {
   useReorderLegs,
   useUpdateLeg,
 } from "../api/generated";
+import { changed, useUnsavedInput } from "../auth/unsaved";
 import { browserZone, isValidZone, utcToZoned, zonedToUtc } from "../lib/time";
 import { Button, Field, inputClass, Section } from "../ui/form";
 import { MutationError } from "../ui/QueryState";
@@ -233,7 +234,9 @@ export function LegForm({
   leg?: LegOut;
   onDone: () => void;
 }) {
-  const [values, setValues] = useState(() => initialLeg(trip, leg));
+  const [loaded] = useState(() => initialLeg(trip, leg));
+  const [values, setValues] = useState(loaded);
+  useUnsavedInput(changed(values, loaded));
   const [shown, setShown] = useState<Record<string, string>>({});
   const invalidate = useInvalidateTrip();
   const create = useCreateLeg();

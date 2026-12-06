@@ -8,6 +8,7 @@ import {
   useListImports,
 } from "../api/generated";
 import { useMe } from "../auth/AuthGate";
+import { useUnsavedInput } from "../auth/unsaved";
 import { formatBytes } from "../pages/History";
 import { pickFiles } from "../platform/files";
 import { QueryState } from "../ui/QueryState";
@@ -37,6 +38,8 @@ export function ImportsPage() {
   const queryClient = useQueryClient();
   const [progress, setProgress] = useState<Progress | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // An upload in flight is lost by a page load like typed input (its chunks are writes, D-122).
+  useUnsavedInput(progress !== null);
   const canImport = me.role !== "viewer";
   const imports = useListImports({
     query: {

@@ -9,6 +9,7 @@ import {
   useSearchAirports,
   useSearchPlaces,
 } from "../api/generated";
+import { useUnsavedInput } from "../auth/unsaved";
 import { browserZone, isValidZone } from "../lib/time";
 import { type LngLat, useMapStore } from "../map/store";
 import { Button, inputClass } from "../ui/form";
@@ -28,6 +29,8 @@ export function AirportSearch({
 }) {
   const id = useId();
   const [q, setQ] = useState("");
+  // A search being typed is input too (a stop's city while the re-check falls due, D-131).
+  useUnsavedInput(q.trim() !== "");
   const term = q.trim();
   const results = useSearchAirports(
     { q: term, limit: 8 },
@@ -83,6 +86,8 @@ export function AirlineSearch({
   onSelect: (airline: AirlineOut) => void;
 }) {
   const [q, setQ] = useState("");
+  // A search being typed is input too (a stop's city while the re-check falls due, D-131).
+  useUnsavedInput(q.trim() !== "");
   const term = q.trim();
   const results = useSearchAirlines(
     { q: term, limit: 8 },
@@ -147,6 +152,8 @@ export function CitySearch({
 }) {
   const id = useId();
   const [q, setQ] = useState("");
+  // A search being typed is input too (a stop's city while the re-check falls due, D-131).
+  useUnsavedInput(q.trim() !== "");
   const term = q.trim();
   const results = useSearchPlaces(
     { q: term, limit: 8 },
@@ -221,6 +228,7 @@ export function PlaceInput({
   const startPick = useMapStore((s) => s.startPick);
   const picking = useMapStore((s) => s.pick?.label === pickLabel);
   const [text, setText] = useState("");
+  useUnsavedInput(text.trim() !== "");
   const typed = parseLatLon(text);
   return (
     <div className="space-y-1">

@@ -4,7 +4,7 @@
  * may not change, 404 something they can't see (its existence is not revealed), 409 a duplicate,
  * 422 invalid data or a reference they can't use, 429 rate limited.
  */
-import { ApiError } from "./client";
+import { ApiError, isRecheckError } from "./client";
 
 export type ErrorKind =
   | "unauthorized"
@@ -47,6 +47,8 @@ function detail(error: unknown): unknown {
 
 /** The server's own sentence (`{"detail": "..."}`), if it sent one. */
 export function serverMessage(error: unknown): string | undefined {
+  // The re-check's sentence is for the SPA, not people (errorMessage words it for them).
+  if (isRecheckError(error)) return undefined;
   const d = detail(error);
   return typeof d === "string" ? d : undefined;
 }
@@ -75,6 +77,10 @@ export function errorMessage(error: unknown, what = "item"): string {
     case "forbidden":
       return serverMessage(error) ?? `You can't change this ${what}.`;
     case "unauthorized":
+      // Reached only while a re-check waits for unsaved input (D-131); a reload would lose it.
+      if (isRecheckError(error)) {
+        return "Your sign-in needs renewing. Sign in again in a new tab (see the notice), then try again here.";
+      }
       return "You're signed out. Reload the page to sign in again.";
     case "conflict":
       return serverMessage(error) ?? "That already exists.";

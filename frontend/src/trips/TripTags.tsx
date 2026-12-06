@@ -7,6 +7,7 @@ import {
   useRemoveTripTag,
 } from "../api/generated";
 import { useMe } from "../auth/AuthGate";
+import { useUnsavedInput } from "../auth/unsaved";
 import { Button, inputClass } from "../ui/form";
 import { MutationError } from "../ui/QueryState";
 import { useInvalidateTrip } from "./cache";
@@ -24,6 +25,7 @@ export function TripTags({ trip }: { trip: TripDetailOut }) {
   const add = useAddTripTag();
   const remove = useRemoveTripTag();
   const [text, setText] = useState("");
+  useUnsavedInput(text.trim() !== "");
 
   // The detail's own list renders at once; the per-tag `can_remove` arrives with listTripTags.
   const tags = rows.data ?? trip.tags.map((t) => ({ ...t, can_remove: false }));

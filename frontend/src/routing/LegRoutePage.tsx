@@ -15,6 +15,7 @@ import {
   useSaveProposedRoute,
 } from "../api/generated";
 import { useMe } from "../auth/AuthGate";
+import { useUnsavedInput } from "../auth/unsaved";
 import { type LngLat, useMapStore } from "../map/store";
 import { useShellMode } from "../shells/useShellMode";
 import { useInvalidateTrip } from "../trips/cache";
@@ -160,6 +161,8 @@ function ProposeRoute({ leg }: { leg: LegOut }) {
   const startPick = useMapStore((s) => s.startPick);
   const picking = useMapStore((s) => s.pick?.label === "a via point");
   const { proposal, legId: shownLeg, waypoints, show, clear } = useRoutingStore();
+  // Vias, a note or a proposal not yet kept (D-131). Hooks run before the early returns below.
+  useUnsavedInput(vias.length > 0 || note !== "" || (shownLeg === leg.id && proposal !== null));
   const propose = useProposeRoute();
   const save = useSaveProposedRoute();
   const client = useQueryClient();

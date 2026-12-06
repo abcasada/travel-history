@@ -10,6 +10,7 @@ import {
   useRevokeDeviceToken,
 } from "../api/generated";
 import { useMe } from "../auth/AuthGate";
+import { useUnsavedInput } from "../auth/unsaved";
 
 export const TRACKERS: { kind: TrackerKind; label: string; hint: string }[] = [
   { kind: "owntracks", label: "OwnTracks", hint: "Android or iPhone" },
@@ -94,6 +95,7 @@ export function TrackersPage() {
 function CreateForm({ onCreated }: { onCreated: (result: DeviceTokenCreatedOut) => void }) {
   const [name, setName] = useState("");
   const [kind, setKind] = useState<TrackerKind>("owntracks");
+  useUnsavedInput(name.trim() !== "");
   const create = useCreateDeviceToken({ mutation: { onSuccess: onCreated } });
   const submit = (event: FormEvent) => {
     event.preventDefault();

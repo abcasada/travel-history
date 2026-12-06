@@ -1,5 +1,6 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactNode } from "react";
+import { isRecheckError } from "../api/client";
 import { errorKind, errorMessage } from "../api/errors";
 
 /**
@@ -23,7 +24,9 @@ export function QueryState<T>({
       </p>
     );
   }
-  if (query.isError) {
+  // A refetch refused by the hourly re-check keeps what was loaded: the tab is either on its way
+  // to sign-in or holding for a form's unsaved input, which lives below (D-131).
+  if (query.isError && !(query.data !== undefined && isRecheckError(query.error))) {
     const kind = errorKind(query.error);
     return (
       <div className="p-4" role="alert">
@@ -40,7 +43,7 @@ export function QueryState<T>({
       </div>
     );
   }
-  return <>{children(query.data)}</>;
+  return <>{children(query.data as T)}</>;
 }
 
 /** An inline error line for a failed mutation (null renders nothing). */

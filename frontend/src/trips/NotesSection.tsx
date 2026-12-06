@@ -8,6 +8,7 @@ import {
   useListNotes,
   useUpdateNote,
 } from "../api/generated";
+import { useUnsavedInput } from "../auth/unsaved";
 import { Button, Field, inputClass, Section } from "../ui/form";
 import { MutationError } from "../ui/QueryState";
 import { useInvalidateTrip } from "./cache";
@@ -99,6 +100,7 @@ function NoteForm({
   onDone: () => void;
 }) {
   const [body, setBody] = useState(note?.body ?? "");
+  useUnsavedInput(body !== (note?.body ?? ""));
   const [shown, setShown] = useState<Record<string, string>>({});
   const invalidate = useInvalidateTrip();
   const add = useAddNote();

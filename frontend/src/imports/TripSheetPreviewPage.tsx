@@ -15,6 +15,7 @@ import {
   useGetImport,
   useGetTripSheetPreview,
 } from "../api/generated";
+import { useUnsavedInput } from "../auth/unsaved";
 import { saveFile } from "../platform/files";
 import { invalidateTrip } from "../trips/cache";
 import { paths } from "../trips/paths";
@@ -123,6 +124,7 @@ function PreviewBody({ preview }: { preview: TripSheetPreviewOut }) {
   const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
   const [choices, setChoices] = useState<Choices>(emptyChoices);
+  useUnsavedInput(Object.values(choices).some((ids) => ids.size > 0));
   const [notice, setNotice] = useState<string | null>(null);
   const [results, setResults] = useState<SheetTabResultOut[] | null>(null);
   const resultsRef = useRef<HTMLDivElement>(null);

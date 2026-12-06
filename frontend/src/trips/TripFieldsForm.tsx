@@ -8,6 +8,7 @@ import {
   useUpdateTrip,
   type Visibility,
 } from "../api/generated";
+import { changed, useUnsavedInput } from "../auth/unsaved";
 import { Button, Field, inputClass } from "../ui/form";
 import { MutationError } from "../ui/QueryState";
 import { useInvalidateTrip } from "./cache";
@@ -71,6 +72,9 @@ export function TripFieldsForm({
   onCancel?: () => void;
 }) {
   const [values, setValues] = useState<Values>(() => initialValues(trip));
+  // What the server has: the loaded trip, then each save (the refetch may wait for a re-check).
+  const [saved, setSaved] = useState<Values>(values);
+  useUnsavedInput(changed(values, saved));
   const [shown, setShown] = useState<Record<string, string>>({});
   const purposes = useListPurposes();
   const invalidate = useInvalidateTrip();
@@ -85,10 +89,12 @@ export function TripFieldsForm({
     const problems = validate(values);
     setShown(problems);
     if (Object.keys(problems).length) return;
+    const sent = values;
     const done = {
-      onSuccess: async (saved: TripDetailOut) => {
-        await invalidate(saved.id);
-        onSaved(saved);
+      onSuccess: async (result: TripDetailOut) => {
+        setSaved(sent);
+        await invalidate(result.id);
+        onSaved(result);
       },
     };
     if (trip) update.mutate({ tripId: trip.id, data: toPayload(values) }, done);
