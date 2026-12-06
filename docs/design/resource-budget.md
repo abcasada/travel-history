@@ -198,6 +198,21 @@ samples):
   copied cache) takes about 4 min.
 
 
+### 21.8 Measured: distance and flight statistics (2026-12-06, work-order item 29)
+
+`tests/scale/distance_scale.py` in lane 1 on the Xeon W3565 (lane 2 running beside it), the same
+SYNTHETIC set as §21.7 (460 trips, 930 legs, 7.5 M road vertices, 200 flights), as `travel_app`
+under the account's RLS context, rolled back at the end.
+
+| What | Measured |
+|---|---|
+| Reading the person's legs with their stored route lengths and airport great circles | 0.26–0.31 s |
+| Both summaries (distances, flights) | 4 ms |
+| The same read measuring every route again (`ST_Length(geom::geography)`) | 13.7 s |
+
+So no cache: the stored `length_m` (measured once at save, D-210) keeps each request well under a
+second for a lifetime of driving.
+
 ### 21.7 Measured: territory statistics (2026-12-06, work-order item 28)
 
 `tests/scale/territory_scale.py` in lane 2 on the Xeon W3565 (lane 1 running beside it), on the

@@ -94,3 +94,27 @@ intersection), `travel/stats/territories.py` (rules, cache refresh), `travel/sta
   each leg (`ST_Length(geom::geography)`), great-circle distance for flights.
 - Flight stats: airports (count, map), airlines, aircraft types, routes, longest/shortest,
   cabin classes.
+
+**Built (work-order item 29, D-210).** Code: `travel/stats/distances.py` (reading and summing),
+`travel/stats/api.py` (`GET /stats/distances`, `GET /stats/flights`), page sections
+`frontend/src/stats/DistanceStats.tsx` and `FlightStats.tsx`, airports layer in `StatsLayers.tsx`.
+
+- **No cache:** each request reads the person's legs of the confirmed trips the caller can see,
+  as the caller under RLS (0.3 s for 930 legs and 7.5 M road vertices; resource-budget.md §21.8).
+- **Length:** a ground leg's is its current route version's `length_m` (`ST_Length(geom::geography)`
+  measured when the version was saved; versions are immutable, so it never goes stale; superseded
+  versions are never read). A flight's is the great-circle distance between its airports (short
+  way across the antimeridian); without both airports, its current route.
+- **Legs without a length** (no current route) are left out of the sums, never estimated, and
+  counted by mode on the page ("3 legs have no saved route and aren't counted").
+- **Who and when:** effective leg participants (`leg_people`, as §15.2; the owner only as a
+  participant); the year of a leg is its local start day, else end day, else the trip's start.
+  The year filter narrows everything except the by-year list.
+- **Vehicles:** totals per `leg.vehicle_id` where a leg names one (names of vehicles the caller can
+  see); item 23 adds the picker and folds merged vehicles.
+- **Flights:** count, great-circle distance, longest/shortest, airports (departures, arrivals,
+  on the map), airlines, aircraft types, cabin classes ("Not recorded" last), routes (either
+  direction together). Airline, aircraft and class from the leg, a blank one filled from the
+  linked flight record when the caller can read it (its owner).
+- **Units:** metres in the API; miles on the page until the user picks km (preference
+  `distance_unit`).

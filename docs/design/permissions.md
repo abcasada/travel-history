@@ -65,6 +65,7 @@ object under §6.2. "Participant" means a Member whose person participates in th
 | Home periods (list, suggestions, validation, create for a person they manage, edit, confirm, reject, delete, run detection; item 15, D-160). Others' family-shared periods: read-only, listed with `include_shared`, without `evidence` | own; family-shared ones read-only | own; shared read-only | — | own; shared read-only | shared read-only (no writes, no detection) | ❌ |
 | Territory statistics (`GET /stats/territories`, `/shapes`; item 28, D-180): a person's rows | vis (rows of trips they can see; the person visible to them) | ✅ | vis | vis | vis | ❌ (never public until T37) |
 | Territory statistics: write the cache (only the refresh, as the trip's owner) | ❌ (refreshed as the owner) | ✅ own trips | ❌ | ❌ | ❌ | ❌ |
+| Distance and flight statistics (`GET /stats/distances`, `/stats/flights`; item 29, D-210): a person's legs | vis (legs of confirmed trips they can see; the person visible to them) | ✅ | vis | vis | vis | ❌ (never public until T37) |
 | Tags (definitions; `GET /tags` lists own; purposes likewise own) | own | own | own | own | ❌ | ❌ |
 | Person: create | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
 | Own account: link to a new person it creates ("Add me", once) | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
@@ -256,6 +257,17 @@ Notes:
     the owner's refresh; as `travel_app`: rows and states visible per actor agree with
     `policy.can_view_trip`, only the owner inserts, deletes or updates, not even the Admin who
     may edit the trip). The matrix rows above are covered there, not in `test_matrix.py`.
+- Distance and flight statistics (work-order item 29, D-210; statistics.md §15.3):
+  - No table of its own: each request reads `trips_leg`, `trips_route`, `trips_tripparticipant`,
+    `trips_legparticipantoverride` (and `flights_flightlink`/`flights_flightrecord`, own-only) as
+    the caller under RLS, starting from `policy.visible_trips` (confirmed only). The API asks
+    `policy.is_family` and `policy.can_view_person` like the territories; no new policy function.
+    A linked flight record fills a blank airline, aircraft or class only for whoever can read it
+    (its owner). Nothing reaches the public snapshot tables.
+  - Tests: `tests/permissions/test_distance_stats_api.py` (both endpoints × every actor: Bob's
+    airports and flights from exactly the trips each caller sees, excluded legs likewise, the
+    private person 404, 422 without a person; as `travel_app`: the legs the service returns and
+    the leg rows themselves follow trip visibility per actor).
 - Routing (work-order item 25, D-92; endpoints in [api.md](api.md) §17):
   - `POST /routing/route` needs `policy.can_propose_route` (Admin/Member; Viewers are
     read-only, 403). Proposals are cached per user in `routing_routerequestcache`: RLS shows and
