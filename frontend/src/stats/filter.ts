@@ -63,3 +63,12 @@ export function statsParams(filter: StatsFilter) {
     mode: filter.mode,
   };
 }
+
+/** Query parameters for `GET /stats/distances` and `/stats/flights` (no mode: it's the
+ * territories' rule). */
+export function distanceParams(filter: StatsFilter) {
+  return {
+    ...(filter.person !== null ? { person_id: filter.person } : {}),
+    ...(filter.year !== null ? { year: filter.year } : {}),
+  };
+}

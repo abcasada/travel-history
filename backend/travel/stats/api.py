@@ -1,4 +1,4 @@
-"""Statistics API (statistics.md §15.2–§15.3, api.md §17; work-order items 28 and 29, D-180 and
+"""Statistics API (statistics.md §15.2 and §15.3, api.md §17; work-order items 28 and 29, D-180 and
 D-210).
 
 A person's distances and flights are read from the trips tables under row-level security
@@ -24,8 +24,8 @@ from travel.accounts.models import Person
 from travel.core import policy
 from travel.geo import territories as geo_territories
 from travel.geo.models import AircraftType, Airline, Airport, Territory
-from travel.vehicles.models import Vehicle
 from travel.trips.models import CabinClass, LegParticipantOverride, TripParticipant
+from travel.vehicles.models import Vehicle
 
 from . import distances, tasks
 from .models import TerritoryVisit
@@ -275,7 +275,9 @@ class ModeCountOut(Schema):
 
 
 class ExcludedLegsOut(Schema):
-    legs: int = Field(description="legs left out of the sums: no current route (flights: no airports either)")
+    legs: int = Field(
+        description="legs left out of the sums: no current route (flights: no airports either)"
+    )
     by_mode: list[ModeCountOut]
 
 
@@ -361,9 +363,7 @@ def distance_stats(request, params: Query[DistanceFilterIn]):
     caller can see: each leg's current saved route, great-circle for flights. Legs without
     one are counted in `excluded`, never estimated."""
     person = _person(request, params.person_id)
-    summary = distances.distance_summary(
-        distances.person_legs(request.user, person), params.year
-    )
+    summary = distances.distance_summary(distances.person_legs(request.user, person), params.year)
     names = _vehicle_names([row["vehicle_id"] for row in summary["by_vehicle"]])
     for row in summary["by_vehicle"]:
         row["name"] = names.get(row["vehicle_id"], "A vehicle you can't see")

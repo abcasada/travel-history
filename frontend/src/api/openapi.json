@@ -191,6 +191,66 @@
         "title": "AirportSearchIn",
         "type": "object"
       },
+      "AirportStatOut": {
+        "properties": {
+          "arrivals": {
+            "title": "Arrivals",
+            "type": "integer"
+          },
+          "code": {
+            "description": "IATA, else ICAO, else the OurAirports ident",
+            "title": "Code",
+            "type": "string"
+          },
+          "country": {
+            "title": "Country",
+            "type": "string"
+          },
+          "departures": {
+            "title": "Departures",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "municipality": {
+            "title": "Municipality",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "visits": {
+            "description": "departures plus arrivals",
+            "title": "Visits",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "municipality",
+          "country",
+          "lon",
+          "lat",
+          "departures",
+          "arrivals",
+          "visits"
+        ],
+        "title": "AirportStatOut",
+        "type": "object"
+      },
       "AreaOut": {
         "properties": {
           "code": {
@@ -523,6 +583,30 @@
         ],
         "title": "CabinClass",
         "type": "string"
+      },
+      "CabinCountOut": {
+        "properties": {
+          "cabin_class": {
+            "description": "empty: not recorded",
+            "title": "Cabin Class",
+            "type": "string"
+          },
+          "flights": {
+            "title": "Flights",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cabin_class",
+          "label",
+          "flights"
+        ],
+        "title": "CabinCountOut",
+        "type": "object"
       },
       "CandidateLegOut": {
         "properties": {
@@ -1053,6 +1137,113 @@
         "title": "DeviceTokenOut",
         "type": "object"
       },
+      "DistanceFilterIn": {
+        "properties": {
+          "person_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "whose statistics; default: your own person",
+            "title": "Person Id"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "maximum": 2200,
+                "minimum": 1900,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "only legs started in this year",
+            "title": "Year"
+          }
+        },
+        "title": "DistanceFilterIn",
+        "type": "object"
+      },
+      "DistanceStatsOut": {
+        "properties": {
+          "by_mode": {
+            "items": {
+              "$ref": "#/components/schemas/ModeDistanceOut"
+            },
+            "title": "By Mode",
+            "type": "array"
+          },
+          "by_vehicle": {
+            "description": "only legs that name a vehicle",
+            "items": {
+              "$ref": "#/components/schemas/VehicleDistanceOut"
+            },
+            "title": "By Vehicle",
+            "type": "array"
+          },
+          "by_year": {
+            "description": "every year, whatever the year filter",
+            "items": {
+              "$ref": "#/components/schemas/YearDistanceOut"
+            },
+            "title": "By Year",
+            "type": "array"
+          },
+          "excluded": {
+            "$ref": "#/components/schemas/ExcludedLegsOut"
+          },
+          "legs": {
+            "description": "legs counted in total_m",
+            "title": "Legs",
+            "type": "integer"
+          },
+          "person": {
+            "$ref": "#/components/schemas/PersonRefOut"
+          },
+          "total_m": {
+            "description": "metres, over the legs with a length",
+            "title": "Total M",
+            "type": "number"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          },
+          "years": {
+            "description": "years with any leg, for the year filter",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "person",
+          "year",
+          "total_m",
+          "legs",
+          "by_mode",
+          "by_vehicle",
+          "by_year",
+          "excluded",
+          "years"
+        ],
+        "title": "DistanceStatsOut",
+        "type": "object"
+      },
       "DrawnPiece": {
         "description": "Points from the client, saved as unverified. `engine` names the provider whose expired\nproposal these points were, so its credit is kept.",
         "properties": {
@@ -1173,6 +1364,28 @@
           "start"
         ],
         "title": "EmptyHourOut",
+        "type": "object"
+      },
+      "ExcludedLegsOut": {
+        "properties": {
+          "by_mode": {
+            "items": {
+              "$ref": "#/components/schemas/ModeCountOut"
+            },
+            "title": "By Mode",
+            "type": "array"
+          },
+          "legs": {
+            "description": "legs left out of the sums: no current route (flights: no airports either)",
+            "title": "Legs",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "legs",
+          "by_mode"
+        ],
+        "title": "ExcludedLegsOut",
         "type": "object"
       },
       "ExpiredPiecesOut": {
@@ -1552,6 +1765,197 @@
           "participants"
         ],
         "title": "FlightRecordOut",
+        "type": "object"
+      },
+      "FlightRefOut": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "destination": {
+            "title": "Destination",
+            "type": "string"
+          },
+          "distance_m": {
+            "title": "Distance M",
+            "type": "number"
+          },
+          "flight_number": {
+            "title": "Flight Number",
+            "type": "string"
+          },
+          "leg_id": {
+            "title": "Leg Id",
+            "type": "integer"
+          },
+          "origin": {
+            "title": "Origin",
+            "type": "string"
+          },
+          "trip_id": {
+            "title": "Trip Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "leg_id",
+          "trip_id",
+          "date",
+          "origin",
+          "destination",
+          "flight_number",
+          "distance_m"
+        ],
+        "title": "FlightRefOut",
+        "type": "object"
+      },
+      "FlightRouteOut": {
+        "properties": {
+          "airports": {
+            "description": "the two airports' codes, alphabetically",
+            "items": {
+              "type": "string"
+            },
+            "title": "Airports",
+            "type": "array"
+          },
+          "distance_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance M"
+          },
+          "flights": {
+            "description": "flights between them, either direction",
+            "title": "Flights",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "airports",
+          "distance_m",
+          "flights"
+        ],
+        "title": "FlightRouteOut",
+        "type": "object"
+      },
+      "FlightStatsOut": {
+        "properties": {
+          "aircraft": {
+            "items": {
+              "$ref": "#/components/schemas/NamedCountOut"
+            },
+            "title": "Aircraft",
+            "type": "array"
+          },
+          "airlines": {
+            "items": {
+              "$ref": "#/components/schemas/NamedCountOut"
+            },
+            "title": "Airlines",
+            "type": "array"
+          },
+          "airports": {
+            "items": {
+              "$ref": "#/components/schemas/AirportStatOut"
+            },
+            "title": "Airports",
+            "type": "array"
+          },
+          "cabin_classes": {
+            "items": {
+              "$ref": "#/components/schemas/CabinCountOut"
+            },
+            "title": "Cabin Classes",
+            "type": "array"
+          },
+          "distance_m": {
+            "description": "great-circle metres over the flights with a length",
+            "title": "Distance M",
+            "type": "number"
+          },
+          "flights": {
+            "title": "Flights",
+            "type": "integer"
+          },
+          "longest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FlightRefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "measured": {
+            "description": "flights counted in distance_m",
+            "title": "Measured",
+            "type": "integer"
+          },
+          "person": {
+            "$ref": "#/components/schemas/PersonRefOut"
+          },
+          "routes": {
+            "items": {
+              "$ref": "#/components/schemas/FlightRouteOut"
+            },
+            "title": "Routes",
+            "type": "array"
+          },
+          "shortest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FlightRefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          },
+          "years": {
+            "description": "years with any flight, for the year filter",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "person",
+          "year",
+          "flights",
+          "distance_m",
+          "measured",
+          "airports",
+          "airlines",
+          "aircraft",
+          "cabin_classes",
+          "routes",
+          "longest",
+          "shortest",
+          "years"
+        ],
+        "title": "FlightStatsOut",
         "type": "object"
       },
       "GapOut": {
@@ -3458,6 +3862,47 @@
         "title": "MediaPatchIn",
         "type": "object"
       },
+      "ModeCountOut": {
+        "properties": {
+          "legs": {
+            "title": "Legs",
+            "type": "integer"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "legs"
+        ],
+        "title": "ModeCountOut",
+        "type": "object"
+      },
+      "ModeDistanceOut": {
+        "properties": {
+          "distance_m": {
+            "title": "Distance M",
+            "type": "number"
+          },
+          "legs": {
+            "title": "Legs",
+            "type": "integer"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "distance_m",
+          "legs"
+        ],
+        "title": "ModeDistanceOut",
+        "type": "object"
+      },
       "MultiLineString": {
         "description": "MultiLineString Model",
         "properties": {
@@ -3542,6 +3987,42 @@
           "coordinates"
         ],
         "title": "MultiLineString",
+        "type": "object"
+      },
+      "NamedCountOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "flights": {
+            "title": "Flights",
+            "type": "integer"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: not recorded",
+            "title": "Id"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "code",
+          "flights"
+        ],
+        "title": "NamedCountOut",
         "type": "object"
       },
       "NearbyPlaceOut": {
@@ -7884,6 +8365,35 @@
         "title": "ValidationOut",
         "type": "object"
       },
+      "VehicleDistanceOut": {
+        "properties": {
+          "distance_m": {
+            "title": "Distance M",
+            "type": "number"
+          },
+          "legs": {
+            "title": "Legs",
+            "type": "integer"
+          },
+          "name": {
+            "description": "the vehicle's nickname, else year make model",
+            "title": "Name",
+            "type": "string"
+          },
+          "vehicle_id": {
+            "title": "Vehicle Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "vehicle_id",
+          "name",
+          "distance_m",
+          "legs"
+        ],
+        "title": "VehicleDistanceOut",
+        "type": "object"
+      },
       "VehicleRef": {
         "properties": {
           "id": {
@@ -7943,6 +8453,29 @@
         ],
         "title": "Visibility",
         "type": "string"
+      },
+      "YearDistanceOut": {
+        "properties": {
+          "distance_m": {
+            "title": "Distance M",
+            "type": "number"
+          },
+          "legs": {
+            "title": "Legs",
+            "type": "integer"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "distance_m",
+          "legs"
+        ],
+        "title": "YearDistanceOut",
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -10632,6 +11165,146 @@
         "summary": "Propose Route",
         "tags": [
           "routing"
+        ]
+      }
+    },
+    "/api/v1/stats/distances": {
+      "get": {
+        "description": "Distance travelled by a person, by mode, vehicle and year, from the confirmed trips the\ncaller can see: each leg's current saved route, great-circle for flights. Legs without\none are counted in `excluded`, never estimated.",
+        "operationId": "getDistanceStats",
+        "parameters": [
+          {
+            "description": "whose statistics; default: your own person",
+            "in": "query",
+            "name": "person_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "whose statistics; default: your own person",
+              "title": "Person Id"
+            }
+          },
+          {
+            "description": "only legs started in this year",
+            "in": "query",
+            "name": "year",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2200,
+                  "minimum": 1900,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "only legs started in this year",
+              "title": "Year"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DistanceStatsOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Distance Stats",
+        "tags": [
+          "stats"
+        ]
+      }
+    },
+    "/api/v1/stats/flights": {
+      "get": {
+        "description": "A person's flights from the confirmed trips the caller can see: airports (with their\nlocations, for the map), airlines, aircraft types, cabin classes, routes, the longest and\nshortest (great-circle).",
+        "operationId": "getFlightStats",
+        "parameters": [
+          {
+            "description": "whose statistics; default: your own person",
+            "in": "query",
+            "name": "person_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "whose statistics; default: your own person",
+              "title": "Person Id"
+            }
+          },
+          {
+            "description": "only legs started in this year",
+            "in": "query",
+            "name": "year",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2200,
+                  "minimum": 1900,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "only legs started in this year",
+              "title": "Year"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlightStatsOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Flight Stats",
+        "tags": [
+          "stats"
         ]
       }
     },

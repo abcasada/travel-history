@@ -88,6 +88,21 @@ export interface AirportSearchIn {
   q: string;
 }
 
+export interface AirportStatOut {
+  arrivals: number;
+  /** IATA, else ICAO, else the OurAirports ident */
+  code: string;
+  country: string;
+  departures: number;
+  id: number;
+  lat: number;
+  lon: number;
+  municipality: string;
+  name: string;
+  /** departures plus arrivals */
+  visits: number;
+}
+
 export interface AreaOut {
   /** ISO 3166-1 alpha-2, ISO 3166-2, or a US county's GEOID */
   code: string;
@@ -206,6 +221,13 @@ export const CabinClass = {
   first: 'first',
   other: 'other',
 } as const;
+
+export interface CabinCountOut {
+  /** empty: not recorded */
+  cabin_class: string;
+  flights: number;
+  label: string;
+}
 
 export interface CandidateLegOut {
   airline_name: string | null;
@@ -349,6 +371,66 @@ export interface DeviceTokenIn {
   name: string;
 }
 
+export interface DistanceFilterIn {
+  /** whose statistics; default: your own person */
+  person_id?: number | null;
+  /** only legs started in this year */
+  year?: number | null;
+}
+
+export interface ModeDistanceOut {
+  distance_m: number;
+  legs: number;
+  mode: string;
+}
+
+export interface VehicleDistanceOut {
+  distance_m: number;
+  legs: number;
+  /** the vehicle's nickname, else year make model */
+  name: string;
+  vehicle_id: number;
+}
+
+export interface YearDistanceOut {
+  distance_m: number;
+  legs: number;
+  year: number;
+}
+
+export interface ModeCountOut {
+  legs: number;
+  mode: string;
+}
+
+export interface ExcludedLegsOut {
+  by_mode: ModeCountOut[];
+  /** legs left out of the sums: no current route (flights: no airports either) */
+  legs: number;
+}
+
+export interface PersonRefOut {
+  display_name: string;
+  id: number;
+}
+
+export interface DistanceStatsOut {
+  by_mode: ModeDistanceOut[];
+  /** only legs that name a vehicle */
+  by_vehicle: VehicleDistanceOut[];
+  /** every year, whatever the year filter */
+  by_year: YearDistanceOut[];
+  excluded: ExcludedLegsOut;
+  /** legs counted in total_m */
+  legs: number;
+  person: PersonRefOut;
+  /** metres, over the legs with a length */
+  total_m: number;
+  year: number | null;
+  /** years with any leg, for the year filter */
+  years: number[];
+}
+
 export type DrawnPieceEngine = typeof DrawnPieceEngine[keyof typeof DrawnPieceEngine] | null;
 
 
@@ -486,6 +568,51 @@ export interface FlightRecordOut {
   to_code: string;
   trip_key: string;
   warnings: IssueOut[];
+}
+
+export interface FlightRefOut {
+  date: string;
+  destination: string;
+  distance_m: number;
+  flight_number: string;
+  leg_id: number;
+  origin: string;
+  trip_id: number;
+}
+
+export interface FlightRouteOut {
+  /** the two airports' codes, alphabetically */
+  airports: string[];
+  distance_m: number | null;
+  /** flights between them, either direction */
+  flights: number;
+}
+
+export interface NamedCountOut {
+  code: string;
+  flights: number;
+  /** null: not recorded */
+  id: number | null;
+  name: string;
+}
+
+export interface FlightStatsOut {
+  aircraft: NamedCountOut[];
+  airlines: NamedCountOut[];
+  airports: AirportStatOut[];
+  cabin_classes: CabinCountOut[];
+  /** great-circle metres over the flights with a length */
+  distance_m: number;
+  flights: number;
+  longest: FlightRefOut | null;
+  /** flights counted in distance_m */
+  measured: number;
+  person: PersonRefOut;
+  routes: FlightRouteOut[];
+  shortest: FlightRefOut | null;
+  year: number | null;
+  /** years with any flight, for the year filter */
+  years: number[];
 }
 
 export interface GapOut {
@@ -1038,11 +1165,6 @@ export interface PersonOut {
 export interface PersonPatchIn {
   display_name?: string | null;
   visibility?: PersonVisibility | null;
-}
-
-export interface PersonRefOut {
-  display_name: string;
-  id: number;
 }
 
 export interface PlaceOut {
@@ -2046,6 +2168,28 @@ lon: number;
  * @maximum 90
  */
 lat: number;
+};
+
+export type GetDistanceStatsParams = {
+/**
+ * whose statistics; default: your own person
+ */
+person_id?: number | null;
+/**
+ * only legs started in this year
+ */
+year?: number | null;
+};
+
+export type GetFlightStatsParams = {
+/**
+ * whose statistics; default: your own person
+ */
+person_id?: number | null;
+/**
+ * only legs started in this year
+ */
+year?: number | null;
 };
 
 export type GetTerritoryStatsParams = {
@@ -7482,6 +7626,228 @@ export const useProposeRoute = <TError = RoutingErrorOut,
       > => {
       return useMutation(getProposeRouteMutationOptions(options), queryClient);
     }
+
+export const getGetDistanceStatsUrl = (params?: GetDistanceStatsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/stats/distances?${stringifiedParams}` : `/api/v1/stats/distances`
+}
+
+/**
+ * Distance travelled by a person, by mode, vehicle and year, from the confirmed trips the
+ * caller can see: each leg's current saved route, great-circle for flights. Legs without
+ * one are counted in `excluded`, never estimated.
+ * @summary Distance Stats
+ */
+export const getDistanceStats = async (params?: GetDistanceStatsParams, options?: Parameters<typeof apiFetch>[1]): Promise<DistanceStatsOut> => {
+
+  return apiFetch<DistanceStatsOut>(getGetDistanceStatsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetDistanceStatsQueryKey = (params?: GetDistanceStatsParams,) => {
+    return [
+    `/api/v1/stats/distances`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetDistanceStatsQueryOptions = <TData = Awaited<ReturnType<typeof getDistanceStats>>, TError = unknown>(params?: GetDistanceStatsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDistanceStats>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDistanceStatsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDistanceStats>>> = ({ signal }) => getDistanceStats(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDistanceStats>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDistanceStatsQueryResult = NonNullable<Awaited<ReturnType<typeof getDistanceStats>>>
+export type GetDistanceStatsQueryError = unknown
+
+
+export function useGetDistanceStats<TData = Awaited<ReturnType<typeof getDistanceStats>>, TError = unknown>(
+ params: undefined |  GetDistanceStatsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDistanceStats>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDistanceStats>>,
+          TError,
+          Awaited<ReturnType<typeof getDistanceStats>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDistanceStats<TData = Awaited<ReturnType<typeof getDistanceStats>>, TError = unknown>(
+ params?: GetDistanceStatsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDistanceStats>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDistanceStats>>,
+          TError,
+          Awaited<ReturnType<typeof getDistanceStats>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDistanceStats<TData = Awaited<ReturnType<typeof getDistanceStats>>, TError = unknown>(
+ params?: GetDistanceStatsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDistanceStats>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Distance Stats
+ */
+
+export function useGetDistanceStats<TData = Awaited<ReturnType<typeof getDistanceStats>>, TError = unknown>(
+ params?: GetDistanceStatsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDistanceStats>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDistanceStatsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetFlightStatsUrl = (params?: GetFlightStatsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/stats/flights?${stringifiedParams}` : `/api/v1/stats/flights`
+}
+
+/**
+ * A person's flights from the confirmed trips the caller can see: airports (with their
+ * locations, for the map), airlines, aircraft types, cabin classes, routes, the longest and
+ * shortest (great-circle).
+ * @summary Flight Stats
+ */
+export const getFlightStats = async (params?: GetFlightStatsParams, options?: Parameters<typeof apiFetch>[1]): Promise<FlightStatsOut> => {
+
+  return apiFetch<FlightStatsOut>(getGetFlightStatsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetFlightStatsQueryKey = (params?: GetFlightStatsParams,) => {
+    return [
+    `/api/v1/stats/flights`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetFlightStatsQueryOptions = <TData = Awaited<ReturnType<typeof getFlightStats>>, TError = unknown>(params?: GetFlightStatsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlightStats>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFlightStatsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFlightStats>>> = ({ signal }) => getFlightStats(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFlightStats>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetFlightStatsQueryResult = NonNullable<Awaited<ReturnType<typeof getFlightStats>>>
+export type GetFlightStatsQueryError = unknown
+
+
+export function useGetFlightStats<TData = Awaited<ReturnType<typeof getFlightStats>>, TError = unknown>(
+ params: undefined |  GetFlightStatsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlightStats>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFlightStats>>,
+          TError,
+          Awaited<ReturnType<typeof getFlightStats>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFlightStats<TData = Awaited<ReturnType<typeof getFlightStats>>, TError = unknown>(
+ params?: GetFlightStatsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlightStats>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFlightStats>>,
+          TError,
+          Awaited<ReturnType<typeof getFlightStats>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFlightStats<TData = Awaited<ReturnType<typeof getFlightStats>>, TError = unknown>(
+ params?: GetFlightStatsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlightStats>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Flight Stats
+ */
+
+export function useGetFlightStats<TData = Awaited<ReturnType<typeof getFlightStats>>, TError = unknown>(
+ params?: GetFlightStatsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlightStats>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetFlightStatsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetTerritoryStatsUrl = (params?: GetTerritoryStatsParams,) => {
   const normalizedParams = new URLSearchParams();

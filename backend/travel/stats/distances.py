@@ -31,9 +31,7 @@ from django.db.models import Exists, OuterRef, Q
 from travel.accounts.models import Person
 from travel.core import policy
 from travel.core.choices import TravelMode
-from travel.flights.models import FlightLink, FlightRecord
-from travel.geo.models import Airport
-from travel.trips.models import Leg, LegParticipantOverride, Route, Trip, TripParticipant
+from travel.trips.models import Leg, LegParticipantOverride, Trip, TripParticipant
 
 from .territories import TripInputs, _author_people, _local_date, leg_people
 
@@ -57,33 +55,30 @@ class LegFacts:
     flight_number: str
 
 
-def _leg_sql() -> str:
-    leg, route, airport = Leg._meta.db_table, Route._meta.db_table, Airport._meta.db_table
-    link, record = FlightLink._meta.db_table, FlightRecord._meta.db_table
-    # The current version only (`leg.current_route_id`); superseded versions are never joined.
-    return f"""
-    SELECT l.id, l.trip_id, l.mode, l.vehicle_id, l.participant_scope, l.author_id,
-           l.start_utc, l.start_tz, l.end_utc, l.end_tz,
-           CASE WHEN l.mode = %s THEN ST_Distance(oa.point::geography, da.point::geography) END,
-           ST_Length(r.geom::geography),
-           l.origin_airport_id, l.destination_airport_id,
-           coalesce(l.airline_id, fr.airline_id),
-           coalesce(l.aircraft_type_id, fr.aircraft_type_id),
-           coalesce(nullif(l.cabin_class, ''), fr.cabin_class, ''),
-           l.flight_number
-      FROM {leg} l
-      LEFT JOIN {route} r ON r.id = l.current_route_id
-      LEFT JOIN {airport} oa ON oa.id = l.origin_airport_id
-      LEFT JOIN {airport} da ON da.id = l.destination_airport_id
-      LEFT JOIN LATERAL (
-            SELECT rec.airline_id, rec.aircraft_type_id, rec.cabin_class
-              FROM {link} fl JOIN {record} rec ON rec.id = fl.record_id
-             WHERE fl.leg_id = l.id
-             ORDER BY fl.id
-             LIMIT 1) fr ON l.mode = %s
-     WHERE l.trip_id = ANY(%s)
-     ORDER BY l.trip_id, l.sequence, l.id
-    """
+# The current version only (`leg.current_route_id`); superseded versions are never joined.
+_LEG_SQL = """
+SELECT l.id, l.trip_id, l.mode, l.vehicle_id, l.participant_scope, l.author_id,
+       l.start_utc, l.start_tz, l.end_utc, l.end_tz,
+       CASE WHEN l.mode = %s THEN ST_Distance(oa.point::geography, da.point::geography) END,
+       ST_Length(r.geom::geography),
+       l.origin_airport_id, l.destination_airport_id,
+       coalesce(l.airline_id, fr.airline_id),
+       coalesce(l.aircraft_type_id, fr.aircraft_type_id),
+       coalesce(nullif(l.cabin_class, ''), fr.cabin_class, ''),
+       l.flight_number
+  FROM trips_leg l
+  LEFT JOIN trips_route r ON r.id = l.current_route_id
+  LEFT JOIN geo_airport oa ON oa.id = l.origin_airport_id
+  LEFT JOIN geo_airport da ON da.id = l.destination_airport_id
+  LEFT JOIN LATERAL (
+        SELECT rec.airline_id, rec.aircraft_type_id, rec.cabin_class
+          FROM flights_flightlink fl JOIN flights_flightrecord rec ON rec.id = fl.record_id
+         WHERE fl.leg_id = l.id
+         ORDER BY fl.id
+         LIMIT 1) fr ON l.mode = %s
+ WHERE l.trip_id = ANY(%s)
+ ORDER BY l.trip_id, l.sequence, l.id
+"""
 
 
 def _candidate_trips(user, person: Person) -> list[int]:
@@ -97,9 +92,7 @@ def _candidate_trips(user, person: Person) -> list[int]:
             )
         )
         | Exists(
-            Leg.objects.filter(
-                trip=OuterRef("pk"), participant_scope=Leg.ParticipantScope.AUTHOR
-            )
+            Leg.objects.filter(trip=OuterRef("pk"), participant_scope=Leg.ParticipantScope.AUTHOR)
         )
     )
     return list(
@@ -128,7 +121,7 @@ def person_legs(user, person: Person) -> list[LegFacts]:
     ).values_list("leg__trip_id", "leg_id", "person_id", "include"):
         inputs[trip_id].overrides.setdefault(leg_id, {})[person_id] = include
     with connection.cursor() as cursor:
-        cursor.execute(_leg_sql(), [TravelMode.FLIGHT, TravelMode.FLIGHT, list(inputs)])
+        cursor.execute(_LEG_SQL, [TravelMode.FLIGHT, TravelMode.FLIGHT, list(inputs)])
         rows = cursor.fetchall()
     legs = [
         {
@@ -227,9 +220,7 @@ def distance_summary(legs: list[LegFacts], year: int | None) -> dict:
             ({"vehicle_id": k, **v} for k, v in by_vehicle.items()),
             key=lambda r: -r["distance_m"],
         ),
-        "by_year": sorted(
-            ({"year": k, **v} for k, v in by_year.items()), key=lambda r: -r["year"]
-        ),
+        "by_year": sorted(({"year": k, **v} for k, v in by_year.items()), key=lambda r: -r["year"]),
         "excluded": {
             "legs": sum(excluded.values()),
             "by_mode": sorted(

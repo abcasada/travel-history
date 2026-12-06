@@ -2,6 +2,8 @@ import { Link, useSearchParams } from "react-router";
 import {
   type TerritoryOut,
   type TerritoryStatsOut,
+  useGetDistanceStats,
+  useGetFlightStats,
   useGetTerritoryStats,
   useListPersons,
 } from "../api/generated";
@@ -9,7 +11,10 @@ import { useMe } from "../auth/AuthGate";
 import { formatDate } from "../lib/time";
 import { paths } from "../trips/paths";
 import { QueryState } from "../ui/QueryState";
+import { DistanceStats } from "./DistanceStats";
+import { FlightStats } from "./FlightStats";
 import {
+  distanceParams,
   LEVELS,
   readStatsFilter,
   type StatsFilter,
@@ -17,6 +22,7 @@ import {
   statsParams,
   writeStatsFilter,
 } from "./filter";
+import { useDistanceUnit } from "./units";
 
 const LIST_OF: Record<
   StatsLevel,
@@ -33,8 +39,9 @@ const PENDING_POLL_MS = 3000;
 /**
  * `/stats`: territories visited (statistics.md §15.2, D-180). Counts of countries, states and
  * provinces and US counties for one person, from the trips the signed-in user can see, with
- * the first visit of each; the map colours the chosen level by how many trips went there
- * (StatsLayers). Both shells: the desktop's Stats tab, the mobile Me tab.
+ * the first visit of each; the map colours the chosen level by how many trips went there and
+ * marks the airports flown from or to (StatsLayers). Then distances and flights (§15.3, D-210).
+ * Both shells: the desktop's Stats tab, the mobile Me tab.
  */
 export function StatsPage() {
   const me = useMe();
@@ -50,21 +57,41 @@ export function StatsPage() {
     },
   });
 
+  const [unit, setUnit] = useDistanceUnit();
+  // The other sections' years too, so a year with only flights can be picked. Same queries
+  // as the sections below (one request each).
+  const enabled = { query: { enabled: !noPerson } };
+  const distanceYears = useGetDistanceStats(distanceParams(filter), enabled).data?.years ?? [];
+  const flightYears = useGetFlightStats(distanceParams(filter), enabled).data?.years ?? [];
+  const years = [...new Set([...(stats.data?.years ?? []), ...distanceYears, ...flightYears])].sort(
+    (a, b) => b - a,
+  );
+
   return (
     <div className="p-4">
       <h2 className="mb-1 text-lg font-semibold">Statistics</h2>
       <p className="mb-3 text-sm text-slate-600">
-        Territories visited, from the trips you can see. Flights count only their airports.
+        Territories visited and distances travelled, from the trips you can see. Territories count
+        only a flight's airports.
       </p>
-      <Filters filter={filter} set={set} years={stats.data?.years ?? []} />
+      <Filters filter={filter} set={set} years={years} />
       {noPerson ? (
         <p className="text-sm text-slate-600">
           Your account isn't linked to a person yet: choose someone above.
         </p>
       ) : (
-        <QueryState query={stats} what="statistics">
-          {(data) => <Territories data={data} filter={filter} set={set} />}
-        </QueryState>
+        <>
+          <section aria-labelledby="stats-territories">
+            <h3 id="stats-territories" className="sr-only">
+              Territories
+            </h3>
+            <QueryState query={stats} what="statistics">
+              {(data) => <Territories data={data} filter={filter} set={set} />}
+            </QueryState>
+          </section>
+          <DistanceStats filter={filter} set={set} unit={unit} setUnit={setUnit} />
+          <FlightStats filter={filter} unit={unit} />
+        </>
       )}
     </div>
   );

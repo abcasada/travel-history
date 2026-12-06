@@ -2,9 +2,9 @@ import type { ExpressionSpecification } from "maplibre-gl";
 import { useEffect, useMemo } from "react";
 import { Layer, Source, useMap } from "react-map-gl/maplibre";
 import { useLocation, useSearchParams } from "react-router";
-import { useGetTerritoryShapes } from "../api/generated";
+import { type AirportStatOut, useGetFlightStats, useGetTerritoryShapes } from "../api/generated";
 import { useMe } from "../auth/AuthGate";
-import { readStatsFilter, statsParams, statsPath } from "./filter";
+import { distanceParams, readStatsFilter, statsParams, statsPath } from "./filter";
 import { shapeFeatures, shapesBounds, TRIP_STEPS } from "./geo";
 
 const FILL: ExpressionSpecification = [
@@ -17,12 +17,61 @@ const FILL: ExpressionSpecification = [
 /**
  * The statistics page's choropleth (`/stats`): the visited territories of the chosen level,
  * darker the more trips went there. Same filter as the page (the URL), simplified outlines
- * from `GET /stats/territories/shapes`.
+ * from `GET /stats/territories/shapes`. Above it, the airports the person flew from or to
+ * (`GET /stats/flights`, the page's flights section), larger the more often.
  */
 export function StatsLayers() {
   const { pathname } = useLocation();
   if (pathname !== statsPath) return null;
-  return <StatsLayersInner />;
+  return (
+    <>
+      <StatsLayersInner />
+      <AirportsLayer />
+    </>
+  );
+}
+
+export function airportFeatures(airports: AirportStatOut[]): GeoJSON.FeatureCollection {
+  return {
+    type: "FeatureCollection",
+    features: airports.map((a) => ({
+      type: "Feature",
+      geometry: { type: "Point", coordinates: [a.lon, a.lat] },
+      properties: { code: a.code, visits: a.visits },
+    })),
+  };
+}
+
+function AirportsLayer() {
+  const me = useMe();
+  const [params] = useSearchParams();
+  const filter = readStatsFilter(params);
+  const flights = useGetFlightStats(distanceParams(filter), {
+    query: { enabled: filter.person !== null || me.person_id !== null },
+  });
+  const data = useMemo(() => airportFeatures(flights.data?.airports ?? []), [flights.data]);
+  if (!flights.data || flights.data.airports.length === 0) return null;
+  return (
+    <Source id="stats-airports" type="geojson" data={data}>
+      <Layer
+        id="stats-airports-circles"
+        type="circle"
+        paint={{
+          "circle-radius": ["interpolate", ["linear"], ["get", "visits"], 1, 4, 20, 10],
+          "circle-color": "#7c3aed",
+          "circle-stroke-color": "#ffffff",
+          "circle-stroke-width": 1.5,
+        }}
+      />
+      <Layer
+        id="stats-airports-labels"
+        type="symbol"
+        minzoom={4}
+        layout={{ "text-field": ["get", "code"], "text-size": 11, "text-offset": [0, 1.2] }}
+        paint={{ "text-color": "#4c1d95", "text-halo-color": "#ffffff", "text-halo-width": 1 }}
+      />
+    </Source>
+  );
 }
 
 function StatsLayersInner() {
