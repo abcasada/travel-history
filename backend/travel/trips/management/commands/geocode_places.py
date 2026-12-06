@@ -55,6 +55,5 @@ class Command(BaseCommand):
                 done += len(batch)
                 last = batch[-1].pk
             self.stdout.write(
-                f"user {user_id}: {done} places, {named} named, "
-                f"{time.monotonic() - started:.1f} s"
+                f"user {user_id}: {done} places, {named} named, {time.monotonic() - started:.1f} s"
             )
