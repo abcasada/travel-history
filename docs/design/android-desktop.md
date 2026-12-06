@@ -34,14 +34,17 @@ UI (a button opens the PWA).
 
 ### 19.2 Desktop wrapper (later)
 
-The PWA is installable now. The frontend isolates three things behind adapters in
-`frontend/src/platform/`:
+The PWA is installable now (item 32a, D-130; [pwa.md](../pwa.md)). The frontend isolates these
+behind adapters in `frontend/src/platform/`:
 
 | Adapter | PWA implementation now | Wrapper implementation later |
 |---|---|---|
 | `files` | `<input type=file>` / File System Access API where available; drag-and-drop | native dialogs, **folder watching** of the Downloads/Timeline folder for auto-import |
 | `shortcuts` | in-page key handling (§18.4) | global shortcuts, full key control |
 | `notifications` | Web Push + `Notification` API | native notifications |
+| `install` | held `beforeinstallprompt` ("Install app" in the account menu); iOS Share-menu hint | reports "installed" (no entry) |
+| `updates` | service worker in prompt mode: new version at launch, else a Reload banner | the wrapper's own updater |
+| `network` | `navigator.onLine` and its events | the same, or the OS's network state |
 
 A thin Tauri 2 wrapper (smaller, Rust) is the likely choice over Electron (§24 D-26); it only
 loads the hosted app and implements the three adapters.

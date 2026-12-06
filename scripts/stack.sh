@@ -73,7 +73,8 @@ lane_image_tags() {  # item -> image references
 }
 
 # Port block of lane n: web 8800+10(n-1), mock OIDC +1, Mailpit +2, Vite 5180+10(n-1), the
-# e2e browser's debugging port 9222+n. (8790 belongs to another app on this host.)
+# e2e browser's debugging port 9222+n; ./dev e2e's PWA check serves a build on web+6 while it
+# runs (scripts/e2e-pwa.sh). (8790 belongs to another app on this host.)
 lane_ports() {  # n -> "web oidc mail vite cdp"
   local n="$1" web=$((8800 + 10 * ($1 - 1)))
   echo "$web $((web + 1)) $((web + 2)) $((5180 + 10 * (n - 1))) $((9222 + n))"

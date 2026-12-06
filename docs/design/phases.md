@@ -86,7 +86,7 @@ Status markers: ✅ done · 🔄 in progress · ⏳ not started · ⛔ blocked o
 | Milestone | Acceptance criteria |
 |---|---|
 | 7.1 Mobile shell | Browse/filter/map; edit tags, participants, notes, own contributions |
-| 7.2 PWA polish | Installable on Android, iOS, Windows/Linux; icons; offline shell |
+| 7.2 PWA polish ✅ 2026-12-06 (item 32a, D-130) | Installable on Android, iOS, Windows/Linux; icons; offline shell. Shell-only precache, offline screen, update at launch or Reload banner, install entry; e2e PWA check on a build; real-device test over the SSH forward pending ([pwa.md](../pwa.md)) |
 | 7.3 Basic photos | Display + thumbnail on HDD; only capture time kept (test proves GPS stripped); limits; cover image |
 | 7.4 Upload API for companion | Bearer-token auth on the same chunked upload API; documented |
 

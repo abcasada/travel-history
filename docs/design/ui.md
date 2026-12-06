@@ -106,3 +106,18 @@ focuses the header search, which searches trip titles (details in frontend-patte
 | | `z` / `Shift+z` | undo / redo |
 | | `r` | re-route from current anchors |
 | | `f` | fit to route |
+
+### 18.5 Installed app, offline and updates (D-130)
+
+- **Install:** the account menu shows "Install app" where the browser offers an install prompt
+  (Chromium on Android, Windows, Linux) and "To install, tap Share, then Add to Home Screen" on
+  iPhone and iPad; nothing when running installed.
+- **Offline:** the service worker serves the app shell only. Opening or reloading the app with
+  no network shows "You're offline" (centred, like the Sign in screen) and continues by itself
+  when the network returns. Losing the network while signed in keeps the current screen and
+  shows a dark pill above the bottom edge: "Offline. Saving needs a connection."
+- **Updates:** a new version is taken at launch with no prompt; on a page already in use a blue
+  pill "A new version of Travel History is ready." with a Reload button. The pills sit above the
+  mobile tab bar.
+- Details and the real-device test: [docs/pwa.md](../pwa.md).
+

@@ -124,6 +124,8 @@ case "$cmd" in
     # --recheck: the hourly re-check redirect instead of the smoke test (e2e/recheck.mjs, D-120).
     script=smoke.mjs
     if [ "${1:-}" = --recheck ]; then script=recheck.mjs; shift; fi
+    pwa=1
+    if [ "${1:-}" = --no-pwa ]; then pwa=0; shift; fi
     vite="$(env_value TRAVEL_VITE_PORT)"
     base="${1:-http://$(env_value TRAVEL_DEV_HOST):${vite:-5173}}"
     # Per-stack browser container and debugging port, so lanes can run e2e beside each other.
@@ -143,6 +145,11 @@ case "$cmd" in
       -e CDP_PORT="$cdp" -e OIDC_PORT="$oidc_port" \
       -e RECHECK_SECONDS="$(env_value OIDC_SESSION_RECHECK_SECONDS)" \
       -v "$PWD/e2e:/w" -w /w node:24.22.0-trixie-slim@sha256:a6155384446670e9719bdc4fd0ebe4d4b29fb32a8d6aa523da3547a6cfbcf22c node "$script" "$base" && status=0 || status=$?
+    # Then the installed-app check against a production build (service worker, offline reload;
+    # scripts/e2e-pwa.sh, D-130). --no-pwa skips it.
+    if [ "$script" = smoke.mjs ] && [ "$status" = 0 ] && [ "$pwa" = 1 ]; then
+      scripts/e2e-pwa.sh "$cdp" "$oidc_port" && status=0 || status=$?
+    fi
     # Each run re-uploads the same synthetic fixture; drop the duplicate batches it leaves.
     "$0" manage e2e_cleanup "$(sha256sum e2e/fixtures/timeline-synthetic.json | cut -d' ' -f1)"
     exit "$status"
@@ -180,7 +187,8 @@ case "$cmd" in
 ./dev backup-now          run one encrypted backup into the outbox (needs AGE_RECIPIENT in .env)
 ./dev restore-test        backup -> restore into a scratch DB -> verify (throwaway key)
 ./dev import-scale-test [size_mb|cleanup]  realistic-size Timeline import on the dev stack (default 1024 MB; deletes its data after)
-./dev e2e [base-url]      browser smoke test (sign-in, notice, map, both shells; screenshots in e2e/out/)
+./dev e2e [--no-pwa] [base-url]  browser smoke test (sign-in, notice, map, both shells), then the
+                          PWA check on a production build (port web+6); screenshots in e2e/out/
 ./dev e2e --recheck [url] the hourly re-check redirect (needs OIDC_SESSION_RECHECK_SECONDS=15 in a lane's .env)
 ./dev golive-smoke local [--keep]   production image of HEAD, scope all, throwaway DB, 127.0.0.1
                           only; every go-live check, then removed (local-check, local-down)
