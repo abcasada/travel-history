@@ -191,6 +191,198 @@
         "title": "AirportSearchIn",
         "type": "object"
       },
+      "BakeoffDayDetailOut": {
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "day_start": {
+            "format": "date-time",
+            "title": "Day Start",
+            "type": "string"
+          },
+          "hours_in_day": {
+            "title": "Hours In Day",
+            "type": "integer"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceEmptyHoursOut"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "tz": {
+            "title": "Tz",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "tz",
+          "day_start",
+          "hours_in_day",
+          "sources"
+        ],
+        "title": "BakeoffDayDetailOut",
+        "type": "object"
+      },
+      "BakeoffDayOut": {
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "hours_in_day": {
+            "title": "Hours In Day",
+            "type": "integer"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/CoverageRowOut"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "tz": {
+            "title": "Tz",
+            "type": "string"
+          },
+          "tz_source": {
+            "title": "Tz Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "tz",
+          "tz_source",
+          "hours_in_day",
+          "sources"
+        ],
+        "title": "BakeoffDayOut",
+        "type": "object"
+      },
+      "BakeoffIn": {
+        "properties": {
+          "from": {
+            "format": "date",
+            "title": "From",
+            "type": "string"
+          },
+          "to": {
+            "format": "date",
+            "title": "To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "title": "BakeoffIn",
+        "type": "object"
+      },
+      "BakeoffOut": {
+        "properties": {
+          "computed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Computed At"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/BakeoffDayOut"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/BakeoffSummaryOut"
+          }
+        },
+        "required": [
+          "days",
+          "summary",
+          "computed_at"
+        ],
+        "title": "BakeoffOut",
+        "type": "object"
+      },
+      "BakeoffSummaryOut": {
+        "properties": {
+          "days_compared": {
+            "title": "Days Compared",
+            "type": "integer"
+          },
+          "days_tracking_ok": {
+            "title": "Days Tracking Ok",
+            "type": "integer"
+          },
+          "first_tracking_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Tracking Day"
+          },
+          "meets_rule": {
+            "title": "Meets Rule",
+            "type": "boolean"
+          },
+          "required_days": {
+            "title": "Required Days",
+            "type": "integer"
+          },
+          "required_share": {
+            "title": "Required Share",
+            "type": "number"
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share"
+          },
+          "trip_comparison": {
+            "description": "'pending' until trip detection (item 22)",
+            "title": "Trip Comparison",
+            "type": "string"
+          }
+        },
+        "required": [
+          "first_tracking_day",
+          "days_compared",
+          "days_tracking_ok",
+          "share",
+          "meets_rule",
+          "required_share",
+          "required_days",
+          "trip_comparison"
+        ],
+        "title": "BakeoffSummaryOut",
+        "type": "object"
+      },
       "BulkRefusalOut": {
         "properties": {
           "reason": {
@@ -535,6 +727,44 @@
         "title": "CoverageOut",
         "type": "object"
       },
+      "CoverageRowOut": {
+        "properties": {
+          "empty_count": {
+            "title": "Empty Count",
+            "type": "integer"
+          },
+          "hours_covered": {
+            "title": "Hours Covered",
+            "type": "integer"
+          },
+          "hours_with_points": {
+            "title": "Hours With Points",
+            "type": "integer"
+          },
+          "longest_gap_s": {
+            "title": "Longest Gap S",
+            "type": "integer"
+          },
+          "points": {
+            "title": "Points",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "points",
+          "hours_with_points",
+          "hours_covered",
+          "empty_count",
+          "longest_gap_s"
+        ],
+        "title": "CoverageRowOut",
+        "type": "object"
+      },
       "DatasetOut": {
         "properties": {
           "attribution": {
@@ -830,6 +1060,27 @@
           "waypoints"
         ],
         "title": "EditedRouteIn",
+        "type": "object"
+      },
+      "EmptyHourOut": {
+        "properties": {
+          "hour": {
+            "description": "hours since the local day's start",
+            "title": "Hour",
+            "type": "integer"
+          },
+          "start": {
+            "description": "local start of the hour, with offset",
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hour",
+          "start"
+        ],
+        "title": "EmptyHourOut",
         "type": "object"
       },
       "ExpiredPiecesOut": {
@@ -3429,6 +3680,24 @@
         "title": "PurposeVisibility",
         "type": "string"
       },
+      "RefreshOut": {
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "rows": {
+            "title": "Rows",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "days",
+          "rows"
+        ],
+        "title": "RefreshOut",
+        "type": "object"
+      },
       "RouteDetailOut": {
         "properties": {
           "attribution": {
@@ -4512,6 +4781,27 @@
           "name"
         ],
         "title": "SnappedWaypoint",
+        "type": "object"
+      },
+      "SourceEmptyHoursOut": {
+        "properties": {
+          "empty_hours": {
+            "items": {
+              "$ref": "#/components/schemas/EmptyHourOut"
+            },
+            "title": "Empty Hours",
+            "type": "array"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "empty_hours"
+        ],
+        "title": "SourceEmptyHoursOut",
         "type": "object"
       },
       "SplitIn": {
@@ -6862,6 +7152,141 @@
         "summary": "List Flight Records",
         "tags": [
           "flights"
+        ]
+      }
+    },
+    "/api/v1/history/bakeoff": {
+      "get": {
+        "description": "The caller's daily coverage per source for local days [from, to] (at most 400), with the\nbake-off's \u2265 95 %-of-days comparison of self-hosted tracking against Google Timeline.\nDays without data are omitted.",
+        "operationId": "getBakeoff",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "From",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "To",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BakeoffOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "History Bakeoff",
+        "tags": [
+          "history"
+        ]
+      }
+    },
+    "/api/v1/history/bakeoff/days/{day}": {
+      "get": {
+        "description": "One day's empty hours per source, with each hour's local start time.",
+        "operationId": "getBakeoffDay",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "day",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Day",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BakeoffDayDetailOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "History Bakeoff Day",
+        "tags": [
+          "history"
+        ]
+      }
+    },
+    "/api/v1/history/bakeoff/refresh": {
+      "post": {
+        "description": "Recompute the caller's coverage for [from, to] now (after an import, say); at most 400\ndays. Idempotent.",
+        "operationId": "refreshBakeoff",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BakeoffIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefreshOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "History Bakeoff Refresh",
+        "tags": [
+          "history"
         ]
       }
     },

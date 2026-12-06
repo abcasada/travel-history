@@ -88,6 +88,66 @@ export interface AirportSearchIn {
   q: string;
 }
 
+export interface EmptyHourOut {
+  /** hours since the local day's start */
+  hour: number;
+  /** local start of the hour, with offset */
+  start: string;
+}
+
+export interface SourceEmptyHoursOut {
+  empty_hours: EmptyHourOut[];
+  source: string;
+}
+
+export interface BakeoffDayDetailOut {
+  day: string;
+  day_start: string;
+  hours_in_day: number;
+  sources: SourceEmptyHoursOut[];
+  tz: string;
+}
+
+export interface CoverageRowOut {
+  empty_count: number;
+  hours_covered: number;
+  hours_with_points: number;
+  longest_gap_s: number;
+  points: number;
+  source: string;
+}
+
+export interface BakeoffDayOut {
+  day: string;
+  hours_in_day: number;
+  sources: CoverageRowOut[];
+  tz: string;
+  tz_source: string;
+}
+
+export interface BakeoffIn {
+  from: string;
+  to: string;
+}
+
+export interface BakeoffSummaryOut {
+  days_compared: number;
+  days_tracking_ok: number;
+  first_tracking_day: string | null;
+  meets_rule: boolean;
+  required_days: number;
+  required_share: number;
+  share: number | null;
+  /** 'pending' until trip detection (item 22) */
+  trip_comparison: string;
+}
+
+export interface BakeoffOut {
+  computed_at: string | null;
+  days: BakeoffDayOut[];
+  summary: BakeoffSummaryOut;
+}
+
 export interface BulkRefusalOut {
   reason: string;
   trip_id: number;
@@ -928,6 +988,11 @@ export interface PurposeRef {
   name: string;
 }
 
+export interface RefreshOut {
+  days: number;
+  rows: number;
+}
+
 export type RouteDetailOutSourcesItem = { [key: string]: unknown };
 
 export type RouteDetailOutWaypointsItem = { [key: string]: unknown };
@@ -1535,6 +1600,11 @@ export interface UploadOut {
 export type ListFlightRecordsParams = {
 status?: Status | null;
 import_batch?: number | null;
+};
+
+export type GetBakeoffParams = {
+from: string;
+to: string;
 };
 
 export type GetHistoryCoverageParams = {
@@ -2359,6 +2429,309 @@ export function useListFlightRecords<TData = Awaited<ReturnType<typeof listFligh
 
 
 
+
+export const getGetBakeoffUrl = (params: GetBakeoffParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/history/bakeoff?${stringifiedParams}` : `/api/v1/history/bakeoff`
+}
+
+/**
+ * The caller's daily coverage per source for local days [from, to] (at most 400), with the
+ * bake-off's ≥ 95 %-of-days comparison of self-hosted tracking against Google Timeline.
+ * Days without data are omitted.
+ * @summary History Bakeoff
+ */
+export const getBakeoff = async (params: GetBakeoffParams, options?: Parameters<typeof apiFetch>[1]): Promise<BakeoffOut> => {
+
+  return apiFetch<BakeoffOut>(getGetBakeoffUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetBakeoffQueryKey = (params?: GetBakeoffParams,) => {
+    return [
+    `/api/v1/history/bakeoff`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetBakeoffQueryOptions = <TData = Awaited<ReturnType<typeof getBakeoff>>, TError = unknown>(params: GetBakeoffParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBakeoff>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetBakeoffQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getBakeoff>>> = ({ signal }) => getBakeoff(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBakeoff>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetBakeoffQueryResult = NonNullable<Awaited<ReturnType<typeof getBakeoff>>>
+export type GetBakeoffQueryError = unknown
+
+
+export function useGetBakeoff<TData = Awaited<ReturnType<typeof getBakeoff>>, TError = unknown>(
+ params: GetBakeoffParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBakeoff>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getBakeoff>>,
+          TError,
+          Awaited<ReturnType<typeof getBakeoff>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetBakeoff<TData = Awaited<ReturnType<typeof getBakeoff>>, TError = unknown>(
+ params: GetBakeoffParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBakeoff>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getBakeoff>>,
+          TError,
+          Awaited<ReturnType<typeof getBakeoff>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetBakeoff<TData = Awaited<ReturnType<typeof getBakeoff>>, TError = unknown>(
+ params: GetBakeoffParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBakeoff>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary History Bakeoff
+ */
+
+export function useGetBakeoff<TData = Awaited<ReturnType<typeof getBakeoff>>, TError = unknown>(
+ params: GetBakeoffParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBakeoff>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetBakeoffQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetBakeoffDayUrl = (day: string,) => {
+
+
+
+
+  return `/api/v1/history/bakeoff/days/${day}`
+}
+
+/**
+ * One day's empty hours per source, with each hour's local start time.
+ * @summary History Bakeoff Day
+ */
+export const getBakeoffDay = async (day: string, options?: Parameters<typeof apiFetch>[1]): Promise<BakeoffDayDetailOut> => {
+
+  return apiFetch<BakeoffDayDetailOut>(getGetBakeoffDayUrl(day),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetBakeoffDayQueryKey = (day: string,) => {
+    return [
+    `/api/v1/history/bakeoff/days/${day}`
+    ] as const;
+    }
+
+
+export const getGetBakeoffDayQueryOptions = <TData = Awaited<ReturnType<typeof getBakeoffDay>>, TError = unknown>(day: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBakeoffDay>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetBakeoffDayQueryKey(day);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getBakeoffDay>>> = ({ signal }) => getBakeoffDay(day, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: day !== null && day !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBakeoffDay>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetBakeoffDayQueryResult = NonNullable<Awaited<ReturnType<typeof getBakeoffDay>>>
+export type GetBakeoffDayQueryError = unknown
+
+
+export function useGetBakeoffDay<TData = Awaited<ReturnType<typeof getBakeoffDay>>, TError = unknown>(
+ day: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBakeoffDay>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getBakeoffDay>>,
+          TError,
+          Awaited<ReturnType<typeof getBakeoffDay>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetBakeoffDay<TData = Awaited<ReturnType<typeof getBakeoffDay>>, TError = unknown>(
+ day: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBakeoffDay>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getBakeoffDay>>,
+          TError,
+          Awaited<ReturnType<typeof getBakeoffDay>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetBakeoffDay<TData = Awaited<ReturnType<typeof getBakeoffDay>>, TError = unknown>(
+ day: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBakeoffDay>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary History Bakeoff Day
+ */
+
+export function useGetBakeoffDay<TData = Awaited<ReturnType<typeof getBakeoffDay>>, TError = unknown>(
+ day: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBakeoffDay>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetBakeoffDayQueryOptions(day,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getRefreshBakeoffUrl = () => {
+
+
+
+
+  return `/api/v1/history/bakeoff/refresh`
+}
+
+/**
+ * Recompute the caller's coverage for [from, to] now (after an import, say); at most 400
+ * days. Idempotent.
+ * @summary History Bakeoff Refresh
+ */
+export const refreshBakeoff = async (bakeoffIn: BakeoffIn, options?: Parameters<typeof apiFetch>[1]): Promise<RefreshOut> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<RefreshOut>(getRefreshBakeoffUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(bakeoffIn)
+  }
+);}
+
+
+
+
+
+export const getRefreshBakeoffMutationKey = () => ['refreshBakeoff'] as const;
+
+export const getRefreshBakeoffMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof refreshBakeoff>>, TError,RefreshBakeoffMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof refreshBakeoff>>, TError,RefreshBakeoffMutationVariables, TContext> => {
+
+const mutationKey = getRefreshBakeoffMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof refreshBakeoff>>, RefreshBakeoffMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  refreshBakeoff(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RefreshBakeoffMutationResult = NonNullable<Awaited<ReturnType<typeof refreshBakeoff>>>
+    export type RefreshBakeoffMutationBody = BakeoffIn
+    export type RefreshBakeoffMutationError = unknown
+    export type RefreshBakeoffMutationVariables = {data: BakeoffIn}
+
+    /**
+ * @summary History Bakeoff Refresh
+ */
+export const useRefreshBakeoff = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof refreshBakeoff>>, TError,RefreshBakeoffMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof refreshBakeoff>>,
+        TError,
+        RefreshBakeoffMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRefreshBakeoffMutationOptions(options), queryClient);
+    }
 
 export const getGetHistoryCoverageUrl = (params: GetHistoryCoverageParams,) => {
   const normalizedParams = new URLSearchParams();
