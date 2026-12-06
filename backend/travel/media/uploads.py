@@ -78,9 +78,10 @@ def create_session(owner_id: int, trip: Trip, size: int) -> PhotoUpload:
 def receive_chunk(
     session: PhotoUpload, index: int, stream: BinaryIO, length: int, sha256: str
 ) -> PhotoUpload:
-    return history_uploads.receive_chunk(
-        session, index, stream, length, sha256, path=part_path(session)
-    )
+    path = part_path(session)
+    if session.status == PhotoUpload.Status.OPEN and not path.is_file():
+        raise UploadError(410, "this upload is gone; add the photo again")
+    return history_uploads.receive_chunk(session, index, stream, length, sha256, path=path)
 
 
 def complete(session: PhotoUpload) -> PhotoUpload:

@@ -279,10 +279,11 @@ def _trips_api_actions():
             lambda f, a: updates(Trip, f.trips[fam].pk, purpose=f.bob_purpose),
             lambda f, u: policy.can_set_trip_purpose(u, f.trips[fam], f.bob_purpose),
         ),
-        # Covers are set by the photo work (T31); the database rule exists already.
+        # Covers (T31, D-220): core editors, any photo of the trip itself (more in
+        # test_photos_api.py); a photo of another trip is refused by the database rule.
         "set_cover_own_photo:family": (
             lambda f, a: updates(Trip, f.trips[fam].pk, cover_media=f.bob_photo),
-            None,
+            lambda f, u: policy.can_edit_trip_core(u, f.trips[fam]),
         ),
         "set_cover_other_trips_photo:family": (
             lambda f, a: updates(Trip, f.trips[fam].pk, cover_media=f.alice_private_photo),

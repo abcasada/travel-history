@@ -564,3 +564,10 @@ def test_photo_sweep_is_a_scheduled_user_job():
     job = jobs.REGISTRY["photo_sweep"]
     assert job.scheduled and job.body == "travel.media.sweep.sweep_owner"
     assert job.cron == "29 3 * * *"
+
+
+def test_a_chunk_for_an_upload_whose_part_file_is_gone(owner):
+    info = start(owner, owner.trip.pk, 100).json()
+    with rls_context(owner.user.pk):
+        uploads.part_path(PhotoUpload.objects.get(pk=info["id"])).unlink()
+    assert send(owner, info["id"], 0, b"x" * 100).status_code == 410

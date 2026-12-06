@@ -89,6 +89,8 @@ def test_small_bodies_are_unaffected():
         ("PUT", "/api/v1/uploads/7c3e6f8a-0000-4000-8000-000000000000/chunks/3", "chunk"),
         ("POST", "/api/v1/uploads/7c3e6f8a-0000-4000-8000-000000000000/chunks/3", "default"),
         ("PUT", "/api/v1/uploads/x/chunks/3/extra", "default"),
+        ("PUT", "/api/v1/photos/uploads/7c3e6f8a-0000-4000-8000-000000000000/chunks/0", "chunk"),
+        ("PUT", "/api/v1/photos/x/chunks/0", "default"),
         ("POST", "/api/v1/ingest/owntracks", "tracker"),
         ("POST", "/api/v1/ingest/overland/", "tracker"),
         ("POST", "/api/v1/trips", "default"),
@@ -111,6 +113,9 @@ def test_the_chunk_route_matches_the_limit_pattern():
     path = "/api/v1/uploads/7c3e6f8a-0000-4000-8000-000000000000/chunks/3"
     assert bodylimit.UPLOAD_CHUNK_PATH.fullmatch(path)
     assert resolve(path).url_name == "put_chunk"
+    photo = "/api/v1/photos/uploads/7c3e6f8a-0000-4000-8000-000000000000/chunks/0"
+    assert bodylimit.UPLOAD_CHUNK_PATH.fullmatch(photo)
+    assert resolve(photo).url_name == "put_photo_chunk"
 
 
 # --- The endpoints with their own limits still take their large bodies ------------------------
