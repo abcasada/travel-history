@@ -198,6 +198,22 @@ await page.getByText(/Flight\s+MCI .*→\s+DEN/).first().waitFor();
 await page.getByRole("link", { name: "Done" }).click();
 await page.getByRole("heading", { name: `${title} (edited)` }).waitFor();
 await page.getByRole("region", { name: "Itinerary" }).getByText(/MCI → DEN · UA 1234 · seat 12A · Economy/).waitFor();
+// Item 11: the flight leg got a frozen great-circle route, and the map draws it as an arc
+// (many points, `routed`), not the dashed straight placeholder.
+{
+  const tripId = Number(new URL(page.url()).pathname.split("/").at(-1));
+  const get = async (path) => {
+    const r = await page.request.get(`${base}${path}`);
+    if (!r.ok()) throw new Error(`GET ${path}: ${r.status()}`);
+    return r.json();
+  };
+  const flightLeg = (await get(`/api/v1/trips/${tripId}/legs`)).find((l) => l.mode === "flight");
+  const route = await get(`/api/v1/routes/${flightLeg?.current_route_id}`);
+  if (route.kind !== "great_circle") throw new Error(`flight route kind ${route.kind}`);
+  const mapLeg = (await get("/api/v1/trips/map")).legs.find((l) => l.id === flightLeg.id);
+  if (!mapLeg?.routed || mapLeg.coordinates.length < 10) throw new Error("no flight arc on the map");
+  await page.screenshot({ path: "out/flight-arc.png" });
+}
 page.once("dialog", (dialog) => dialog.accept());
 await page.getByRole("button", { name: "Delete", exact: true }).click();
 await page.waitForURL(/\/app\/trips$/);

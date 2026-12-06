@@ -79,3 +79,24 @@ flight-number prefix; reused IATA codes have dated rows in `airline_code_history
 - **Dedupe vs Timeline:** a Timeline `FLYING` activity overlapping a flight's time window (±2 h)
   with endpoints ≤ 30 km from the airports is linked to that flight leg instead of creating a
   second leg.
+
+**Built (item 11, 2026-12-06, D-123; synthetic data).** `travel/flights/grouping.py` (matching,
+grouping, candidates), `travel/flights/dedupe.py` (FLYING segments), `travel/trips/great_circle.py`
+(arcs), `travel/trips/candidates.py` (confirm, split, reject; reused by item 19). Details that
+the outline above leaves open:
+
+- Each record gets one `flight_link` (own-only RLS) to the leg standing for it. Before grouping,
+  a record matches an existing flight leg of the owner's trips (same airports and local date,
+  same flight number when both have one), such as a trip-spreadsheet leg; the leg keeps its
+  values. A link without a leg (deleted leg, rejected candidate) keeps the record out of later
+  runs.
+- A shared `trip_key` makes a confirmed trip (or joins the trip an earlier run made for that key,
+  or the trip a spreadsheet key of the same name stands for). Auto-groups are private
+  candidates (status `candidate`) until reviewed on `/flights`. Month- or year-precision rows
+  become single-flight candidates.
+- Arcs: 128 points from `ST_LineInterpolatePoints` on geography (`ST_Segmentize` on geography
+  halves recursively and gives 129). Every flight leg with two airports gets one, whatever
+  made the leg; new airports insert a new version; other route kinds are kept.
+- A changed re-imported record flags its trip (`source_changed`); it never changes the leg.
+- Dedupe runs after grouping and after every Timeline import. Trip detection must skip segments
+  already in a leg's `source_segments`.

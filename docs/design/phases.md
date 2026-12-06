@@ -50,8 +50,8 @@ Status markers: ✅ done · 🔄 in progress · ⏳ not started · ⛔ blocked o
 |---|---|
 | 3.1 Reference data ✅ 2026-11-18 | OurAirports, OpenFlights airlines/aircraft loaded by a management command with versions recorded; attribution page. Done: `load_flight_reference` (pinned commits + SHA-256), About page in the app |
 | 3.2 Template + conversion ✅ 2026-11-18 (synthetic) | Template CSV documented; conversion script reads the spreadsheet in `data/private/` (or the synthetic sample), flags rows it can't match; reassigned/closed codes resolved by date with manual override. Done: `flights_convert`, `flights_import`, `flight_record` (D-88), docs/flights/README.md; waits for Adam's real spreadsheet |
-| 3.3 Arcs + grouping | Great-circle arcs split at ±180°; flights on the map; trip key or auto-grouping with review |
-| 3.4 Dedupe | Flights deduplicated against Timeline flying segments |
+| 3.3 Arcs + grouping ✅ 2026-12-06 (synthetic) | Great-circle arcs split at ±180°; flights on the map; trip key or auto-grouping with review. Done (item 11, D-123): `flight_link`, grouping after import and `POST /flights/group`, candidates reviewed on `/flights`, arcs for every flight leg |
+| 3.4 Dedupe ✅ 2026-12-06 (synthetic) | Flights deduplicated against Timeline flying segments. Done (item 11, D-123): FLYING segments link to flight legs' `source_segments` after grouping and every Timeline import |
 | 3.5 Other importers | MyFlightRadar24, Flighty, App in the Air, TripIt, JetLog, byAir (from format specs) — may slip to phase 10 |
 
 ### Phase 4 — Catalog 🔄
