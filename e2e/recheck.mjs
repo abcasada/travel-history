@@ -65,8 +65,9 @@ try {
   const signedInAt = Date.now(); // the callback stamped the session just before
   const notice = page.getByRole("button", { name: "I understand" });
   await notice.waitFor({ timeout: 10000 }).then(() => notice.click(), () => {});
-  // Headless Chrome gets the mobile shell; the desktop one has the Review link used below.
-  await page.locator("summary", { hasText: "Dev Member" }).click();
+  // Headless Chrome gets the mobile shell (its Me tab has the layout switch); the desktop one
+  // has the Review link used below.
+  await page.getByRole("navigation", { name: "Tabs" }).getByRole("link", { name: "Me" }).click();
   await page.getByLabel("Layout").selectOption("desktop");
   // Vehicles makes no API request yet; opening Trips from it does.
   await page.goto(`${base}/app/vehicles?e2e=recheck`);

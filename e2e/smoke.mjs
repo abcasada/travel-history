@@ -27,8 +27,9 @@ await page.locator("input[type=submit]").click();
 await page.waitForURL(/\/app\//);
 const notice = page.getByRole("button", { name: "I understand" });
 await notice.waitFor({ timeout: 10000 }).then(() => notice.click(), () => {});
-// Headless Chrome has no precise pointer, so the automatic choice is mobile; use the manual switch.
-await page.locator("summary", { hasText: "Dev Member" }).click();
+// Headless Chrome has no precise pointer, so the automatic choice is mobile; use the manual
+// switch on the mobile shell's Me tab (D-150).
+await page.getByRole("navigation", { name: "Tabs" }).getByRole("link", { name: "Me" }).click();
 await page.getByLabel("Layout").selectOption("desktop");
 await page.getByRole("link", { name: "Review" }).waitFor();
 try {
@@ -318,6 +319,49 @@ await m.goto(`${base}/app/history?from=2025-03-01&to=2025-03-02`);
 await m.getByRole("img", { name: /Days with location history/ }).waitFor({ timeout: 20000 });
 await m.waitForTimeout(3000);
 await m.screenshot({ path: "out/mobile-history.png" });
+// The mobile shell's catalog (item 30, D-150) on a phone-sized touch viewport: make a trip, find
+// it from the Trips tab, open it, tag it and write and edit a note, then clean up from the Me tab.
+const tabBar = m.getByRole("navigation", { name: "Tabs" });
+const mTitle = `E2E mobile trip ${Date.now()}`;
+await tabBar.getByRole("link", { name: "Trips" }).tap();
+await m.getByRole("link", { name: "New trip" }).tap();
+await m.getByLabel("Title", { exact: true }).fill(mTitle);
+await m.getByLabel("Start date").fill("2024-07-01");
+await m.getByLabel("End date").fill("2024-07-02");
+await m.getByRole("button", { name: "Create trip" }).tap();
+await m.waitForURL(/\/app\/trips\/\d+\/edit$/);
+await tabBar.getByRole("link", { name: "Trips" }).tap();
+await m.waitForURL(/\/app\/trips$/);
+await m.getByRole("searchbox", { name: "Search trip titles" }).fill(mTitle);
+await m.getByRole("list", { name: "Trips" }).getByRole("link", { name: new RegExp(mTitle) }).tap();
+await m.getByRole("heading", { name: mTitle }).waitFor();
+const mTag = `e2e-mobile-${Date.now()}`;
+await m.getByLabel("Tag name").fill(mTag);
+await m.getByRole("button", { name: "Tag", exact: true }).tap();
+await m.getByRole("region", { name: "Tags" }).getByText(`#${mTag}`).waitFor();
+const mNotes = m.getByRole("region", { name: "Notes" });
+await mNotes.getByRole("button", { name: "Add note" }).tap();
+await mNotes.getByLabel("Note", { exact: true }).fill("E2E mobile note");
+await mNotes.getByRole("form", { name: "New note" }).getByRole("button", { name: "Add note" }).tap();
+await mNotes.getByText("E2E mobile note", { exact: true }).waitFor();
+await mNotes.getByRole("button", { name: "Edit note by Dev Member" }).tap();
+await mNotes.getByLabel("Note", { exact: true }).fill("E2E mobile note (edited)");
+await mNotes.getByRole("button", { name: "Save note" }).tap();
+await mNotes.getByText("E2E mobile note (edited)", { exact: true }).waitFor();
+await m.waitForTimeout(1500);
+await m.screenshot({ path: "out/mobile-trip.png" });
+// The account pages live on the Me tab: delete the tag there, then the trip (the Trips tab
+// brings the trip page back).
+await tabBar.getByRole("link", { name: "Me" }).tap();
+await m.getByRole("link", { name: "My tags" }).tap();
+m.once("dialog", (dialog) => dialog.accept());
+await m.getByRole("button", { name: `Delete #${mTag}` }).tap();
+await m.getByText(`#${mTag}`).waitFor({ state: "detached" });
+await tabBar.getByRole("link", { name: "Trips" }).tap();
+await m.getByRole("heading", { name: mTitle }).waitFor();
+m.once("dialog", (dialog) => dialog.accept());
+await m.getByRole("button", { name: "Delete", exact: true }).tap();
+await m.waitForURL(/\/app\/trips$/);
 // Tracker ingestion (milestone 2.4): create a token on the trackers page, send one synthetic
 // OwnTracks point with it, revoke it, and check the endpoint then refuses it. Each run leaves one
 // revoked token and one point (Wichita city centre) in dev-member's history.

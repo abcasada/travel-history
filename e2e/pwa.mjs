@@ -92,7 +92,7 @@ try {
     Object.assign(event, { prompt: async () => { window.__installPrompted = true; }, userChoice: Promise.resolve({ outcome: "dismissed" }) });
     window.dispatchEvent(event);
   });
-  await page.locator("summary", { hasText: "Dev Member" }).click();
+  await page.getByRole("navigation", { name: "Tabs" }).getByRole("link", { name: "Me" }).click();
   await page.getByRole("button", { name: "Install app" }).click();
   check(await page.evaluate(() => window.__installPrompted === true), "Install app shows the browser's prompt");
 
@@ -111,7 +111,7 @@ try {
 
   // Sign out, then open the app again: the worker answers with the shell, the API's 401 reaches
   // it, and nothing of the account is shown.
-  await page.locator("summary", { hasText: "Dev Member" }).click();
+  await page.getByRole("navigation", { name: "Tabs" }).getByRole("link", { name: "Me" }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.waitForURL((u) => !u.pathname.startsWith("/app/"), { timeout: 15000 });
   await page.goto(`${base}/app/trips`);
