@@ -763,3 +763,36 @@ def test_the_nightly_job_runs_detection_for_each_member():
     summary = jobs.run_job("trip_detection")
     assert summary.failed == 0 and summary.succeeded >= 1
     assert len(trips(user)) == 1
+
+
+def test_e2e_cleanup_forgets_rejections_only_inside_the_fixture(user, bulk, tmp_path):
+    """`./dev e2e` rejects a candidate from its SYNTHETIC trips fixture (item 19); the cleanup
+    forgets that rejection so the next run sees the candidate again, and nothing else."""
+    import io
+
+    from django.core.management import call_command
+    from django.db.backends.postgresql.psycopg_any import DateTimeTZRange
+
+    lat, lon = synth.WICHITA
+    confirmed_home(user, where=(lon, lat), valid_from=dt.date(2025, 1, 1))
+    batch = run_import(user, road_trip_with_homes(), tmp_path)
+    run(user)
+    (trip,) = trips(user)
+    with rls_context(user.pk):
+        candidates.reject(user, trip)
+    with as_owner():
+        other = user_with_person(display_name="Synthetic other")
+        far = DateTimeTZRange(
+            dt.datetime(2001, 1, 1, tzinfo=dt.UTC), dt.datetime(2001, 1, 2, tzinfo=dt.UTC)
+        )
+        RejectedCandidate.objects.create(owner=user, fingerprint="outside", time_range=far)
+        inside = RejectedCandidate.objects.get(owner=user, fingerprint=trip.detection_fingerprint)
+        RejectedCandidate.objects.create(
+            owner=other, fingerprint="someone else", time_range=inside.time_range
+        )
+        sha = ImportBatch.objects.select_related("raw_file").get(pk=batch.pk).raw_file.sha256
+    with as_owner():
+        call_command("e2e_cleanup", sha, stdout=io.StringIO())
+        left = set(RejectedCandidate.objects.values_list("fingerprint", flat=True))
+    assert left == {"outside", "someone else"}
+    assert run(user)["created"] == 1

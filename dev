@@ -151,7 +151,8 @@ case "$cmd" in
       scripts/e2e-pwa.sh "$cdp" "$oidc_port" && status=0 || status=$?
     fi
     # Each run re-uploads the same synthetic fixtures; drop the duplicate batches they leave.
-    for fixture in e2e/fixtures/timeline-synthetic.json e2e/fixtures/timeline-homes-synthetic.json; do
+    for fixture in e2e/fixtures/timeline-synthetic.json e2e/fixtures/timeline-homes-synthetic.json \
+        e2e/fixtures/timeline-trips-synthetic.json; do
       "$0" manage e2e_cleanup "$(sha256sum "$fixture" | cut -d' ' -f1)"
     done
     exit "$status"
