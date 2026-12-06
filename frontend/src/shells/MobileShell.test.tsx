@@ -88,6 +88,7 @@ test("the Me page holds the account menu: pages, layout, install and sign-out", 
     "My purposes",
     "People",
     "Flights",
+    "Homes",
     "Location trackers",
     "About and data sources",
   ]);
