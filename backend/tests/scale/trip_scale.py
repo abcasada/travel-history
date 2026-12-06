@@ -120,7 +120,7 @@ def generate(user) -> dict:
             )
         )
 
-    def visit(start, end, where, fixes=3):
+    def visit(start, end, where, fixes=5):
         segment("visit", start, end, Point(*where, srid=4326))
         for _ in range(fixes):
             span = max(1, int((end - start).total_seconds()))
@@ -128,11 +128,11 @@ def generate(user) -> dict:
 
     def drive(start, end, a, b):
         segment("activity", start, end, LineString(a, b, srid=4326), "IN_PASSENGER_VEHICLE")
-        minutes = int((end - start).total_seconds() // 600)
-        for k in range(1, minutes):
-            f = k / minutes
+        steps = int((end - start).total_seconds() // 300)
+        for k in range(1, steps):
+            f = k / steps
             where = (a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f)
-            point(start + dt.timedelta(minutes=10 * k), where, "google_path")
+            point(start + dt.timedelta(minutes=5 * k), where, "google_path")
 
     def around(t, base, n):
         """n visits around `base` joined by short drives; returns the time after them."""
@@ -189,8 +189,8 @@ def generate(user) -> dict:
         night_end = dt.datetime.combine(day + dt.timedelta(days=1), dt.time(8), tzinfo=zone)
         night_end = night_end.astimezone(dt.UTC)
         visit(evening, night_end, sleep, 0)
-        for k in range(rng.randint(3, 6)):  # a few night fixes
-            when = evening + dt.timedelta(minutes=120 * k + rng.randint(0, 30))
+        for k in range(rng.randint(6, 10)):  # a few night fixes
+            when = evening + dt.timedelta(minutes=60 * k + rng.randint(0, 30))
             point(when, near(sleep, rng.uniform(-30, 30), rng.uniform(-30, 30)))
         flush()
         day += dt.timedelta(days=1)
@@ -245,6 +245,10 @@ def main() -> None:
         rss1 = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
         print(f"first run: {cold:.1f} s; peak RSS {rss0 / 1024:.0f} -> {rss1 / 1024:.0f} MiB")
         print(f"  {first}")
+        t0 = time.monotonic()
+        with rls_context(user.pk):
+            detected.run(user.pk)
+        print(f"second run: {time.monotonic() - t0:.1f} s")
         tracemalloc.start()
         t0 = time.monotonic()
         with rls_context(user.pk):
@@ -252,7 +256,7 @@ def main() -> None:
         warm = time.monotonic() - t0
         peak = tracemalloc.get_traced_memory()[1]
         tracemalloc.stop()
-        print(f"second run (traced): {warm:.1f} s, peak Python allocations {peak / 2**20:.0f} MiB")
+        print(f"third run (traced): {warm:.1f} s, peak Python allocations {peak / 2**20:.0f} MiB")
         print(f"  {again}")
         t0 = time.monotonic()
         with rls_context(user.pk):
