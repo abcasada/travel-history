@@ -641,6 +641,66 @@
         "title": "CandidateLegOut",
         "type": "object"
       },
+      "ConflictOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "valid_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid From"
+          },
+          "valid_to": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid To"
+          }
+        },
+        "required": [
+          "id",
+          "valid_from",
+          "valid_to"
+        ],
+        "title": "ConflictOut",
+        "type": "object"
+      },
+      "ConflictsOut": {
+        "properties": {
+          "conflicts": {
+            "items": {
+              "$ref": "#/components/schemas/ConflictOut"
+            },
+            "title": "Conflicts",
+            "type": "array"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail",
+          "conflicts"
+        ],
+        "title": "ConflictsOut",
+        "type": "object"
+      },
       "ConsentIn": {
         "properties": {
           "public_consent": {
@@ -866,6 +926,19 @@
         ],
         "title": "DatePrecision",
         "type": "string"
+      },
+      "DetectOut": {
+        "properties": {
+          "queued": {
+            "title": "Queued",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "queued"
+        ],
+        "title": "DetectOut",
+        "type": "object"
       },
       "DeviceClass": {
         "enum": [
@@ -1481,6 +1554,41 @@
         "title": "FlightRecordOut",
         "type": "object"
       },
+      "GapOut": {
+        "properties": {
+          "after_id": {
+            "title": "After Id",
+            "type": "integer"
+          },
+          "before_id": {
+            "title": "Before Id",
+            "type": "integer"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "after_id",
+          "before_id",
+          "start",
+          "end",
+          "days"
+        ],
+        "title": "GapOut",
+        "type": "object"
+      },
       "GazetteerPlaceOut": {
         "properties": {
           "admin1": {
@@ -1597,6 +1705,412 @@
         "title": "GroupResultOut",
         "type": "object"
       },
+      "HomePeriodIn": {
+        "properties": {
+          "address": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Address",
+            "type": "string"
+          },
+          "from_precision": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DatePrecision"
+              }
+            ],
+            "default": "day"
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Kind"
+              }
+            ],
+            "default": "home"
+          },
+          "label": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Label",
+            "type": "string"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "maximum": 90,
+                "minimum": -90,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "maximum": 180,
+                "minimum": -180,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lon"
+          },
+          "overlap_allowed": {
+            "default": false,
+            "title": "Overlap Allowed",
+            "type": "boolean"
+          },
+          "person_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "default: the caller's own person",
+            "title": "Person Id"
+          },
+          "shared_with_family": {
+            "default": false,
+            "title": "Shared With Family",
+            "type": "boolean"
+          },
+          "to_precision": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DatePrecision"
+              }
+            ],
+            "default": "day"
+          },
+          "valid_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid From"
+          },
+          "valid_to": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid To"
+          }
+        },
+        "title": "HomePeriodIn",
+        "type": "object"
+      },
+      "HomePeriodOut": {
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "editable": {
+            "title": "Editable",
+            "type": "boolean"
+          },
+          "evidence": {
+            "additionalProperties": true,
+            "description": "why detection suggested it; {} on others' periods",
+            "title": "Evidence",
+            "type": "object"
+          },
+          "from_precision": {
+            "title": "From Precision",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lon"
+          },
+          "near": {
+            "description": "offline gazetteer label for the pin, e.g. 'near Wichita, \u2026'",
+            "title": "Near",
+            "type": "string"
+          },
+          "overlap_allowed": {
+            "title": "Overlap Allowed",
+            "type": "boolean"
+          },
+          "person_id": {
+            "title": "Person Id",
+            "type": "integer"
+          },
+          "shared_with_family": {
+            "title": "Shared With Family",
+            "type": "boolean"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "to_precision": {
+            "title": "To Precision",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "valid_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid From"
+          },
+          "valid_to": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: still current (open-ended)",
+            "title": "Valid To"
+          }
+        },
+        "required": [
+          "id",
+          "person_id",
+          "lon",
+          "lat",
+          "address",
+          "label",
+          "near",
+          "valid_from",
+          "valid_to",
+          "from_precision",
+          "to_precision",
+          "kind",
+          "status",
+          "source",
+          "overlap_allowed",
+          "shared_with_family",
+          "evidence",
+          "editable",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "HomePeriodOut",
+        "type": "object"
+      },
+      "HomePeriodPatch": {
+        "description": "Only the fields sent change. `status`: `confirmed` confirms a suggestion (or a rejected\none); `rejected` rejects a detected one. Any edit of a suggestion confirms it.",
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "from_precision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DatePrecision"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Kind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "maximum": 90,
+                "minimum": -90,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "maximum": 180,
+                "minimum": -180,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lon"
+          },
+          "overlap_allowed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overlap Allowed"
+          },
+          "shared_with_family": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared With Family"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "confirmed",
+                  "rejected"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "to_precision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DatePrecision"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "valid_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid From"
+          },
+          "valid_to": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid To"
+          }
+        },
+        "title": "HomePeriodPatch",
+        "type": "object"
+      },
       "ImportBatchOut": {
         "properties": {
           "created_at": {
@@ -1699,16 +2213,8 @@
       },
       "Kind": {
         "enum": [
-          "google_timeline",
-          "flights_template",
-          "myflightradar24",
-          "flighty",
-          "appintheair",
-          "tripit",
-          "jetlog",
-          "byair",
-          "gpx",
-          "trip_sheet"
+          "home",
+          "long_stay"
         ],
         "title": "Kind",
         "type": "string"
@@ -2522,6 +3028,53 @@
         "title": "LegPatchIn",
         "type": "object"
       },
+      "ListParams": {
+        "properties": {
+          "include_shared": {
+            "default": false,
+            "description": "add other members' family-shared periods",
+            "title": "Include Shared",
+            "type": "boolean"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Kind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "person": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person"
+          },
+          "status": {
+            "description": "repeat for any of; default suggested and confirmed",
+            "items": {
+              "enum": [
+                "suggested",
+                "confirmed",
+                "rejected"
+              ],
+              "title": "Status",
+              "type": "string"
+            },
+            "title": "Status",
+            "type": "array"
+          }
+        },
+        "title": "ListParams",
+        "type": "object"
+      },
       "MapLegOut": {
         "properties": {
           "coordinates": {
@@ -3149,6 +3702,50 @@
           }
         },
         "title": "NotePatchIn",
+        "type": "object"
+      },
+      "OverlapOut": {
+        "properties": {
+          "end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "first_id": {
+            "title": "First Id",
+            "type": "integer"
+          },
+          "second_id": {
+            "title": "Second Id",
+            "type": "integer"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          }
+        },
+        "required": [
+          "first_id",
+          "second_id",
+          "start",
+          "end"
+        ],
+        "title": "OverlapOut",
         "type": "object"
       },
       "ParticipantIn": {
@@ -6920,6 +7517,51 @@
         "title": "UserRef",
         "type": "object"
       },
+      "ValidationOut": {
+        "properties": {
+          "current_ids": {
+            "description": "open-ended confirmed homes",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Current Ids",
+            "type": "array"
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/components/schemas/GapOut"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "overlaps": {
+            "items": {
+              "$ref": "#/components/schemas/OverlapOut"
+            },
+            "title": "Overlaps",
+            "type": "array"
+          },
+          "person_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person Id"
+          }
+        },
+        "required": [
+          "person_id",
+          "gaps",
+          "overlaps",
+          "current_ids"
+        ],
+        "title": "ValidationOut",
+        "type": "object"
+      },
       "VehicleRef": {
         "properties": {
           "id": {
@@ -7704,6 +8346,385 @@
         "summary": "History Points Tile",
         "tags": [
           "history"
+        ]
+      }
+    },
+    "/api/v1/home-periods": {
+      "get": {
+        "description": "The caller's own periods (all the people they manage), oldest first; with\n`include_shared`, other members' family-shared ones too (read-only).",
+        "operationId": "listHomePeriods",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "person",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Person"
+            }
+          },
+          {
+            "description": "repeat for any of; default suggested and confirmed",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "description": "repeat for any of; default suggested and confirmed",
+              "items": {
+                "enum": [
+                  "suggested",
+                  "confirmed",
+                  "rejected"
+                ],
+                "title": "Status",
+                "type": "string"
+              },
+              "title": "Status",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Kind"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "description": "add other members' family-shared periods",
+            "in": "query",
+            "name": "include_shared",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "add other members' family-shared periods",
+              "title": "Include Shared",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/HomePeriodOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "List Home Periods",
+        "tags": [
+          "imports",
+          "homes"
+        ]
+      },
+      "post": {
+        "description": "Enter a period by hand (a map pin and/or an address, with dates): confirmed at once.",
+        "operationId": "createHomePeriod",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HomePeriodIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomePeriodOut"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConflictsOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Create Home Period",
+        "tags": [
+          "imports",
+          "homes"
+        ]
+      }
+    },
+    "/api/v1/home-periods/detect": {
+      "post": {
+        "description": "Queue a detection run over the caller's raw history (it also runs nightly and after\neach import); `queued` is false when one is already waiting.",
+        "operationId": "detectHomePeriods",
+        "parameters": [],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetectOut"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Detect Home Periods",
+        "tags": [
+          "imports",
+          "homes"
+        ]
+      }
+    },
+    "/api/v1/home-periods/suggestions": {
+      "get": {
+        "description": "The caller's open suggestions (detected, not yet confirmed or rejected), oldest first.",
+        "operationId": "listHomeSuggestions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "person",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Person"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/HomePeriodOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "List Home Suggestions",
+        "tags": [
+          "imports",
+          "homes"
+        ]
+      }
+    },
+    "/api/v1/home-periods/validation": {
+      "get": {
+        "description": "Gaps and disallowed overlaps among one person's confirmed periods (default: the\ncaller's own person).",
+        "operationId": "validateHomePeriods",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "person",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Person"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Validate Home Periods",
+        "tags": [
+          "imports",
+          "homes"
+        ]
+      }
+    },
+    "/api/v1/home-periods/{period_id}": {
+      "delete": {
+        "description": "Delete a period. A deleted suggestion can come back on the next detection run; reject\nit to stop that.",
+        "operationId": "deleteHomePeriod",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "period_id",
+            "required": true,
+            "schema": {
+              "title": "Period Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Delete Home Period",
+        "tags": [
+          "imports",
+          "homes"
+        ]
+      },
+      "patch": {
+        "description": "Edit, confirm or reject. A rejected suggestion is remembered and not suggested again\nunchanged; it can still be confirmed later. Manual periods are deleted, not rejected.",
+        "operationId": "updateHomePeriod",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "period_id",
+            "required": true,
+            "schema": {
+              "title": "Period Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HomePeriodPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomePeriodOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConflictsOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Update Home Period",
+        "tags": [
+          "imports",
+          "homes"
         ]
       }
     },

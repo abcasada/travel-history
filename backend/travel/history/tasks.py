@@ -49,10 +49,15 @@ def detect_homes(owner_id: int) -> dict:
 
 def queue_home_detection(owner_id: int) -> bool:
     """Queue a detection run for the user unless one is already waiting."""
+    from django.db import transaction
     from procrastinate.exceptions import AlreadyEnqueued
 
     try:
-        detect_homes.configure(queueing_lock=f"detect-homes-{owner_id}").defer(owner_id=owner_id)
+        # A savepoint: the refused insert must not abort the caller's transaction.
+        with transaction.atomic():
+            detect_homes.configure(queueing_lock=f"detect-homes-{owner_id}").defer(
+                owner_id=owner_id
+            )
     except AlreadyEnqueued:
         return False
     return True

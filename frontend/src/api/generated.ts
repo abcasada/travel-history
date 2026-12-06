@@ -224,6 +224,17 @@ export interface CandidateLegOut {
   timeline_segments: number;
 }
 
+export interface ConflictOut {
+  id: number;
+  valid_from: string | null;
+  valid_to: string | null;
+}
+
+export interface ConflictsOut {
+  conflicts: ConflictOut[];
+  detail: string;
+}
+
 export interface ConsentIn {
   public_consent: boolean;
 }
@@ -271,6 +282,10 @@ export const DatePrecision = {
   year: 'year',
   approximate: 'approximate',
 } as const;
+
+export interface DetectOut {
+  queued: boolean;
+}
 
 export type DeviceClass = typeof DeviceClass[keyof typeof DeviceClass];
 
@@ -473,6 +488,14 @@ export interface FlightRecordOut {
   warnings: IssueOut[];
 }
 
+export interface GapOut {
+  after_id: number;
+  before_id: number;
+  days: number;
+  end: string;
+  start: string;
+}
+
 export interface GazetteerPlaceOut {
   admin1: string;
   admin1_code: string;
@@ -503,6 +526,90 @@ export interface GroupResultOut {
   trips_created: number;
 }
 
+export type Kind = typeof Kind[keyof typeof Kind];
+
+
+export const Kind = {
+  home: 'home',
+  long_stay: 'long_stay',
+} as const;
+
+export interface HomePeriodIn {
+  /** @maxLength 300 */
+  address?: string;
+  from_precision?: DatePrecision;
+  kind?: Kind;
+  /** @maxLength 100 */
+  label?: string;
+  lat?: number | null;
+  lon?: number | null;
+  overlap_allowed?: boolean;
+  /** default: the caller's own person */
+  person_id?: number | null;
+  shared_with_family?: boolean;
+  to_precision?: DatePrecision;
+  valid_from?: string | null;
+  valid_to?: string | null;
+}
+
+/**
+ * why detection suggested it; {} on others' periods
+ */
+export type HomePeriodOutEvidence = { [key: string]: unknown };
+
+export interface HomePeriodOut {
+  address: string;
+  created_at: string;
+  editable: boolean;
+  /** why detection suggested it; {} on others' periods */
+  evidence: HomePeriodOutEvidence;
+  from_precision: string;
+  id: number;
+  kind: string;
+  label: string;
+  lat: number | null;
+  lon: number | null;
+  /** offline gazetteer label for the pin, e.g. 'near Wichita, …' */
+  near: string;
+  overlap_allowed: boolean;
+  person_id: number;
+  shared_with_family: boolean;
+  source: string;
+  status: string;
+  to_precision: string;
+  updated_at: string;
+  valid_from: string | null;
+  /** null: still current (open-ended) */
+  valid_to: string | null;
+}
+
+export type HomePeriodPatchStatus = typeof HomePeriodPatchStatus[keyof typeof HomePeriodPatchStatus] | null;
+
+
+export const HomePeriodPatchStatus = {
+  confirmed: 'confirmed',
+  rejected: 'rejected',
+} as const;
+
+/**
+ * Only the fields sent change. `status`: `confirmed` confirms a suggestion (or a rejected
+ * one); `rejected` rejects a detected one. Any edit of a suggestion confirms it.
+ */
+export interface HomePeriodPatch {
+  address?: string | null;
+  from_precision?: DatePrecision | null;
+  kind?: Kind | null;
+  label?: string | null;
+  lat?: number | null;
+  lon?: number | null;
+  overlap_allowed?: boolean | null;
+  shared_with_family?: boolean | null;
+  status?: HomePeriodPatchStatus;
+  to_precision?: DatePrecision | null;
+  valid_from?: string | null;
+  valid_to?: string | null;
+}
+
 export type ImportBatchOutSummary = { [key: string]: unknown };
 
 export interface ImportBatchOut {
@@ -516,22 +623,6 @@ export interface ImportBatchOut {
   status: string;
   summary: ImportBatchOutSummary;
 }
-
-export type Kind = typeof Kind[keyof typeof Kind];
-
-
-export const Kind = {
-  google_timeline: 'google_timeline',
-  flights_template: 'flights_template',
-  myflightradar24: 'myflightradar24',
-  flighty: 'flighty',
-  appintheair: 'appintheair',
-  tripit: 'tripit',
-  jetlog: 'jetlog',
-  byair: 'byair',
-  gpx: 'gpx',
-  trip_sheet: 'trip_sheet',
-} as const;
 
 export type TravelMode = typeof TravelMode[keyof typeof TravelMode];
 
@@ -686,6 +777,24 @@ export interface LegPatchIn {
   vehicle_id?: number | null;
 }
 
+export type ListParamsStatusItem = typeof ListParamsStatusItem[keyof typeof ListParamsStatusItem];
+
+
+export const ListParamsStatusItem = {
+  suggested: 'suggested',
+  confirmed: 'confirmed',
+  rejected: 'rejected',
+} as const;
+
+export interface ListParams {
+  /** add other members' family-shared periods */
+  include_shared?: boolean;
+  kind?: Kind | null;
+  person?: number | null;
+  /** repeat for any of; default suggested and confirmed */
+  status?: ListParamsStatusItem[];
+}
+
 export interface MapLegOut {
   /** [lon, lat] pairs; a straight origin-destination pair until routes exist */
   coordinates: number[][];
@@ -831,6 +940,13 @@ export interface NoteOut {
 export interface NotePatchIn {
   body?: string | null;
   public_consent?: boolean | null;
+}
+
+export interface OverlapOut {
+  end: string | null;
+  first_id: number;
+  second_id: number;
+  start: string | null;
 }
 
 export interface ParticipantIn {
@@ -1634,6 +1750,14 @@ export interface UploadOut {
   total_size: number;
 }
 
+export interface ValidationOut {
+  /** open-ended confirmed homes */
+  current_ids: number[];
+  gaps: GapOut[];
+  overlaps: OverlapOut[];
+  person_id: number | null;
+}
+
 export type ListFlightRecordsParams = {
 status?: Status | null;
 import_batch?: number | null;
@@ -1677,6 +1801,36 @@ to?: string | null;
  * comma-separated point sources
  */
 source?: string | null;
+};
+
+export type ListHomePeriodsParams = {
+person?: number | null;
+/**
+ * repeat for any of; default suggested and confirmed
+ */
+status?: ListHomePeriodsStatusItem[];
+kind?: Kind | null;
+/**
+ * add other members' family-shared periods
+ */
+include_shared?: boolean;
+};
+
+export type ListHomePeriodsStatusItem = typeof ListHomePeriodsStatusItem[keyof typeof ListHomePeriodsStatusItem];
+
+
+export const ListHomePeriodsStatusItem = {
+  suggested: 'suggested',
+  confirmed: 'confirmed',
+  rejected: 'rejected',
+} as const;
+
+export type ListHomeSuggestionsParams = {
+person?: number | null;
+};
+
+export type ValidateHomePeriodsParams = {
+person?: number | null;
 };
 
 export type ListPreferencesParams = {
@@ -3164,6 +3318,675 @@ export function useGetHistoryPointsTile<TData = Awaited<ReturnType<typeof getHis
 
 
 
+
+export const getListHomePeriodsUrl = (params?: ListHomePeriodsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["status"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v));
+      });
+      return;
+    }
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/home-periods?${stringifiedParams}` : `/api/v1/home-periods`
+}
+
+/**
+ * The caller's own periods (all the people they manage), oldest first; with
+ * `include_shared`, other members' family-shared ones too (read-only).
+ * @summary List Home Periods
+ */
+export const listHomePeriods = async (params?: ListHomePeriodsParams, options?: Parameters<typeof apiFetch>[1]): Promise<HomePeriodOut[]> => {
+
+  return apiFetch<HomePeriodOut[]>(getListHomePeriodsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListHomePeriodsQueryKey = (params?: ListHomePeriodsParams,) => {
+    return [
+    `/api/v1/home-periods`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListHomePeriodsQueryOptions = <TData = Awaited<ReturnType<typeof listHomePeriods>>, TError = unknown>(params?: ListHomePeriodsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listHomePeriods>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListHomePeriodsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listHomePeriods>>> = ({ signal }) => listHomePeriods(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listHomePeriods>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListHomePeriodsQueryResult = NonNullable<Awaited<ReturnType<typeof listHomePeriods>>>
+export type ListHomePeriodsQueryError = unknown
+
+
+export function useListHomePeriods<TData = Awaited<ReturnType<typeof listHomePeriods>>, TError = unknown>(
+ params: undefined |  ListHomePeriodsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listHomePeriods>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listHomePeriods>>,
+          TError,
+          Awaited<ReturnType<typeof listHomePeriods>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListHomePeriods<TData = Awaited<ReturnType<typeof listHomePeriods>>, TError = unknown>(
+ params?: ListHomePeriodsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listHomePeriods>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listHomePeriods>>,
+          TError,
+          Awaited<ReturnType<typeof listHomePeriods>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListHomePeriods<TData = Awaited<ReturnType<typeof listHomePeriods>>, TError = unknown>(
+ params?: ListHomePeriodsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listHomePeriods>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Home Periods
+ */
+
+export function useListHomePeriods<TData = Awaited<ReturnType<typeof listHomePeriods>>, TError = unknown>(
+ params?: ListHomePeriodsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listHomePeriods>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListHomePeriodsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateHomePeriodUrl = () => {
+
+
+
+
+  return `/api/v1/home-periods`
+}
+
+/**
+ * Enter a period by hand (a map pin and/or an address, with dates): confirmed at once.
+ * @summary Create Home Period
+ */
+export const createHomePeriod = async (homePeriodIn: HomePeriodIn, options?: Parameters<typeof apiFetch>[1]): Promise<HomePeriodOut> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<HomePeriodOut>(getCreateHomePeriodUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(homePeriodIn)
+  }
+);}
+
+
+
+
+
+export const getCreateHomePeriodMutationKey = () => ['createHomePeriod'] as const;
+
+export const getCreateHomePeriodMutationOptions = <TError = ConflictsOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createHomePeriod>>, TError,CreateHomePeriodMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createHomePeriod>>, TError,CreateHomePeriodMutationVariables, TContext> => {
+
+const mutationKey = getCreateHomePeriodMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createHomePeriod>>, CreateHomePeriodMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createHomePeriod(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateHomePeriodMutationResult = NonNullable<Awaited<ReturnType<typeof createHomePeriod>>>
+    export type CreateHomePeriodMutationBody = HomePeriodIn
+    export type CreateHomePeriodMutationError = ConflictsOut
+    export type CreateHomePeriodMutationVariables = {data: HomePeriodIn}
+
+    /**
+ * @summary Create Home Period
+ */
+export const useCreateHomePeriod = <TError = ConflictsOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createHomePeriod>>, TError,CreateHomePeriodMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createHomePeriod>>,
+        TError,
+        CreateHomePeriodMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateHomePeriodMutationOptions(options), queryClient);
+    }
+
+export const getDetectHomePeriodsUrl = () => {
+
+
+
+
+  return `/api/v1/home-periods/detect`
+}
+
+/**
+ * Queue a detection run over the caller's raw history (it also runs nightly and after
+ * each import); `queued` is false when one is already waiting.
+ * @summary Detect Home Periods
+ */
+export const detectHomePeriods = async ( options?: Parameters<typeof apiFetch>[1]): Promise<DetectOut> => {
+
+  return apiFetch<DetectOut>(getDetectHomePeriodsUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getDetectHomePeriodsMutationKey = () => ['detectHomePeriods'] as const;
+
+export const getDetectHomePeriodsMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof detectHomePeriods>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof detectHomePeriods>>, TError,void, TContext> => {
+
+const mutationKey = getDetectHomePeriodsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof detectHomePeriods>>, void> = () => {
+
+
+          return  detectHomePeriods(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DetectHomePeriodsMutationResult = NonNullable<Awaited<ReturnType<typeof detectHomePeriods>>>
+
+    export type DetectHomePeriodsMutationError = unknown
+
+
+    /**
+ * @summary Detect Home Periods
+ */
+export const useDetectHomePeriods = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof detectHomePeriods>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof detectHomePeriods>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getDetectHomePeriodsMutationOptions(options), queryClient);
+    }
+
+export const getListHomeSuggestionsUrl = (params?: ListHomeSuggestionsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/home-periods/suggestions?${stringifiedParams}` : `/api/v1/home-periods/suggestions`
+}
+
+/**
+ * The caller's open suggestions (detected, not yet confirmed or rejected), oldest first.
+ * @summary List Home Suggestions
+ */
+export const listHomeSuggestions = async (params?: ListHomeSuggestionsParams, options?: Parameters<typeof apiFetch>[1]): Promise<HomePeriodOut[]> => {
+
+  return apiFetch<HomePeriodOut[]>(getListHomeSuggestionsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListHomeSuggestionsQueryKey = (params?: ListHomeSuggestionsParams,) => {
+    return [
+    `/api/v1/home-periods/suggestions`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListHomeSuggestionsQueryOptions = <TData = Awaited<ReturnType<typeof listHomeSuggestions>>, TError = unknown>(params?: ListHomeSuggestionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listHomeSuggestions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListHomeSuggestionsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listHomeSuggestions>>> = ({ signal }) => listHomeSuggestions(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listHomeSuggestions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListHomeSuggestionsQueryResult = NonNullable<Awaited<ReturnType<typeof listHomeSuggestions>>>
+export type ListHomeSuggestionsQueryError = unknown
+
+
+export function useListHomeSuggestions<TData = Awaited<ReturnType<typeof listHomeSuggestions>>, TError = unknown>(
+ params: undefined |  ListHomeSuggestionsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listHomeSuggestions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listHomeSuggestions>>,
+          TError,
+          Awaited<ReturnType<typeof listHomeSuggestions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListHomeSuggestions<TData = Awaited<ReturnType<typeof listHomeSuggestions>>, TError = unknown>(
+ params?: ListHomeSuggestionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listHomeSuggestions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listHomeSuggestions>>,
+          TError,
+          Awaited<ReturnType<typeof listHomeSuggestions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListHomeSuggestions<TData = Awaited<ReturnType<typeof listHomeSuggestions>>, TError = unknown>(
+ params?: ListHomeSuggestionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listHomeSuggestions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Home Suggestions
+ */
+
+export function useListHomeSuggestions<TData = Awaited<ReturnType<typeof listHomeSuggestions>>, TError = unknown>(
+ params?: ListHomeSuggestionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listHomeSuggestions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListHomeSuggestionsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getValidateHomePeriodsUrl = (params?: ValidateHomePeriodsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/home-periods/validation?${stringifiedParams}` : `/api/v1/home-periods/validation`
+}
+
+/**
+ * Gaps and disallowed overlaps among one person's confirmed periods (default: the
+ * caller's own person).
+ * @summary Validate Home Periods
+ */
+export const validateHomePeriods = async (params?: ValidateHomePeriodsParams, options?: Parameters<typeof apiFetch>[1]): Promise<ValidationOut> => {
+
+  return apiFetch<ValidationOut>(getValidateHomePeriodsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getValidateHomePeriodsQueryKey = (params?: ValidateHomePeriodsParams,) => {
+    return [
+    `/api/v1/home-periods/validation`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getValidateHomePeriodsQueryOptions = <TData = Awaited<ReturnType<typeof validateHomePeriods>>, TError = unknown>(params?: ValidateHomePeriodsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof validateHomePeriods>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getValidateHomePeriodsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof validateHomePeriods>>> = ({ signal }) => validateHomePeriods(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof validateHomePeriods>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ValidateHomePeriodsQueryResult = NonNullable<Awaited<ReturnType<typeof validateHomePeriods>>>
+export type ValidateHomePeriodsQueryError = unknown
+
+
+export function useValidateHomePeriods<TData = Awaited<ReturnType<typeof validateHomePeriods>>, TError = unknown>(
+ params: undefined |  ValidateHomePeriodsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof validateHomePeriods>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof validateHomePeriods>>,
+          TError,
+          Awaited<ReturnType<typeof validateHomePeriods>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useValidateHomePeriods<TData = Awaited<ReturnType<typeof validateHomePeriods>>, TError = unknown>(
+ params?: ValidateHomePeriodsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof validateHomePeriods>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof validateHomePeriods>>,
+          TError,
+          Awaited<ReturnType<typeof validateHomePeriods>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useValidateHomePeriods<TData = Awaited<ReturnType<typeof validateHomePeriods>>, TError = unknown>(
+ params?: ValidateHomePeriodsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof validateHomePeriods>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Validate Home Periods
+ */
+
+export function useValidateHomePeriods<TData = Awaited<ReturnType<typeof validateHomePeriods>>, TError = unknown>(
+ params?: ValidateHomePeriodsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof validateHomePeriods>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getValidateHomePeriodsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getDeleteHomePeriodUrl = (periodId: number,) => {
+
+
+
+
+  return `/api/v1/home-periods/${periodId}`
+}
+
+/**
+ * Delete a period. A deleted suggestion can come back on the next detection run; reject
+ * it to stop that.
+ * @summary Delete Home Period
+ */
+export const deleteHomePeriod = async (periodId: number, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteHomePeriodUrl(periodId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteHomePeriodMutationKey = () => ['deleteHomePeriod'] as const;
+
+export const getDeleteHomePeriodMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteHomePeriod>>, TError,DeleteHomePeriodMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteHomePeriod>>, TError,DeleteHomePeriodMutationVariables, TContext> => {
+
+const mutationKey = getDeleteHomePeriodMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteHomePeriod>>, DeleteHomePeriodMutationVariables> = (props) => {
+          const {periodId} = props ?? {};
+
+          return  deleteHomePeriod(periodId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteHomePeriodMutationResult = NonNullable<Awaited<ReturnType<typeof deleteHomePeriod>>>
+
+    export type DeleteHomePeriodMutationError = unknown
+    export type DeleteHomePeriodMutationVariables = {periodId: number}
+
+    /**
+ * @summary Delete Home Period
+ */
+export const useDeleteHomePeriod = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteHomePeriod>>, TError,DeleteHomePeriodMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteHomePeriod>>,
+        TError,
+        DeleteHomePeriodMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteHomePeriodMutationOptions(options), queryClient);
+    }
+
+export const getUpdateHomePeriodUrl = (periodId: number,) => {
+
+
+
+
+  return `/api/v1/home-periods/${periodId}`
+}
+
+/**
+ * Edit, confirm or reject. A rejected suggestion is remembered and not suggested again
+ * unchanged; it can still be confirmed later. Manual periods are deleted, not rejected.
+ * @summary Update Home Period
+ */
+export const updateHomePeriod = async (periodId: number,
+    homePeriodPatch: HomePeriodPatch, options?: Parameters<typeof apiFetch>[1]): Promise<HomePeriodOut> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<HomePeriodOut>(getUpdateHomePeriodUrl(periodId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(homePeriodPatch)
+  }
+);}
+
+
+
+
+
+export const getUpdateHomePeriodMutationKey = () => ['updateHomePeriod'] as const;
+
+export const getUpdateHomePeriodMutationOptions = <TError = ConflictsOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateHomePeriod>>, TError,UpdateHomePeriodMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateHomePeriod>>, TError,UpdateHomePeriodMutationVariables, TContext> => {
+
+const mutationKey = getUpdateHomePeriodMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateHomePeriod>>, UpdateHomePeriodMutationVariables> = (props) => {
+          const {periodId,data} = props ?? {};
+
+          return  updateHomePeriod(periodId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateHomePeriodMutationResult = NonNullable<Awaited<ReturnType<typeof updateHomePeriod>>>
+    export type UpdateHomePeriodMutationBody = HomePeriodPatch
+    export type UpdateHomePeriodMutationError = ConflictsOut
+    export type UpdateHomePeriodMutationVariables = {periodId: number;data: HomePeriodPatch}
+
+    /**
+ * @summary Update Home Period
+ */
+export const useUpdateHomePeriod = <TError = ConflictsOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateHomePeriod>>, TError,UpdateHomePeriodMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateHomePeriod>>,
+        TError,
+        UpdateHomePeriodMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateHomePeriodMutationOptions(options), queryClient);
+    }
 
 export const getListImportsUrl = () => {
 
