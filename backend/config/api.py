@@ -12,6 +12,7 @@ from travel.flights.api import router as flights_router
 from travel.geo.api import router as geo_router
 from travel.history.api import router as history_router
 from travel.routing.api import router as routing_router
+from travel.stats.api import router as stats_router
 from travel.tracking.api import router as tracking_router
 from travel.trips.api import router as trips_router
 
@@ -52,3 +53,4 @@ api.add_router("/", tracking_router)
 api.add_router("/", flights_router)
 api.add_router("/", geo_router)
 api.add_router("/", routing_router)
+api.add_router("/", stats_router)
