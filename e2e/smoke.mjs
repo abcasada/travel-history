@@ -473,6 +473,23 @@ await page.getByRole("heading", { name: "E2E sheet trip" }).waitFor();
 await page.getByRole("region", { name: "Who went" }).getByText("E2E Sheet Cousin").waitFor();
 await page.getByRole("region", { name: "Itinerary" }).getByText(/E2E Sheet Start → E2E Sheet Lake/).first().waitFor();
 await page.screenshot({ path: "out/trip-sheet-trip.png" });
+// Territory statistics (item 28): the imported trip's stops count once the worker has
+// recomputed it (the page asks for that and polls), in both shells.
+const sheetTripUrl = page.url();
+await page.getByRole("link", { name: "Stats", exact: true }).click();
+await page.getByRole("heading", { name: "Statistics" }).waitFor();
+await page.getByTestId("count-country").filter({ hasNotText: /^0$/ }).waitFor({ timeout: 60000 });
+await page.getByRole("tab", { name: /States and provinces/ }).click();
+await page.getByRole("list", { name: "States and provinces" }).waitFor();
+await page.waitForTimeout(1500);
+await page.screenshot({ path: "out/stats.png" });
+await m.goto(`${base}/app/me`);
+await m.getByRole("link", { name: "Statistics" }).click();
+await m.getByTestId("count-country").filter({ hasNotText: /^0$/ }).waitFor({ timeout: 20000 });
+await m.waitForTimeout(1500);
+await m.screenshot({ path: "out/mobile-stats.png" });
+await page.goto(sheetTripUrl);
+await page.getByRole("heading", { name: "E2E sheet trip" }).waitFor();
 // The same preview in the mobile shell (the batch is done now: outcomes, no import button).
 await m.goto(`${base}/app/imports/${sheetBatchId}`);
 await m.getByRole("region", { name: "Tab E2E sheet trip" }).waitFor({ timeout: 20000 });

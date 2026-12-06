@@ -27,7 +27,7 @@ D-113: tags, notes, per-leg people, consent, participants' own legs, flight deta
 | 1 Skeleton | ✅ 2026-10-20 | [phases](docs/design/phases.md) |
 | 2 Timeline and tracking | 🔄 2.1–2.4 done | [phases](docs/design/phases.md) |
 | 3 Flights | 🔄 3.1–3.4 done (synthetic) | [phases](docs/design/phases.md) |
-| 4 Catalog · 5 Routes · 6 Statistics | ⏳ (4: trips API done, T18; catalog UI first slice, T19; 4.1 Valhalla Kansas done; 5.1 routing proxy, 5.2 manual routed legs and 5.3 drag editor core done) | [phases](docs/design/phases.md) |
+| 4 Catalog · 5 Routes · 6 Statistics | ⏳ (4: trips API done, T18; catalog UI first slice, T19; 4.1 Valhalla Kansas done; 5.1 routing proxy, 5.2 manual routed legs and 5.3 drag editor core done; 6.1 boundaries and 6.2 territories done) | [phases](docs/design/phases.md) |
 | 7 Mobile and photos · 8 Family and public · 9 Android · 10 Later | ⏳ | [phases](docs/design/phases.md) |
 
 ## Section map
@@ -195,6 +195,7 @@ Frontend conventions: [docs/design/frontend-patterns.md](docs/design/frontend-pa
 - D-150 Mobile tabs are Map / Trips / History / Me (Me = the account menu as a page; each tab remembers its page); who went is edited on the trip page; safe-area insets and 44 px touch targets in the mobile shell
 - D-160 Home periods (item 15): night-location detection per §10.1 (gazetteer zones, dwell-weighted clusters, 28-night/60 %/21-night runs, long stays inside homes), nightly + post-import + on request; only open detected suggestions are ever rewritten; rejected ones stay suppressed; overlaps refused within a kind unless both allow, gaps reported; Viewers write none (history 0016); confirmed own homes refresh coverage zones
 - D-170 Offline stop names (14a-2): new places get country (Natural Earth), `region_code` (ISO 3166-2), county GEOID and `near_geonames_id` on save; unnamed ones get "near <town>, …"; `GET /reference/reverse`; the stop editor suggests the name for a map pick or coordinates; `geocode_places` backfill (idempotent, never renames)
+- D-180 Territory stats (item 28): `stats` app caches per trip and person (read = can see the trip, write = owner only); routes ∩ subdivided boundary pieces; flights count only airports; stops by place codes, 30-min dwell for "stopped in"; fingerprint refresh (nightly job + on read, as the owner); /app/stats in both shells (mobile: Me → Statistics)
 
 ## 25. Open questions (for Adam, answer whenever — nothing is blocked on these)
 

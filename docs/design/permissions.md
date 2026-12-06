@@ -63,6 +63,8 @@ object under §6.2. "Participant" means a Member whose person participates in th
 | Trip spreadsheet imports: parsed tabs, key links, preview / commit / discard (§28.10); a key stands only for the importer's own trip | own only | own only | own only | own only | ❌ (no imports) | ❌ |
 | Flight grouping and trip candidates (`flight_link`, `POST /flights/group`, confirm / split / reject a candidate; candidates are private until confirmed; D-123) | own only | own only | ❌ | ❌ | ❌ (no imports) | ❌ |
 | Home periods (list, suggestions, validation, create for a person they manage, edit, confirm, reject, delete, run detection; item 15, D-160). Others' family-shared periods: read-only, listed with `include_shared`, without `evidence` | own; family-shared ones read-only | own; shared read-only | — | own; shared read-only | shared read-only (no writes, no detection) | ❌ |
+| Territory statistics (`GET /stats/territories`, `/shapes`; item 28, D-180): a person's rows | vis (rows of trips they can see; the person visible to them) | ✅ | vis | vis | vis | ❌ (never public until T37) |
+| Territory statistics: write the cache (only the refresh, as the trip's owner) | ❌ (refreshed as the owner) | ✅ own trips | ❌ | ❌ | ❌ | ❌ |
 | Tags (definitions; `GET /tags` lists own; purposes likewise own) | own | own | own | own | ❌ | ❌ |
 | Person: create | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
 | Own account: link to a new person it creates ("Add me", once) | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
@@ -238,6 +240,22 @@ Notes:
     trip status filter) and the matrix rows `edit_own_person`, `edit_alice_person`, `edit_kid`,
     `create_purpose`, `edit_alice_purpose` (now 113 actions × 7 actors).
 
+- Territory statistics (work-order item 28, D-180; statistics.md §15.2):
+  - `stats_territoryvisit` and `stats_tripterritorystate` are derived rows per trip. SELECT:
+    `app.is_family() AND app.can_view_trip(trip)`, so a person's statistics show each caller
+    exactly the trips they could open (an Admin sees a member's private trips in nobody's
+    stats). INSERT/UPDATE/DELETE: `app.trip_owner(trip) = app.user_id() AND app.can_create()`:
+    the refresh always runs as the owner (the nightly job per user, D-87; the
+    `stats.refresh_territories` task in the owner's context), so the Admin editing a trip, a
+    contributor adding a leg or a Viewer opening the page only *queues* that refresh.
+  - The API asks `policy.is_family` and `policy.can_view_person` (404 for a person the caller
+    can't see; 422 when the caller has no person and names none) and finds stale trips among
+    `policy.visible_trips`; no new policy function. Nothing reaches the public snapshot tables.
+  - Tests: `tests/permissions/test_territory_stats_api.py` (both endpoints × every actor: Bob's
+    countries from exactly the trips each caller sees, the private person 404, stale trips queue
+    the owner's refresh; as `travel_app`: rows and states visible per actor agree with
+    `policy.can_view_trip`, only the owner inserts, deletes or updates, not even the Admin who
+    may edit the trip). The matrix rows above are covered there, not in `test_matrix.py`.
 - Routing (work-order item 25, D-92; endpoints in [api.md](api.md) §17):
   - `POST /routing/route` needs `policy.can_propose_route` (Admin/Member; Viewers are
     read-only, 403). Proposals are cached per user in `routing_routerequestcache`: RLS shows and
@@ -288,6 +306,7 @@ schema and fails if any user-owned table lacks RLS or a policy for each command.
 | `location_point`, `point_rollup`, `timeline_segment`, `raw_file`, `import_batch`, `flight_record`, `trip_sheet_record`, `trip_sheet_link`, `coverage_report`, `detection_run`, `rejected_candidate`, `device_token`, `push_subscription`, `integration_setting`, `user_preference`, `tag` | `owner = app.user_id()`; `device_token` also by hash in the `ingest` context | same; points: Admin/Member only, and a named device must be the owner's unrevoked token | same (points/raw files: never, trigger; tokens: name and counters only, revocation final) | owner (points: purge only) |
 | `trip` | `app.can_view_trip(id)` | `owner = me AND app.can_create()` | `app.can_edit_trip_core(id)` | `owner = me` |
 | `leg`, `route` | `app.can_view_trip(trip)` | core editor, or contributor with `author = me` | core editor on core legs, author on own (while they may contribute) | same as update; legs also the trip owner once a contributor left the trip (Q-16) |
+| `stats_territoryvisit`, `stats_tripterritorystate` (item 28) | `app.can_view_trip(trip)` | trip owner (`app.trip_owner(trip) = me`) and `app.can_create()` | same | same |
 | `routing_routerequestcache` | `owner = me AND app.is_family()` | `owner = me AND app.can_create()` | same | same as select |
 | `stop` | view trip | core editor; the place the editor's own or already on the trip (trigger) | core editor | core editor |
 | `trip_participant` | view trip | core editor, and the person is visible to them | core editor; own `public_consent` via function; the person stays visible | core editor |

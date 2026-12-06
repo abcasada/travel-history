@@ -198,6 +198,27 @@ samples):
   copied cache) takes about 4 min.
 
 
+### 21.7 Measured: territory statistics (2026-12-06, work-order item 28)
+
+`tests/scale/territory_scale.py` in lane 2 on the Xeon W3565 (lane 1 running beside it), on the
+real boundaries, as `travel_app` under the account's RLS context, all in one rolled-back
+transaction: 460 SYNTHETIC trips (300 US and 60 European road trips of 1–3 legs, 300–1500 km
+each with a vertex every ~150 m, and 100 two-leg flights between random large airports with
+great-circle arcs), 930 legs, 7.5 M road vertices.
+
+| What | Measured |
+|---|---|
+| `build_territories` | 239 countries, 4,501 states/provinces, 3,235 counties; 52,673 pieces (≤ 128 vertices) in 22 s. `geo_territorypiece` 56 MB, `geo_territory` (simplified outlines) 13 MB |
+| Full recompute (`refresh_owner(force=True)`) | 460 trips, 31,604 rows in 49 s (about 52 ms per leg, nearly all in the route ∩ pieces join) |
+| Refresh with nothing changed | 0.37 s (inputs loaded in a fixed number of queries, fingerprints compared) |
+| The API's stale check (`stale_owners`) over all 460 trips | 0.65 s |
+| Aggregation (69 countries, 626 regions, 2,748 counties) | 0.37 s |
+
+So a single edited trip refreshes in well under a second in the worker; a full recompute (after
+new boundaries or a rules change) is under a minute for a lifetime of driving. Whole polygons
+instead of pieces were not tried at this size: one Natural Earth country is up to tens of
+thousands of vertices, which the subdivision exists to avoid.
+
 ### 21.6 Measured: boundaries and reverse geocoding (2026-11-24, work-order item 14a-1)
 
 `./dev manage load_boundaries` (D-112) in lane 1 on the Xeon W3565, lane stack up, gazetteer

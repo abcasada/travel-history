@@ -9,8 +9,10 @@ like "PLAN.md §N" still resolve; the section map in PLAN.md says which file hol
 
 One React codebase, two shells on the same API, served under `/app/` (public pages and the API live outside it). Desktop shell when
 `(min-width: 1024px) and (pointer: fine)` matches, else mobile; a manual switch in the menu
-overrides it (stored as a preference per device class). The route editor, review queue and
-stats pages are lazy-loaded chunks imported only by the desktop shell.
+overrides it (stored as a preference per device class). The route editor and review queue are
+lazy-loaded chunks imported only by the desktop shell. The statistics page (/stats, item 28,
+D-180) is small and read-only, so both shells have it: the desktop's Stats tab, and the mobile
+Me tab's first row "Statistics" (the map takes half the screen there, for the choropleth).
 
 ### 18.2 Desktop
 

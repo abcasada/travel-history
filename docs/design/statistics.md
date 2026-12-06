@@ -44,6 +44,50 @@ Per person, using effective leg participation, so family members' stats come fro
 trips. Results are cached in a `territory_visit` table (person, level, code, first date,
 mode through/stopped, trip ids) rebuilt when routes or participation change.
 
+**Built (work-order item 28, D-180).** Code: `travel/geo/territories.py` (build, route
+intersection), `travel/stats/territories.py` (rules, cache refresh), `travel/stats/api.py`.
+
+- **Territories:** `geo_territory` holds one row per code and level (country ISO alpha-2,
+  region ISO 3166-2, county GEOID; the codes places carry, D-170), derived from the boundary
+  tables at the end of every `load_boundaries` (or `./dev manage build_territories`); a boundary
+  without a code is no territory. `geo_territorypiece` cuts the full-resolution boundaries into
+  GiST-indexed pieces of ≤ 128 vertices (`ST_Subdivide`).
+- **Through, from routes:** the current saved route version of each non-flight leg is cut into
+  pieces of ≤ 64 vertices and joined to the boundary pieces by box (`&&`) then
+  `ST_Intersects`, so a long drive is compared with a few small polygons instead of whole
+  countries. A route piece wider than 180° (a line drawn across the antimeridian as one line)
+  is shifted and split at ±180°, not taken the long way round. Routes are only read (rule 5).
+- **Points:** a stop's place counts by its stored codes (`geocoded_at` set); a place geocoded
+  before the boundaries were loaded, a flight's airports and a route's first and last points
+  are looked up with `reverse.area_codes` (same smallest-polygon and 2 km rules, no town). A
+  stop on a border therefore counts in exactly one territory per level.
+- **Stopped in:** a stop that isn't a waypoint and didn't last less than 30 minutes (both times
+  known to the minute; unknown times count; `TERRITORY_STOP_MIN_DWELL_MINUTES`), and each leg's
+  ends: its stops (a waypoint end only passes through), for a flight its airports, else its
+  route's first and last points. **Through** adds the short stops, waypoints and routes.
+  A flight's great-circle arc never counts (only its airports, or its stops when it has no
+  airports).
+- **Who:** a leg counts for its effective participants (trip-level participants, or only the
+  author for an author-scope leg, then the per-leg overrides: the same rule as
+  `trips.services.participation`); a stop for the trip-level participants plus the people on a
+  leg that starts, ends or is attached at it. The owner counts only as a participant. Only
+  confirmed trips count (not flight candidates).
+- **Dates:** each row has the first and last local day of that trip's visits (a stop's arrival,
+  else departure, in its zone; a leg's start or end; else the trip's start date). A year
+  filter keeps rows whose span overlaps the year; `first_ever` (the first visit in any year)
+  shows whether a territory was new that year.
+- **Cache:** `stats_territoryvisit` (per trip, person, level, code, mode; see data-model.md
+  §5.8a) and `stats_tripterritorystate` (per trip: a fingerprint of everything above plus the
+  territory build and the rules' version). `refresh_owner` recomputes, as the trips' owner,
+  only trips whose fingerprint changed, so an edit through any code path (API, spreadsheet,
+  flight grouping, a new route version, participation) is picked up without hooks in the trips
+  code. It runs nightly (`territory_stats` job, `core.jobs`, 03:47 UTC), and whenever
+  `GET /stats/territories` sees a stale trip it queues `stats.refresh_territories` for that
+  trip's owner (`pending` in the answer; the page polls). `./dev manage rebuild_territories
+  [--full] [--user]` does the same by hand; after new boundaries the next refresh recomputes
+  every trip. Never copied into public snapshots (T37 decides).
+- **Measured:** resource-budget.md §21.7.
+
 ### 15.3 Distances
 
 - Miles by vehicle, by mode and by year from `route.length_m` of the **current** frozen route of
