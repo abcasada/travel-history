@@ -1,7 +1,7 @@
 """Great-circle routes for flight legs (docs/design/flights.md §12.4, milestone 3.3, D-123).
 
 A flight leg with both airports gets a route version of kind `great_circle`: 128 points along
-the geodesic (PostGIS `ST_Segmentize` on geography), stored as a MultiLineString split at ±180°
+the geodesic (PostGIS `ST_LineInterpolatePoints` on geography), stored as a MultiLineString split at ±180°
 so every part stays inside lon -180..180 (stats and simplification work on it as is). The
 frontend joins the parts again and unwraps the longitudes so MapLibre draws one arc.
 
@@ -28,10 +28,13 @@ from .services import guarded_write, touch
 POINTS = 128
 ENGINE = "great-circle"
 
-# 127 equal pieces give 128 points; the factor keeps ST_Segmentize's ceil() from adding one.
+# The start plus 127 points at equal fractions of the geodesic: 128 points. (ST_Segmentize on
+# geography halves pieces recursively, so it gives a power of two pieces, 129 points; D-123.)
 _SEGMENTIZE = """
-SELECT ST_AsText(ST_Segmentize(ST_MakeLine(a, b)::geography,
-                               ST_Distance(a::geography, b::geography) / %s * 1.000001)),
+SELECT ST_AsText(ST_MakeLine(a || ARRAY(
+         SELECT (d).geom FROM ST_Dump(
+           ST_LineInterpolatePoints(ST_MakeLine(a, b)::geography, 1.0 / %s, false, true)::geometry
+         ) d ORDER BY (d).path))),
        ST_Distance(a::geography, b::geography)
 FROM (SELECT ST_SetSRID(ST_MakePoint(%s, %s), 4326) AS a,
              ST_SetSRID(ST_MakePoint(%s, %s), 4326) AS b) ends
