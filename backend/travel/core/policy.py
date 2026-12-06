@@ -463,11 +463,25 @@ def can_ingest_points(user, token: DeviceToken) -> bool:
 
 
 def can_view_home_period(user, period: HomePeriod) -> bool:
+    """Own (the managing user's), and family-shared ones read-only (§6.3)."""
     return is_family(user) and (period.managed_by_id == user.pk or period.shared_with_family)
 
 
+def can_create_home_period(user, person: Person) -> bool:
+    """Members and the Admin, for a person they manage (themselves, or someone they added who
+    has no account); Viewers only read shared ones (§6.3, D-160)."""
+    return can_create(user) and manages_person(user, person)
+
+
 def can_edit_home_period(user, period: HomePeriod) -> bool:
-    return is_family(user) and period.managed_by_id == user.pk
+    """Edit, confirm, reject or delete: only the managing user, never the Admin for someone
+    else, and not a Viewer (D-160)."""
+    return can_create(user) and period.managed_by_id == user.pk
+
+
+def can_detect_home_periods(user) -> bool:
+    """Suggestions come from the user's own raw history."""
+    return can_create(user) and can_access_raw_history(user, user.pk)
 
 
 # --- Administration ------------------------------------------------------------------------

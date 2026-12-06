@@ -88,6 +88,14 @@ REGISTRY: dict[str, UserJob] = {
             body="travel.history.coverage.nightly",
             cron="37 4 * * *",
         ),
+        # Home-period suggestions (home-history.md §10.1, D-160): idempotent; never touches
+        # confirmed, edited or manual periods, nor re-suggests a rejected one.
+        UserJob(
+            "home_periods",
+            RAW_HISTORY_ROLES,
+            body="travel.history.home_periods.run",
+            cron="47 3 * * *",
+        ),
         UserJob("trip_detection", RAW_HISTORY_ROLES, planned="phase 4 trip detection (§11)"),
         UserJob(
             "public_snapshots",

@@ -13,10 +13,11 @@ from ninja.errors import HttpError
 
 from travel.core import policy
 
-from . import coverage, tiles, uploads
+from . import coverage, home_api, tiles, uploads
 from .models import CoverageReport, ImportBatch, PointSource, RawFile, UploadSession
 
 router = Router(tags=["imports"])
+router.add_router("", home_api.router)
 
 
 class UploadIn(Schema):

@@ -430,6 +430,27 @@ def summarize(rows: Iterable[CoverageReport]) -> Summary:
     )
 
 
+def refresh_range(owner_id: int, first: dt.date | None, last: dt.date | None) -> Result:
+    """Recompute [first, last] (an open end: the edge of the owner's data), a chunk per
+    transaction; after a change to the owner's confirmed home periods moves days' zones
+    (item 15, D-160). Runs as the owner."""
+    from travel.core.rls import rls_context
+
+    with rls_context(owner_id):
+        span = data_span(owner_id)
+    result = Result()
+    if span is None:
+        return result
+    first = max(first or span[0], span[0] - dt.timedelta(days=1))
+    last = min(last or span[1], span[1] + dt.timedelta(days=1))
+    for chunk_first, chunk_last in iter_chunks(first, last, CHUNK_DAYS):
+        with rls_context(owner_id):
+            part = compute_days(owner_id, chunk_first, chunk_last)
+        result.days += part.days
+        result.rows += part.rows
+    return result
+
+
 def refresh_after_import(owner_id: int, batch_id: int) -> Result:
     """Recompute the days an import touched (timeline-import.md §8 step 6): from its first to
     its last point or segment, a chunk per transaction. Runs as the owner."""

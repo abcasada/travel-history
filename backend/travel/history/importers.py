@@ -73,7 +73,9 @@ def run(batch_id: int, owner_id: int) -> ImportBatch:
         batch = ImportBatch.objects.get(pk=batch_id)
     if batch.status == ImportBatch.Status.DONE and batch.kind in POINT_KINDS:
         # Daily coverage of the days it touched (timeline-import.md §8 step 6, D-140).
-        from .tasks import refresh_coverage
+        from .tasks import queue_home_detection, refresh_coverage
 
         refresh_coverage.defer(owner_id=owner_id, batch_id=batch_id)
+        # Home-period suggestions from the new history (home-history.md §10.1, D-160).
+        queue_home_detection(owner_id)
     return batch
