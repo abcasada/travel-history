@@ -141,6 +141,23 @@ export const CabinClass = {
   other: 'other',
 } as const;
 
+export interface CandidateLegOut {
+  airline_name: string | null;
+  destination_iata: string | null;
+  distance_m: number | null;
+  flight_number: string;
+  id: number;
+  origin_iata: string | null;
+  record_id: number | null;
+  routed: boolean;
+  sequence: number;
+  start_tz: string;
+  start_utc: string | null;
+  time_precision: string;
+  /** Timeline FLYING segments linked to this leg */
+  timeline_segments: number;
+}
+
 export interface ConsentIn {
   public_consent: boolean;
 }
@@ -325,6 +342,31 @@ export interface ExpiredPiecesOut {
   expired: number[];
 }
 
+export interface FlightCandidateOut {
+  created_at: string;
+  date_precision: string;
+  end_date: string;
+  id: number;
+  legs: CandidateLegOut[];
+  start_date: string;
+  status: string;
+  title: string;
+}
+
+export interface FlightOverviewOut {
+  /** trip candidates waiting for review */
+  candidates: number;
+  /** records whose leg was deleted or candidate rejected */
+  dismissed: number;
+  /** records standing for a leg */
+  linked: number;
+  /** resolved records not yet grouped (run the grouping) */
+  pending: number;
+  records: number;
+  /** records whose codes didn't resolve (fix and re-import) */
+  unmatched: number;
+}
+
 export interface IssueOut {
   detail?: string;
   field: string;
@@ -377,6 +419,20 @@ export interface GazetteerPlaceOut {
   name: string;
   population: number;
   timezone: string;
+}
+
+export interface GroupResultOut {
+  /** trip_key groups added to an existing trip */
+  added_to_trips: number;
+  candidates_created: number;
+  legs_created: number;
+  /** records linked to a flight leg that already existed */
+  matched: number;
+  /** Timeline FLYING segments linked to flight legs */
+  segments_linked: number;
+  skipped_rejected: number;
+  /** confirmed trips made from a shared trip_key */
+  trips_created: number;
 }
 
 export type ImportBatchOutSummary = { [key: string]: unknown };
@@ -1067,6 +1123,11 @@ export interface SheetTabResultOut {
   trip_id: number | null;
 }
 
+export interface SplitIn {
+  /** the last leg that stays; later legs form a new trip */
+  after_leg_id: number;
+}
+
 export type Status = typeof Status[keyof typeof Status];
 
 
@@ -1668,6 +1729,526 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getListFlightCandidatesUrl = () => {
+
+
+
+
+  return `/api/v1/flights/candidates`
+}
+
+/**
+ * The caller's trip candidates made from flights, oldest first, with their legs.
+ * @summary List Flight Candidates
+ */
+export const listFlightCandidates = async ( options?: Parameters<typeof apiFetch>[1]): Promise<FlightCandidateOut[]> => {
+
+  return apiFetch<FlightCandidateOut[]>(getListFlightCandidatesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListFlightCandidatesQueryKey = () => {
+    return [
+    `/api/v1/flights/candidates`
+    ] as const;
+    }
+
+
+export const getListFlightCandidatesQueryOptions = <TData = Awaited<ReturnType<typeof listFlightCandidates>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlightCandidates>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListFlightCandidatesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listFlightCandidates>>> = ({ signal }) => listFlightCandidates({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listFlightCandidates>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListFlightCandidatesQueryResult = NonNullable<Awaited<ReturnType<typeof listFlightCandidates>>>
+export type ListFlightCandidatesQueryError = unknown
+
+
+export function useListFlightCandidates<TData = Awaited<ReturnType<typeof listFlightCandidates>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlightCandidates>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listFlightCandidates>>,
+          TError,
+          Awaited<ReturnType<typeof listFlightCandidates>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListFlightCandidates<TData = Awaited<ReturnType<typeof listFlightCandidates>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlightCandidates>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listFlightCandidates>>,
+          TError,
+          Awaited<ReturnType<typeof listFlightCandidates>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListFlightCandidates<TData = Awaited<ReturnType<typeof listFlightCandidates>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlightCandidates>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Flight Candidates
+ */
+
+export function useListFlightCandidates<TData = Awaited<ReturnType<typeof listFlightCandidates>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlightCandidates>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListFlightCandidatesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getConfirmFlightCandidateUrl = (tripId: number,) => {
+
+
+
+
+  return `/api/v1/flights/candidates/${tripId}/confirm`
+}
+
+/**
+ * @summary Confirm Flight Candidate
+ */
+export const confirmFlightCandidate = async (tripId: number, options?: Parameters<typeof apiFetch>[1]): Promise<FlightCandidateOut> => {
+
+  return apiFetch<FlightCandidateOut>(getConfirmFlightCandidateUrl(tripId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getConfirmFlightCandidateMutationKey = () => ['confirmFlightCandidate'] as const;
+
+export const getConfirmFlightCandidateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmFlightCandidate>>, TError,ConfirmFlightCandidateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof confirmFlightCandidate>>, TError,ConfirmFlightCandidateMutationVariables, TContext> => {
+
+const mutationKey = getConfirmFlightCandidateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmFlightCandidate>>, ConfirmFlightCandidateMutationVariables> = (props) => {
+          const {tripId} = props ?? {};
+
+          return  confirmFlightCandidate(tripId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConfirmFlightCandidateMutationResult = NonNullable<Awaited<ReturnType<typeof confirmFlightCandidate>>>
+
+    export type ConfirmFlightCandidateMutationError = unknown
+    export type ConfirmFlightCandidateMutationVariables = {tripId: number}
+
+    /**
+ * @summary Confirm Flight Candidate
+ */
+export const useConfirmFlightCandidate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmFlightCandidate>>, TError,ConfirmFlightCandidateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof confirmFlightCandidate>>,
+        TError,
+        ConfirmFlightCandidateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getConfirmFlightCandidateMutationOptions(options), queryClient);
+    }
+
+export const getRejectFlightCandidateUrl = (tripId: number,) => {
+
+
+
+
+  return `/api/v1/flights/candidates/${tripId}/reject`
+}
+
+/**
+ * Delete the candidate. Its flight records stay (raw history) but aren't grouped again.
+ * @summary Reject Flight Candidate
+ */
+export const rejectFlightCandidate = async (tripId: number, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getRejectFlightCandidateUrl(tripId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRejectFlightCandidateMutationKey = () => ['rejectFlightCandidate'] as const;
+
+export const getRejectFlightCandidateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rejectFlightCandidate>>, TError,RejectFlightCandidateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof rejectFlightCandidate>>, TError,RejectFlightCandidateMutationVariables, TContext> => {
+
+const mutationKey = getRejectFlightCandidateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof rejectFlightCandidate>>, RejectFlightCandidateMutationVariables> = (props) => {
+          const {tripId} = props ?? {};
+
+          return  rejectFlightCandidate(tripId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RejectFlightCandidateMutationResult = NonNullable<Awaited<ReturnType<typeof rejectFlightCandidate>>>
+
+    export type RejectFlightCandidateMutationError = unknown
+    export type RejectFlightCandidateMutationVariables = {tripId: number}
+
+    /**
+ * @summary Reject Flight Candidate
+ */
+export const useRejectFlightCandidate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rejectFlightCandidate>>, TError,RejectFlightCandidateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof rejectFlightCandidate>>,
+        TError,
+        RejectFlightCandidateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRejectFlightCandidateMutationOptions(options), queryClient);
+    }
+
+export const getSplitFlightCandidateUrl = (tripId: number,) => {
+
+
+
+
+  return `/api/v1/flights/candidates/${tripId}/split`
+}
+
+/**
+ * Split after a leg: the later legs become a new candidate.
+ * @summary Split Flight Candidate
+ */
+export const splitFlightCandidate = async (tripId: number,
+    splitIn: SplitIn, options?: Parameters<typeof apiFetch>[1]): Promise<FlightCandidateOut[]> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<FlightCandidateOut[]>(getSplitFlightCandidateUrl(tripId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(splitIn)
+  }
+);}
+
+
+
+
+
+export const getSplitFlightCandidateMutationKey = () => ['splitFlightCandidate'] as const;
+
+export const getSplitFlightCandidateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof splitFlightCandidate>>, TError,SplitFlightCandidateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof splitFlightCandidate>>, TError,SplitFlightCandidateMutationVariables, TContext> => {
+
+const mutationKey = getSplitFlightCandidateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof splitFlightCandidate>>, SplitFlightCandidateMutationVariables> = (props) => {
+          const {tripId,data} = props ?? {};
+
+          return  splitFlightCandidate(tripId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SplitFlightCandidateMutationResult = NonNullable<Awaited<ReturnType<typeof splitFlightCandidate>>>
+    export type SplitFlightCandidateMutationBody = SplitIn
+    export type SplitFlightCandidateMutationError = unknown
+    export type SplitFlightCandidateMutationVariables = {tripId: number;data: SplitIn}
+
+    /**
+ * @summary Split Flight Candidate
+ */
+export const useSplitFlightCandidate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof splitFlightCandidate>>, TError,SplitFlightCandidateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof splitFlightCandidate>>,
+        TError,
+        SplitFlightCandidateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSplitFlightCandidateMutationOptions(options), queryClient);
+    }
+
+export const getGroupFlightsUrl = () => {
+
+
+
+
+  return `/api/v1/flights/group`
+}
+
+/**
+ * Group the caller's resolved flight records that aren't linked yet (an import does this
+ * by itself): match existing flight legs, make trips from shared trip keys and candidates
+ * from the rest, then link Timeline FLYING segments to flight legs.
+ * @summary Group Flights
+ */
+export const groupFlights = async ( options?: Parameters<typeof apiFetch>[1]): Promise<GroupResultOut> => {
+
+  return apiFetch<GroupResultOut>(getGroupFlightsUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getGroupFlightsMutationKey = () => ['groupFlights'] as const;
+
+export const getGroupFlightsMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof groupFlights>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof groupFlights>>, TError,void, TContext> => {
+
+const mutationKey = getGroupFlightsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof groupFlights>>, void> = () => {
+
+
+          return  groupFlights(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GroupFlightsMutationResult = NonNullable<Awaited<ReturnType<typeof groupFlights>>>
+
+    export type GroupFlightsMutationError = unknown
+
+
+    /**
+ * @summary Group Flights
+ */
+export const useGroupFlights = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof groupFlights>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof groupFlights>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getGroupFlightsMutationOptions(options), queryClient);
+    }
+
+export const getGetFlightOverviewUrl = () => {
+
+
+
+
+  return `/api/v1/flights/overview`
+}
+
+/**
+ * Counts for the flights page: the caller's own records and candidates.
+ * @summary Flight Overview
+ */
+export const getFlightOverview = async ( options?: Parameters<typeof apiFetch>[1]): Promise<FlightOverviewOut> => {
+
+  return apiFetch<FlightOverviewOut>(getGetFlightOverviewUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetFlightOverviewQueryKey = () => {
+    return [
+    `/api/v1/flights/overview`
+    ] as const;
+    }
+
+
+export const getGetFlightOverviewQueryOptions = <TData = Awaited<ReturnType<typeof getFlightOverview>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlightOverview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFlightOverviewQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFlightOverview>>> = ({ signal }) => getFlightOverview({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFlightOverview>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetFlightOverviewQueryResult = NonNullable<Awaited<ReturnType<typeof getFlightOverview>>>
+export type GetFlightOverviewQueryError = unknown
+
+
+export function useGetFlightOverview<TData = Awaited<ReturnType<typeof getFlightOverview>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlightOverview>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFlightOverview>>,
+          TError,
+          Awaited<ReturnType<typeof getFlightOverview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFlightOverview<TData = Awaited<ReturnType<typeof getFlightOverview>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlightOverview>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFlightOverview>>,
+          TError,
+          Awaited<ReturnType<typeof getFlightOverview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFlightOverview<TData = Awaited<ReturnType<typeof getFlightOverview>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlightOverview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Flight Overview
+ */
+
+export function useGetFlightOverview<TData = Awaited<ReturnType<typeof getFlightOverview>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlightOverview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetFlightOverviewQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getListFlightRecordsUrl = (params?: ListFlightRecordsParams,) => {
   const normalizedParams = new URLSearchParams();

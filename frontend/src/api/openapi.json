@@ -313,6 +313,123 @@
         "title": "CabinClass",
         "type": "string"
       },
+      "CandidateLegOut": {
+        "properties": {
+          "airline_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Airline Name"
+          },
+          "destination_iata": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Iata"
+          },
+          "distance_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance M"
+          },
+          "flight_number": {
+            "title": "Flight Number",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "origin_iata": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin Iata"
+          },
+          "record_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Record Id"
+          },
+          "routed": {
+            "title": "Routed",
+            "type": "boolean"
+          },
+          "sequence": {
+            "title": "Sequence",
+            "type": "integer"
+          },
+          "start_tz": {
+            "title": "Start Tz",
+            "type": "string"
+          },
+          "start_utc": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Utc"
+          },
+          "time_precision": {
+            "title": "Time Precision",
+            "type": "string"
+          },
+          "timeline_segments": {
+            "description": "Timeline FLYING segments linked to this leg",
+            "title": "Timeline Segments",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "sequence",
+          "record_id",
+          "start_utc",
+          "start_tz",
+          "time_precision",
+          "origin_iata",
+          "destination_iata",
+          "airline_name",
+          "flight_number",
+          "distance_m",
+          "routed",
+          "timeline_segments"
+        ],
+        "title": "CandidateLegOut",
+        "type": "object"
+      },
       "ConsentIn": {
         "properties": {
           "public_consent": {
@@ -737,6 +854,103 @@
         "title": "ExpiredPiecesOut",
         "type": "object"
       },
+      "FlightCandidateOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "date_precision": {
+            "title": "Date Precision",
+            "type": "string"
+          },
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "legs": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateLegOut"
+            },
+            "title": "Legs",
+            "type": "array"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "status",
+          "start_date",
+          "end_date",
+          "date_precision",
+          "created_at",
+          "legs"
+        ],
+        "title": "FlightCandidateOut",
+        "type": "object"
+      },
+      "FlightOverviewOut": {
+        "properties": {
+          "candidates": {
+            "description": "trip candidates waiting for review",
+            "title": "Candidates",
+            "type": "integer"
+          },
+          "dismissed": {
+            "description": "records whose leg was deleted or candidate rejected",
+            "title": "Dismissed",
+            "type": "integer"
+          },
+          "linked": {
+            "description": "records standing for a leg",
+            "title": "Linked",
+            "type": "integer"
+          },
+          "pending": {
+            "description": "resolved records not yet grouped (run the grouping)",
+            "title": "Pending",
+            "type": "integer"
+          },
+          "records": {
+            "title": "Records",
+            "type": "integer"
+          },
+          "unmatched": {
+            "description": "records whose codes didn't resolve (fix and re-import)",
+            "title": "Unmatched",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "records",
+          "unmatched",
+          "pending",
+          "linked",
+          "dismissed",
+          "candidates"
+        ],
+        "title": "FlightOverviewOut",
+        "type": "object"
+      },
       "FlightRecordOut": {
         "properties": {
           "aircraft_text": {
@@ -1058,6 +1272,53 @@
           "lat"
         ],
         "title": "GazetteerPlaceOut",
+        "type": "object"
+      },
+      "GroupResultOut": {
+        "properties": {
+          "added_to_trips": {
+            "description": "trip_key groups added to an existing trip",
+            "title": "Added To Trips",
+            "type": "integer"
+          },
+          "candidates_created": {
+            "title": "Candidates Created",
+            "type": "integer"
+          },
+          "legs_created": {
+            "title": "Legs Created",
+            "type": "integer"
+          },
+          "matched": {
+            "description": "records linked to a flight leg that already existed",
+            "title": "Matched",
+            "type": "integer"
+          },
+          "segments_linked": {
+            "description": "Timeline FLYING segments linked to flight legs",
+            "title": "Segments Linked",
+            "type": "integer"
+          },
+          "skipped_rejected": {
+            "title": "Skipped Rejected",
+            "type": "integer"
+          },
+          "trips_created": {
+            "description": "confirmed trips made from a shared trip_key",
+            "title": "Trips Created",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "matched",
+          "legs_created",
+          "trips_created",
+          "candidates_created",
+          "added_to_trips",
+          "skipped_rejected",
+          "segments_linked"
+        ],
+        "title": "GroupResultOut",
         "type": "object"
       },
       "ImportBatchOut": {
@@ -4247,6 +4508,20 @@
         "title": "SnappedWaypoint",
         "type": "object"
       },
+      "SplitIn": {
+        "properties": {
+          "after_leg_id": {
+            "description": "the last leg that stays; later legs form a new trip",
+            "title": "After Leg Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "after_leg_id"
+        ],
+        "title": "SplitIn",
+        "type": "object"
+      },
       "Status": {
         "enum": [
           "resolved",
@@ -6292,6 +6567,232 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/flights/candidates": {
+      "get": {
+        "description": "The caller's trip candidates made from flights, oldest first, with their legs.",
+        "operationId": "listFlightCandidates",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FlightCandidateOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "List Flight Candidates",
+        "tags": [
+          "flights"
+        ]
+      }
+    },
+    "/api/v1/flights/candidates/{trip_id}/confirm": {
+      "post": {
+        "operationId": "confirmFlightCandidate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlightCandidateOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Confirm Flight Candidate",
+        "tags": [
+          "flights"
+        ]
+      }
+    },
+    "/api/v1/flights/candidates/{trip_id}/reject": {
+      "post": {
+        "description": "Delete the candidate. Its flight records stay (raw history) but aren't grouped again.",
+        "operationId": "rejectFlightCandidate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Reject Flight Candidate",
+        "tags": [
+          "flights"
+        ]
+      }
+    },
+    "/api/v1/flights/candidates/{trip_id}/split": {
+      "post": {
+        "description": "Split after a leg: the later legs become a new candidate.",
+        "operationId": "splitFlightCandidate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SplitIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FlightCandidateOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Split Flight Candidate",
+        "tags": [
+          "flights"
+        ]
+      }
+    },
+    "/api/v1/flights/group": {
+      "post": {
+        "description": "Group the caller's resolved flight records that aren't linked yet (an import does this\nby itself): match existing flight legs, make trips from shared trip keys and candidates\nfrom the rest, then link Timeline FLYING segments to flight legs.",
+        "operationId": "groupFlights",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupResultOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Group Flights",
+        "tags": [
+          "flights"
+        ]
+      }
+    },
+    "/api/v1/flights/overview": {
+      "get": {
+        "description": "Counts for the flights page: the caller's own records and candidates.",
+        "operationId": "getFlightOverview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlightOverviewOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Flight Overview",
+        "tags": [
+          "flights"
+        ]
+      }
+    },
     "/api/v1/flights/records": {
       "get": {
         "operationId": "listFlightRecords",
