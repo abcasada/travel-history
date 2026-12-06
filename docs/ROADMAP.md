@@ -133,7 +133,7 @@ Tiers: [M] builder-medium, [H] builder-high, [X] builder-xhigh, [R] reviewer-xhi
         - Status: done (2026-12-06; D-112; `load_boundaries` run in dev; production needs `./dev prod manage load_boundaries` after its next deploy)
       - **14a-2 [M] stop names:** use the service for offline stop names in `trips` and the stop editor. Runs before item 28 (territories), which needs the boundaries.
         - Footprint: `trips` (offline stop names), fe:trips (stop editor). Flags: api (?).
-        - Status: todo
+        - Status: in progress (2026-12-06, lane 2)
     - **14b. [M] Stop and leg notes.** Adam's request, 2026-11-18; runs right after item 14.
       - A free-text `notes` field on each stop and each leg (new migration), edited by whoever can edit that stop or leg (travel.core.policy), readable by whoever can see it, like `Trip.notes`. Private: never in public snapshots (permissions.md §6.5).
       - API schemas, OpenAPI + client regenerated; the stop and leg editors and the trip page show and edit them in both shells.
@@ -201,7 +201,7 @@ Tiers: [M] builder-medium, [H] builder-high, [X] builder-xhigh, [R] reviewer-xhi
     - Status: todo
 30. **[M] T29:** mobile features. Decide the final mobile tabs here. Pulled forward to run beside item 12 after Review pause B (frontend-only; depends only on T18 and T19).
     - Footprint: fe:shells (mobile shell, final tabs), fe:trips (mobile variants) (?), fe:map (?). Flags: none.
-    - Status: in progress (2026-12-06, lane 2)
+    - Status: done (2026-12-06; D-150: mobile tabs Map / Trips / History / Me; real-device check in Adam's review batch)
 31. **[H] T31:** basic photos. Tests must prove no EXIF, XMP, IPTC, maker notes, or HEIC metadata survive.
     - Footprint: `media`, `core.jobs` (orphan sweep), `config` (limits) (?), fe:trips (photos, cover), fe:upload (?). Flags: api, migrations (?).
     - Status: todo
@@ -626,3 +626,4 @@ Nature: mech = mechanical, mod = moderate, hard. Size is S/M/L/XL with approxima
 - 2026-12-06: item 11 done and verified in lane 1, merged (`./dev test-quick` 2940 + 233 passed in the main checkout; e2e green in the lane; flights 0003–0004 applied in dev). D-123. Lane 1 takes 12.
 - 2026-12-06: item 43e done and verified in lane 2, merged (`./dev test-quick` 2940 + 249 passed in the main checkout; `./dev e2e --recheck` green in the lane). D-131. Lane 2 takes 30.
 - 2026-12-06: item 12 done and verified in lane 1, merged (`./dev test-quick` 2984 + 254 passed in the main checkout; e2e green in the lane; history 0015 applied and `coverage_backfill` run in dev: 4,487 days, 98 s). D-140. Lane 1 takes 15 (14a-2 waits: its fe:trips stop editor overlaps 30's fe:trips).
+- 2026-12-06: item 30 done and verified in lane 2, merged (`./dev test-quick` 2984 + 292 passed in the main checkout; e2e green in the lane after rebasing on 12). D-150. Lane 2 takes 14a-2.
