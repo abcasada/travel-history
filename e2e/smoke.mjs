@@ -534,6 +534,35 @@ await m.goto(`${base}/app/imports/${sheetBatchId}`);
 await m.getByRole("region", { name: "Tab E2E sheet trip" }).waitFor({ timeout: 20000 });
 await m.waitForTimeout(2000);
 await m.screenshot({ path: "out/mobile-trip-sheet.png" });
+// A review flag (rule 7, item 19): edit the trip in the app, import a changed copy of the sheet,
+// and the trip is sent to review instead of changed; the review page lists the flag and
+// "Mark reviewed" resolves it. The trip, both batches and the flag go with the cleanup below.
+const sheetTripId = Number(sheetTripUrl.match(/trips\/(\d+)/)[1]);
+await api("PATCH", `/api/v1/trips/${sheetTripId}`, { notes: "Edited in the app by the e2e." });
+await page.goto(`${base}/app/imports`);
+await page.getByRole("heading", { name: "Import trips from a spreadsheet" }).waitFor();
+const changedChooser = page.waitForEvent("filechooser");
+await page.getByRole("button", { name: /Upload a trip spreadsheet/ }).click();
+await (await changedChooser).setFiles("fixtures/trip-sheet-synthetic-changed.xlsx");
+await page.waitForURL(/\/app\/imports\/\d+$/, { timeout: 60000 });
+await sheetCard.or(openPreview).first().waitFor({ timeout: 60000 });
+if (await openPreview.isVisible()) {
+  await openPreview.click();
+  await sheetCard.waitFor({ timeout: 30000 });
+}
+await sheetCard.getByText("Review: edited in the app").waitFor({ timeout: 30000 });
+await page.getByRole("button", { name: "Import 1 trip" }).click();
+await sheetCard.getByText("Sent to review").waitFor({ timeout: 30000 });
+await page.getByRole("link", { name: "Review", exact: true }).click();
+const flagRow = page
+  .getByRole("region", { name: "Changed since you confirmed" })
+  .getByRole("listitem", { name: "Flag on E2E sheet trip" });
+await flagRow.getByText(/A trip spreadsheet you imported says something else/).waitFor({ timeout: 20000 });
+await page.screenshot({ path: "out/review-flag.png" });
+await flagRow.getByRole("button", { name: "Mark reviewed: E2E sheet trip" }).click();
+await flagRow.waitFor({ state: "detached" });
+await page.goto(sheetTripUrl);
+await page.getByRole("heading", { name: "E2E sheet trip" }).waitFor();
 page.once("dialog", (dialog) => dialog.accept());
 await page.getByRole("button", { name: "Delete" }).click();
 await page.waitForURL(/\/app\/trips$/);
@@ -603,6 +632,73 @@ page.once("dialog", (dialog) => dialog.accept());
 await page.getByRole("button", { name: "Delete E2E childhood home" }).click();
 await homesTimeline.getByRole("listitem", { name: "Home E2E childhood home" }).waitFor({ state: "detached" });
 await homeLeftovers();
+// The review queue (item 19): import a SYNTHETIC fortnight with two road trips (built by
+// scripts/make_e2e_trip_timeline.py), add a home over it (nothing is detected without one,
+// D-200), then accept the Kansas City trip and reject the Denver one with the keyboard. Its
+// trips and home are deleted here; ./dev e2e's cleanup forgets the rejection, so the next run
+// sees both again. Leftovers of a run that stopped midway go first.
+const reviewFrom = "2019-06-01";
+const reviewTo = "2019-06-15";
+const reviewLeftovers = async () => {
+  const homes = await api("GET", "/api/v1/home-periods?status=confirmed");
+  for (const row of homes) {
+    if (row.editable && row.label === "E2E review home") await api("DELETE", `/api/v1/home-periods/${row.id}`);
+  }
+  const confirmed = await api("GET", `/api/v1/trips?from=${reviewFrom}&to=${reviewTo}&status=confirmed`);
+  for (const trip of confirmed.items ?? confirmed) {
+    if (trip.source === "detected") await api("DELETE", `/api/v1/trips/${trip.id}`);
+  }
+};
+await reviewLeftovers();
+await page.getByRole("link", { name: "History" }).click();
+const tripsChooser = page.waitForEvent("filechooser");
+await page.getByRole("button", { name: /Import Google Timeline/ }).click();
+const tripsUpload = page.waitForResponse(
+  (r) => /\/api\/v1\/uploads\/[^/]+\/complete$/.test(r.url()) && r.request().method() === "POST",
+  { timeout: 60000 },
+);
+await (await tripsChooser).setFiles("fixtures/timeline-trips-synthetic.json");
+const tripsBatch = (await (await tripsUpload).json()).id;
+await page
+  .locator(`li[data-import-id="${tripsBatch}"]`)
+  .getByText(/(new|unchanged) segments|already imported/)
+  .waitFor({ timeout: 60000 });
+const reviewHome = await api("POST", "/api/v1/home-periods", {
+  lon: -99.3268, lat: 38.8792, label: "E2E review home", valid_from: "2019-05-25", valid_to: "2019-06-20",
+});
+await page.getByRole("link", { name: "Review suggested trips" }).click();
+await page.getByRole("heading", { name: "Review", exact: true }).waitFor();
+await page.getByRole("button", { name: "Detect again" }).click();
+const suggestion = (day) =>
+  page.getByRole("list", { name: "Suggested trips" }).getByRole("listitem", { name: /^Suggestion / }).filter({ hasText: day });
+const kansasCity = suggestion("Jun 5, 2019");
+await kansasCity.waitFor({ timeout: 120000 });
+await suggestion("Jun 10, 2019").waitFor({ timeout: 60000 });
+if ((await kansasCity.getAttribute("aria-current")) !== "true") await kansasCity.getByRole("button").first().click();
+await kansasCity.getByRole("list", { name: "Why it's suggested" }).getByText(/2 nights away from home/).waitFor();
+await page.waitForTimeout(2500);
+await page.screenshot({ path: "out/review.png" });
+await page.keyboard.press("a");
+await page.getByRole("status").filter({ hasText: /: confirmed and locked\.$/ }).waitFor({ timeout: 20000 });
+const accepted = page.getByRole("region", { name: "Accepted here" });
+const acceptedHref = await accepted.getByRole("link").first().getAttribute("href");
+const denver = suggestion("Jun 10, 2019");
+await denver.and(page.locator("[aria-current=true]")).waitFor();
+await page.keyboard.press("r");
+await page.getByRole("group", { name: "Confirm reject" }).waitFor();
+await page.keyboard.press("r");
+await page.getByRole("status").filter({ hasText: /^Rejected / }).waitFor({ timeout: 20000 });
+await denver.waitFor({ state: "detached" });
+await page.screenshot({ path: "out/review-done.png" });
+// The same page in the mobile shell, from the History tab.
+await m.goto(`${base}/app/history`);
+await m.getByRole("link", { name: "Review suggested trips" }).tap();
+await m.getByRole("heading", { name: "Review", exact: true }).waitFor({ timeout: 20000 });
+await m.waitForTimeout(1000);
+await m.screenshot({ path: "out/mobile-review.png" });
+await api("DELETE", `/api/v1/trips/${Number(acceptedHref.match(/trips\/(\d+)/)[1])}`);
+await api("DELETE", `/api/v1/home-periods/${reviewHome.id}`);
+await reviewLeftovers();
 } catch (e) {
   await page.screenshot({ path: "out/failure.png" }).catch(() => {});
   console.log(JSON.stringify({ failedAt: page.url(), consoleErrors: log, body: (await page.locator("body").innerText().catch(() => "")).slice(0, 400), error: String(e).slice(0, 300) }));
