@@ -198,6 +198,24 @@ samples):
   copied cache) takes about 4 min.
 
 
+### 21.9 Measured: basic photos (2026-12-06, work-order item 31)
+
+On the Xeon W3565 (no AVX), one photo per fresh process (`VmHWM`; the Django setup alone is
+119 MiB), synthetic pictures:
+
+| Upload | Processing | Peak RSS | Stored (display + thumb) |
+|---|---|---|---|
+| 12 MP JPEG (2.2 MiB) | 0.9–1.7 s | 202 MiB | ≈ 400 KiB + a few KiB |
+| 12 MP HEIC (3.8 MiB) | 0.9–1.8 s | 211 MiB | ≈ 400 KiB |
+| 48 MP JPEG (8.7 MiB; decoded at 1/2 scale) | 0.8–1.2 s | 202 MiB | ≈ 350 KiB |
+| 48 MP HEIC (15 MiB; decoded in full) | 2.5–4.8 s | 459 MiB | ≈ 370 KiB |
+
+The worker decodes one photo at a time (lock `photo-processing`), so photos add at most about
+350 MiB over its baseline, inside its 1.5 GiB limit beside an import. Storage is about 0.4 MiB per
+photo (the 2048 px WebP dominates): 10 photos on each of 1,000 trips by two contributors is about
+8 GB, within the ≈ 10 GB HDD line in the table above. Originals are deleted after processing; a
+part file (≤ 40 MiB) exists only while an upload is in progress.
+
 ### 21.8 Measured: distance and flight statistics (2026-12-06, work-order item 29)
 
 `tests/scale/distance_scale.py` in lane 1 on the Xeon W3565 (lane 2 running beside it), the same

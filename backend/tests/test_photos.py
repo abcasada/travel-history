@@ -571,3 +571,12 @@ def test_a_chunk_for_an_upload_whose_part_file_is_gone(owner):
     with rls_context(owner.user.pk):
         uploads.part_path(PhotoUpload.objects.get(pk=info["id"])).unlink()
     assert send(owner, info["id"], 0, b"x" * 100).status_code == 410
+
+
+def test_a_store_failure_fails_the_upload(owner, monkeypatch):
+    def full(*args, **kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(store, "write_photo", full)
+    result = upload(owner, photo_data.jpeg(size=(64, 48)))
+    assert result["status"] == "failed" and "couldn't be stored" in result["error"]

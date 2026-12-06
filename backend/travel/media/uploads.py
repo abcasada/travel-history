@@ -154,9 +154,15 @@ def process_photo(upload_id: str, owner_id: int) -> PhotoUpload:
         return session
     part.unlink(missing_ok=True)  # the original is not kept (rule 8)
 
-    display_path, thumb_path = store.write_photo(
-        session.trip_id, session.pk.hex, result.display, result.thumb
-    )
+    try:
+        display_path, thumb_path = store.write_photo(
+            session.trip_id, session.pk.hex, result.display, result.thumb
+        )
+    except OSError as error:  # a full or failing disk; the sweep removes any half-written file
+        log.warning("photo upload %s not stored: %s", session.pk, type(error).__name__)
+        with rls_context(owner_id):
+            _fail(session, "the photo couldn't be stored; try again later")
+        return session
     try:
         with rls_context(owner_id):
             captured_at, captured_tz = _capture(session.trip_id, result.captured)
