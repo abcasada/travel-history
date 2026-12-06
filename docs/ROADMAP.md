@@ -133,7 +133,7 @@ Tiers: [M] builder-medium, [H] builder-high, [X] builder-xhigh, [R] reviewer-xhi
         - Status: done (2026-12-06; D-112; `load_boundaries` run in dev; production needs `./dev prod manage load_boundaries` after its next deploy)
       - **14a-2 [M] stop names:** use the service for offline stop names in `trips` and the stop editor. Runs before item 28 (territories), which needs the boundaries.
         - Footprint: `trips` (offline stop names), fe:trips (stop editor). Flags: api (?).
-        - Status: in progress (2026-12-06, lane 2)
+        - Status: done (2026-12-06; D-170; `geocode_places` run in dev; production needs `./dev prod manage geocode_places` after its next deploy)
     - **14b. [M] Stop and leg notes.** Adam's request, 2026-11-18; runs right after item 14.
       - A free-text `notes` field on each stop and each leg (new migration), edited by whoever can edit that stop or leg (travel.core.policy), readable by whoever can see it, like `Trip.notes`. Private: never in public snapshots (permissions.md §6.5).
       - API schemas, OpenAPI + client regenerated; the stop and leg editors and the trip page show and edit them in both shells.
@@ -195,7 +195,7 @@ Tiers: [M] builder-medium, [H] builder-high, [X] builder-xhigh, [R] reviewer-xhi
     - Status: done (2026-11-24; D-106; real-device touch test at Review pause B)
 28. **[H] T27:** territory stats.
     - Footprint: `geo` or a new stats app (the `territory_visit` cache) (?), `trips` (participation, read only), `core.jobs` (rebuild), fe:stats (new). Flags: migrations, api.
-    - Status: todo
+    - Status: in progress (2026-12-06, lane 2)
 29. **[M] T28:** distance and flight stats.
     - Footprint: item 28's stats app, fe:stats. Flags: api.
     - Status: todo
@@ -628,3 +628,4 @@ Nature: mech = mechanical, mod = moderate, hard. Size is S/M/L/XL with approxima
 - 2026-12-06: item 12 done and verified in lane 1, merged (`./dev test-quick` 2984 + 254 passed in the main checkout; e2e green in the lane; history 0015 applied and `coverage_backfill` run in dev: 4,487 days, 98 s). D-140. Lane 1 takes 15 (14a-2 waits: its fe:trips stop editor overlaps 30's fe:trips).
 - 2026-12-06: item 30 done and verified in lane 2, merged (`./dev test-quick` 2984 + 292 passed in the main checkout; e2e green in the lane after rebasing on 12). D-150. Lane 2 takes 14a-2.
 - 2026-12-06: milestone check (Review pause A's scope: history, flights, coverage; pause not blocking in the autonomous run): full suite `./dev test` 3017 + 292 passed on main 3dca9b5.
+- 2026-12-06: item 14a-2 done and verified in lane 2, merged (`./dev test-quick` 3006 + 293 passed in the main checkout; e2e green in the lane on a rerun: the raw-history map wait failed once, flaky). D-170; trips 0009 applied and `geocode_places` run in dev. Lane 2 takes 28 beside 15. Pairing: 16, 18 and 23 overlap 15 (history or core.policy) and 24 needs 18 (T20), so 28 pairs with 15; their only shared file is the job registration in core/jobs.py, treated like the other one-line registrations (orchestrator resolves).
