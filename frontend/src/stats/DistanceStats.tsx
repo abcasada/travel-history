@@ -115,11 +115,10 @@ function Distances({
       {data.excluded.legs > 0 && (
         <p className="mb-3 rounded bg-amber-50 p-2 text-sm" role="note">
           {data.excluded.legs} {data.excluded.legs === 1 ? "leg has" : "legs have"} no saved route
-          and {data.excluded.legs === 1 ? "isn't" : "aren't"} counted (
-          {data.excluded.by_mode
+          and {data.excluded.legs === 1 ? "isn't" : "aren't"} counted
+          {` (${data.excluded.by_mode
             .map((row) => `${row.legs} ${label(MODE_LABELS, row.mode).toLowerCase()}`)
-            .join(", ")}
-          ).
+            .join(", ")}).`}
         </p>
       )}
       <h4 className="mb-1 text-sm font-medium">By vehicle</h4>
