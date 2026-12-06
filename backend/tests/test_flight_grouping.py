@@ -4,6 +4,7 @@ of FLYING segments, and the import rules (rule 5: arcs are frozen; rule 6: absen
 nothing; rule 7: changed records flag, never change, a trip)."""
 
 import datetime as dt
+import itertools
 
 import pytest
 from django.contrib.gis.geos import LineString
@@ -110,7 +111,7 @@ def test_split_at_the_antimeridian_keeps_parts_inside_the_world():
     assert all(-180 <= lon <= 180 for part in parts for lon, _ in part)
     # The frontend joins the parts and unwraps: one continuous arc again.
     joined = unwrap([p for part in parts for p in part])
-    assert all(abs(b[0] - a[0]) < 180 for a, b in zip(joined, joined[1:], strict=False))
+    assert all(abs(b[0] - a[0]) < 180 for a, b in itertools.pairwise(joined))
 
 
 def test_line_without_crossing_stays_one_part():

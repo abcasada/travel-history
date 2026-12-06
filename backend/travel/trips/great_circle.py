@@ -1,8 +1,9 @@
 """Great-circle routes for flight legs (docs/design/flights.md §12.4, milestone 3.3, D-123).
 
 A flight leg with both airports gets a route version of kind `great_circle`: 128 points along
-the geodesic (PostGIS `ST_LineInterpolatePoints` on geography), stored as a MultiLineString split at ±180°
-so every part stays inside lon -180..180 (stats and simplification work on it as is). The
+the geodesic (PostGIS `ST_LineInterpolatePoints` on geography), stored as a MultiLineString
+split at ±180° so every part stays inside lon -180..180 (stats and simplification work on it as
+is). The
 frontend joins the parts again and unwraps the longitudes so MapLibre draws one arc.
 
 Saved routes are frozen (rule 5): an arc is inserted once. Only a change of the leg's airports

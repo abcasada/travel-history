@@ -70,8 +70,8 @@ function FlightsPageInner() {
       <h2 className="mb-1 text-lg font-semibold">Flights</h2>
       <p className="mb-3 text-sm text-slate-600">
         Imported flights become legs with great-circle routes. Flights sharing a trip key form a
-        trip; the others are grouped into suggestions for you to confirm, split or reject. Only
-        you see a suggestion until you confirm it.
+        trip; the others are grouped into suggestions for you to confirm, split or reject. Only you
+        see a suggestion until you confirm it.
       </p>
       <QueryState query={overview} what="flight counts">
         {(counts) => (
@@ -93,10 +93,14 @@ function FlightsPageInner() {
         <MutationError error={group.error} what="grouping" />
       </div>
       {result && (
-        <p className="mb-4 rounded bg-slate-50 p-2 text-sm" role="status" data-testid="group-result">
+        <p
+          className="mb-4 rounded bg-slate-50 p-2 text-sm"
+          role="status"
+          data-testid="group-result"
+        >
           {result.legs_created} legs made, {result.matched} matched to legs you had,{" "}
-          {result.candidates_created} new suggestions, {result.trips_created} trips from trip
-          keys, {result.segments_linked} Timeline flights linked.
+          {result.candidates_created} new suggestions, {result.trips_created} trips from trip keys,{" "}
+          {result.segments_linked} Timeline flights linked.
         </p>
       )}
       <h3 className="mb-2 font-medium">Suggested trips</h3>
@@ -149,7 +153,9 @@ export function CandidateCard({ candidate }: { candidate: FlightCandidateOut }) 
       : `${candidate.start_date} – ${candidate.end_date}`;
 
   const onReject = () => {
-    if (!window.confirm(`Reject "${label}"? Its flights stay imported but won't be suggested again.`))
+    if (
+      !window.confirm(`Reject "${label}"? Its flights stay imported but won't be suggested again.`)
+    )
       return;
     reject.mutate({ tripId: candidate.id }, { onSuccess: () => refresh() });
   };
