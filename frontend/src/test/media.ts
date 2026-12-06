@@ -2,9 +2,16 @@
 type Listener = () => void;
 const listeners = new Set<Listener>();
 let desktop = true;
+let standalone = false;
 
 export function setDesktopMedia(value: boolean) {
   desktop = value;
+  for (const listener of listeners) listener();
+}
+
+/** `(display-mode: standalone)`: the app runs installed (platform/install.ts). */
+export function setStandaloneMedia(value: boolean) {
+  standalone = value;
   for (const listener of listeners) listener();
 }
 
@@ -12,7 +19,7 @@ export function installMatchMedia() {
   window.matchMedia = (query: string) =>
     ({
       get matches() {
-        return desktop;
+        return query.includes("display-mode") ? standalone : desktop;
       },
       media: query,
       onchange: null,

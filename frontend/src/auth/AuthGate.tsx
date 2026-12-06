@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { createContext, useContext } from "react";
 import { ApiError, signInUrl } from "../api/client";
 import { type MeOut, useGetMe } from "../api/generated";
+import { useOnline } from "../platform/network";
 import { PrivacyNotice } from "./PrivacyNotice";
 import { recheckRedirecting } from "./recheck";
 
@@ -16,6 +17,10 @@ export function useMe(): MeOut {
 /** Renders children only for a signed-in user who has acknowledged the honesty notice. */
 export function AuthGate({ children }: { children: ReactNode }) {
   const me = useGetMe();
+  const online = useOnline();
+  // Offline before the account loaded (the service worker's shell after an offline reload):
+  // say so instead of "Loading…" forever. React Query fetches again when the network returns.
+  if (!online && !me.data) return <Offline />;
   if (me.isPending) {
     return <Centered>Loading…</Centered>;
   }
@@ -29,6 +34,18 @@ export function AuthGate({ children }: { children: ReactNode }) {
   }
   if (!me.data.privacy_notice_ack_at) return <PrivacyNotice />;
   return <MeContext value={me.data}>{children}</MeContext>;
+}
+
+function Offline() {
+  return (
+    <Centered>
+      <h1 className="mb-2 text-2xl font-semibold">You're offline</h1>
+      <p className="max-w-sm text-slate-600">
+        Travel History needs a connection to load your trips. It carries on by itself when you're
+        back online.
+      </p>
+    </Centered>
+  );
 }
 
 function SignIn() {

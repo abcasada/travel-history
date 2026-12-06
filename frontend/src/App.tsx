@@ -1,8 +1,9 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { BrowserRouter } from "react-router";
 import { ApiError } from "./api/client";
 import { AuthGate } from "./auth/AuthGate";
+import { AppStatus } from "./shells/AppStatus";
 import { Shell } from "./shells/Shell";
 
 function makeQueryClient() {
@@ -18,7 +19,13 @@ function makeQueryClient() {
 }
 
 export function App({ queryClient }: { queryClient?: QueryClient }) {
-  const [client] = useState(() => queryClient ?? makeQueryClient());
+  const [client] = useState(() => {
+    // React Query assumes it starts online and hears only later changes, so after an offline
+    // reload (the service worker's shell, D-130) its first fetches would fail and never be
+    // retried. Starting from the browser's view pauses them until the network returns.
+    onlineManager.setOnline(navigator.onLine);
+    return queryClient ?? makeQueryClient();
+  });
   return (
     <QueryClientProvider client={client}>
       <BrowserRouter basename="/app">
@@ -26,6 +33,7 @@ export function App({ queryClient }: { queryClient?: QueryClient }) {
           <Shell />
         </AuthGate>
       </BrowserRouter>
+      <AppStatus />
     </QueryClientProvider>
   );
 }

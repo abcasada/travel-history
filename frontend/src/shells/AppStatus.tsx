@@ -1,0 +1,36 @@
+import { useOnline } from "../platform/network";
+import { applyUpdate, useUpdateState } from "../platform/updates";
+
+/** App-wide notices above every screen: no network, and a new version waiting (D-130). */
+export function AppStatus() {
+  const online = useOnline();
+  const update = useUpdateState();
+  if (online && update === "none") return null;
+  return (
+    <div className="pointer-events-none fixed inset-x-0 bottom-16 z-50 flex flex-col items-center gap-2 px-4">
+      {!online && (
+        <p
+          role="status"
+          className="pointer-events-auto rounded-md bg-slate-800 px-3 py-2 text-sm text-white shadow-lg"
+        >
+          Offline. Saving needs a connection.
+        </p>
+      )}
+      {update === "ready" && (
+        <div
+          role="status"
+          className="pointer-events-auto flex items-center gap-3 rounded-md bg-blue-700 px-3 py-2 text-sm text-white shadow-lg"
+        >
+          <span>A new version of Travel History is ready.</span>
+          <button
+            type="button"
+            className="rounded bg-white px-2 py-1 font-medium text-blue-700"
+            onClick={applyUpdate}
+          >
+            Reload
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

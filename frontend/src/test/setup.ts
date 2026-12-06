@@ -2,7 +2,8 @@ import "@testing-library/jest-dom/vitest";
 import { createElement, type ReactNode } from "react";
 import { afterEach, beforeEach, vi } from "vitest";
 import { resetRecheckForTests } from "../auth/recheck";
-import { installMatchMedia, setDesktopMedia } from "./media";
+import { resetInstallForTests } from "../platform/install";
+import { installMatchMedia, setDesktopMedia, setStandaloneMedia } from "./media";
 
 // MapLibre needs WebGL, which jsdom lacks; tests check everything around the map.
 vi.mock("react-map-gl/maplibre", () => ({
@@ -56,6 +57,8 @@ beforeEach(() => {
   // jsdom can't navigate; tests that care pass their own spy.
   resetRecheckForTests(() => {});
   setDesktopMedia(true);
+  setStandaloneMedia(false);
+  resetInstallForTests();
 });
 
 afterEach(() => {

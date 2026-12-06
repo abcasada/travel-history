@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import { csrfToken } from "../api/client";
 import { useMe } from "../auth/AuthGate";
+import { promptInstall, useInstallMethod } from "../platform/install";
 import { paths } from "../trips/paths";
 import { type ShellOverride, useShellMode } from "./useShellMode";
 
@@ -79,6 +80,7 @@ export function ShellMenu() {
         >
           About and data sources
         </Link>
+        <InstallEntry />
         <form method="post" action="/auth/logout">
           <input type="hidden" name="csrfmiddlewaretoken" value={csrfToken() ?? ""} />
           <button type="submit" className="w-full rounded px-2 py-1 text-left hover:bg-slate-100">
@@ -88,4 +90,31 @@ export function ShellMenu() {
       </div>
     </details>
   );
+}
+
+/** Install where the platform offers it (D-130): Chromium's prompt, or iOS's Share menu. */
+function InstallEntry() {
+  const method = useInstallMethod();
+  if (method === "prompt") {
+    return (
+      <button
+        type="button"
+        className="mb-1 w-full rounded px-2 py-1 text-left hover:bg-slate-100"
+        onClick={(e) => {
+          e.currentTarget.closest("details")?.removeAttribute("open");
+          void promptInstall();
+        }}
+      >
+        Install app
+      </button>
+    );
+  }
+  if (method === "ios") {
+    return (
+      <p className="mb-1 px-2 py-1 text-sm text-slate-600">
+        To install, tap Share, then Add to Home Screen.
+      </p>
+    );
+  }
+  return null;
 }
