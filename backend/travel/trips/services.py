@@ -179,9 +179,15 @@ def _apply_core(trip: Trip, data: dict[str, Any]) -> None:
 
 
 def create_trip(
-    user, data: dict[str, Any], *, source: str = Trip.Source.MANUAL, in_app: bool = True
+    user,
+    data: dict[str, Any],
+    *,
+    source: str = Trip.Source.MANUAL,
+    in_app: bool = True,
+    status: str = Trip.Status.CONFIRMED,
 ) -> Trip:
-    trip = Trip(owner_id=user.pk, status=Trip.Status.CONFIRMED, source=source)
+    """`status=candidate` only from an importer's grouping (flights, D-123), never the API."""
+    trip = Trip(owner_id=user.pk, status=status, source=source)
     _apply_core(trip, data)
     check_dates(trip.start_date, trip.end_date)
     _apply_purpose(user, trip, data.get("purpose_id"))
@@ -435,6 +441,7 @@ def create_leg(
         leg.save()
     if not contribution:
         touch(trip, in_app=in_app)
+    _flight_arc(user, leg)
     return leg
 
 
@@ -444,7 +451,16 @@ def update_leg(user, leg: Leg, data: dict[str, Any], *, in_app: bool = True) -> 
         leg.save()
     if not leg.is_contribution:
         touch(leg.trip, in_app=in_app)
+    _flight_arc(user, leg)
     return leg
+
+
+def _flight_arc(user, leg: Leg) -> None:
+    """A flight leg with both airports gets its great-circle route (§12.4): once, and again
+    only as a new version when its airports change (rule 5)."""
+    from .great_circle import ensure_great_circle  # great_circle imports this module
+
+    ensure_great_circle(user, leg)
 
 
 def delete_leg(leg: Leg, *, in_app: bool = True) -> None:

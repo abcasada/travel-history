@@ -87,3 +87,25 @@ class FlightRecord(models.Model):
 
     def __str__(self) -> str:
         return f"{self.date} {self.from_code}-{self.to_code}"
+
+
+class FlightLink(models.Model):
+    """Which leg stands for an imported flight record (§12.4, milestone 3.3). A row of its own,
+    like the trip sheet's links, so the record stays untouched raw history and a leg deleted in
+    the app (or a rejected candidate) is remembered: `leg` becomes null and later groupings skip
+    the record instead of bringing the flight back (rule 7). Own-only RLS."""
+
+    class How(models.TextChoices):
+        CREATED = "created", "Leg made from the record"
+        MATCHED = "matched", "Matched an existing leg"
+
+    owner = models.ForeignKey(User, on_delete=models.DO_NOTHING, related_name="+")
+    record = models.OneToOneField(FlightRecord, on_delete=models.DB_CASCADE, related_name="link")
+    leg = models.ForeignKey(
+        "trips.Leg", null=True, blank=True, on_delete=models.DB_SET_NULL, related_name="+"
+    )
+    how = models.CharField(max_length=8, choices=How.choices)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return f"flight record {self.record_id} -> leg {self.leg_id}"

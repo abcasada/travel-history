@@ -427,6 +427,18 @@ def can_reimport_trip(user, trip: Trip) -> bool:
     return can_import(user) and trip.owner_id == user.pk
 
 
+def can_group_flights(user) -> bool:
+    """Turn one's own imported flight records into trips and candidates (§12.4)."""
+    return can_import(user)
+
+
+def can_review_candidate(user, trip: Trip) -> bool:
+    """Confirm, split or reject a trip candidate (§12.4, item 19 later): its owner only.
+    Candidates are guesses made from the owner's raw history, private until confirmed, so not
+    even the Admin reviews them."""
+    return can_import(user) and trip.owner_id == user.pk and trip.status == "candidate"
+
+
 # --- Device tokens and tracker ingestion (PLAN.md §9.1) ------------------------------------
 
 

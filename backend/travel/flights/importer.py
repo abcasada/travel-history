@@ -16,10 +16,12 @@ from itertools import islice
 
 from django.utils import timezone
 
+from travel.accounts.models import User
 from travel.core.rls import rls_context
 from travel.history import importers, rawstore
 from travel.history.models import ImportBatch
 
+from . import grouping
 from .models import FlightRecord
 from .template import COLUMNS, REQUIRED, ProcessedRow, process_row, row_keys
 
@@ -76,7 +78,10 @@ def _record_values(row: ProcessedRow, batch_id: int) -> dict:
     }
 
 
-def store(owner_id: int, batch_id: int, rows: list[ProcessedRow]) -> Counter:
+def store(
+    owner_id: int, batch_id: int, rows: list[ProcessedRow], changed: list[int] | None = None
+) -> Counter:
+    """Create or update the owner's records; ids of updated ones go into `changed`."""
     counts: Counter = Counter()
     keyed = list(zip(row_keys(rows), rows, strict=True))
     iterator = iter(keyed)
@@ -107,6 +112,8 @@ def store(owner_id: int, batch_id: int, rows: list[ProcessedRow]) -> Counter:
                     record.content_hash = signature
                     record.save()
                     counts["changed"] += 1
+                    if changed is not None:
+                        changed.append(record.pk)
     return counts
 
 
@@ -137,7 +144,14 @@ def import_flight_template(batch: ImportBatch) -> dict:
     with rawstore.open_original(batch.raw_file) as stream:
         handle = io.TextIOWrapper(stream, encoding="utf-8-sig", newline="")
         rows = read_template(handle)
-    counts = store(batch.owner_id, batch.pk, rows)
+    changed: list[int] = []
+    counts = store(batch.owner_id, batch.pk, rows, changed)
+    # Milestone 3.3: the new records become legs of trips and candidates right away, so the
+    # flights show on the map; changed ones flag their trips (rule 7).
+    with rls_context(batch.owner_id):
+        flagged = grouping.flag_changed(batch.owner_id, changed, batch.pk)
+        owner = User.objects.get(pk=batch.owner_id)
+        grouped = grouping.group_flights(owner)
     return {
         **summarize(rows),
         "records": {
@@ -145,5 +159,6 @@ def import_flight_template(batch: ImportBatch) -> dict:
             "changed": counts["changed"],
             "identical": counts["identical"],
         },
+        "grouping": {**grouped, "trips_flagged": flagged},
         "imported_at": timezone.now().isoformat(),
     }

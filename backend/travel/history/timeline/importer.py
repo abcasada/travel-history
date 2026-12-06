@@ -25,6 +25,7 @@ from django.db.models import Max
 from django.utils import timezone
 
 from travel.core.rls import rls_context
+from travel.flights import dedupe
 from travel.history import importers, rawstore
 from travel.history.models import ImportBatch, PlaceHint, PointSource, TimelineSegment
 from travel.trips.models import Leg, ReviewFlag, Stop, Trip
@@ -385,6 +386,9 @@ def import_timeline(batch: ImportBatch) -> dict:
             )
             new_hints += created
         flagged = _flag_confirmed_trips(owner_id, diff.superseded, batch_id)
+        # Milestone 3.4: FLYING segments that are flights already on the owner's trips are
+        # linked to those legs, not made into second legs.
+        flights_linked = dedupe.link_flying_segments(owner_id)
         absent = 0
         if diff.span_start is not None:
             in_span = (
@@ -422,6 +426,7 @@ def import_timeline(batch: ImportBatch) -> dict:
         },
         "place_hints_new": new_hints,
         "trips_flagged_for_review": flagged,
+        "flight_segments_linked": flights_linked,
         "time_span": {
             "start": diff.span_start.isoformat() if diff.span_start else None,
             "end": diff.span_end.isoformat() if diff.span_end else None,
