@@ -53,6 +53,18 @@ page.on("response", (r) => {
   const path = new URL(r.url()).pathname;
   if (/^\/api\/v1\/(trips|legs|stops|persons|me\/person|routing)/.test(path)) tripRequests.push([r.request().method(), path, r.status()]);
 });
+// A tiny synthetic picture (96x64 PNG, a gradient with a red corner; no metadata, no location).
+const SYNTHETIC_PNG =
+  "iVBORw0KGgoAAAANSUhEUgAAAGAAAABACAIAAABqVuVZAAAAkUlEQVR42u3RsQkAIRBFQUVtw0iutKv6QtsQrgMjA5V5BXzY2fjVGlb09B5uLK8aSikBmlVKATQdyhkQIECAAAECBAgQIECAAAFac9fb2l7SuwHd+nlAgAABAgRIgAABAgQIECBAgAQIECBAgAABAiRAgAABAgQIECABAgQIECBAgAABEiBAgAABOq44xqAw6QftdwqGrJVs8gAAAABJRU5ErkJggg==";
+const syntheticPhoto = (name) => ({ name, mimeType: "image/png", buffer: Buffer.from(SYNTHETIC_PNG, "base64") });
+// The thumbnail came back from the worker and the browser decoded it (served as WebP).
+async function thumbnailLoaded(p, region) {
+  const thumb = region.getByRole("list", { name: "Trip photos" }).getByRole("img").first();
+  await thumb.waitFor({ timeout: 60000 });
+  await p.waitForFunction((img) => img.complete && img.naturalWidth > 0, await thumb.elementHandle(), { timeout: 30000 });
+  const src = await thumb.getAttribute("src");
+  if (!/^\/api\/v1\/media\/\d+\/thumb$/.test(src)) throw new Error(`unexpected thumbnail src ${src}`);
+}
 const title = `E2E trip ${Date.now()}`;
 await page.getByRole("link", { name: "Trips" }).click();
 await page.getByRole("link", { name: "New trip" }).click();
@@ -129,8 +141,19 @@ await notes.getByRole("button", { name: "Edit note by Dev Member" }).click();
 await notes.getByLabel("Note", { exact: true }).fill("E2E note (edited)");
 await notes.getByRole("button", { name: "Save note" }).click();
 await notes.getByText("E2E note (edited)", { exact: true }).waitFor();
-const onLeg = itinerary.getByLabel(/^I was on Drive E2E Start/);
 const answered = (part) => page.waitForResponse((r) => r.url().includes(part) && r.ok());
+// Basic photos (item 31): upload a synthetic picture; the worker re-encodes it and the page shows
+// its thumbnail, served by the permission-checked endpoint; the owner makes it the cover.
+const photos = page.getByRole("region", { name: "Photos" });
+await photos.getByTestId("photo-input").setInputFiles(syntheticPhoto("e2e-desktop.png"));
+await thumbnailLoaded(page, photos);
+await photos.getByRole("button", { name: "Open photo by Dev Member" }).click();
+const viewer = page.getByRole("dialog", { name: "Photo" });
+await Promise.all([answered("/cover"), viewer.getByRole("button", { name: "Make cover" }).click()]);
+await viewer.getByRole("button", { name: "Remove as cover" }).waitFor();
+await viewer.getByRole("button", { name: "Close photo" }).click();
+await photos.getByText("Cover", { exact: true }).waitFor();
+const onLeg = itinerary.getByLabel(/^I was on Drive E2E Start/);
 // Controlled checkboxes: they flip once the server answered and the trip is reloaded, so click
 // (check() would see the old state) and then wait for the new one.
 const consent = page.getByLabel("Dev Member may appear on public pages");
@@ -361,6 +384,9 @@ await mNotes.getByRole("button", { name: "Edit note by Dev Member" }).tap();
 await mNotes.getByLabel("Note", { exact: true }).fill("E2E mobile note (edited)");
 await mNotes.getByRole("button", { name: "Save note" }).tap();
 await mNotes.getByText("E2E mobile note (edited)", { exact: true }).waitFor();
+const mPhotos = m.getByRole("region", { name: "Photos" });
+await mPhotos.getByTestId("photo-input").setInputFiles(syntheticPhoto("e2e-mobile.png"));
+await thumbnailLoaded(m, mPhotos);
 await m.waitForTimeout(1500);
 await m.screenshot({ path: "out/mobile-trip.png" });
 // The account pages live on the Me tab: delete the tag there, then the trip (the Trips tab
