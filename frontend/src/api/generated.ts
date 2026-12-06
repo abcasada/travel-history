@@ -88,6 +88,12 @@ export interface AirportSearchIn {
   q: string;
 }
 
+export interface AreaOut {
+  /** ISO 3166-1 alpha-2, ISO 3166-2, or a US county's GEOID */
+  code: string;
+  name: string;
+}
+
 export interface EmptyHourOut {
   /** hours since the local day's start */
   hour: number;
@@ -773,6 +779,15 @@ export interface MultiLineString {
   type: 'MultiLineString';
 }
 
+export interface NearbyPlaceOut {
+  admin1: string;
+  country: string;
+  country_code: string;
+  distance_m: number;
+  id: number;
+  name: string;
+}
+
 export interface NewPlaceIn {
   /** @maxLength 300 */
   address?: string;
@@ -991,6 +1006,28 @@ export interface PurposeRef {
 export interface RefreshOut {
   days: number;
   rows: number;
+}
+
+export interface ReverseIn {
+  /**
+     * @minimum -90
+     * @maximum 90
+     */
+  lat: number;
+  /**
+     * @minimum -180
+     * @maximum 180
+     */
+  lon: number;
+}
+
+export interface ReverseOut {
+  country: AreaOut | null;
+  county: AreaOut | null;
+  /** "near <town>, <state>, <country>"; "" at sea */
+  label: string;
+  place: NearbyPlaceOut | null;
+  region: AreaOut | null;
 }
 
 export type RouteDetailOutSourcesItem = { [key: string]: unknown };
@@ -1690,6 +1727,19 @@ q: string;
  * @maximum 50
  */
 limit?: number;
+};
+
+export type ReverseGeocodeParams = {
+/**
+ * @minimum -180
+ * @maximum 180
+ */
+lon: number;
+/**
+ * @minimum -90
+ * @maximum 90
+ */
+lat: number;
 };
 
 export type ListTripsParams = {
@@ -6086,6 +6136,117 @@ export function useSearchPlaces<TData = Awaited<ReturnType<typeof searchPlaces>>
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getSearchPlacesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getReverseGeocodeUrl = (params: ReverseGeocodeParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/reference/reverse?${stringifiedParams}` : `/api/v1/reference/reverse`
+}
+
+/**
+ * What a point is near and which country, state and US county it is in, from the server's
+ * own boundaries and gazetteer: the point never leaves the server (D-20). 429 with
+ * Retry-After past 60 lookups a minute.
+ * @summary Reverse
+ */
+export const reverseGeocode = async (params: ReverseGeocodeParams, options?: Parameters<typeof apiFetch>[1]): Promise<ReverseOut> => {
+
+  return apiFetch<ReverseOut>(getReverseGeocodeUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getReverseGeocodeQueryKey = (params?: ReverseGeocodeParams,) => {
+    return [
+    `/api/v1/reference/reverse`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getReverseGeocodeQueryOptions = <TData = Awaited<ReturnType<typeof reverseGeocode>>, TError = unknown>(params: ReverseGeocodeParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reverseGeocode>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getReverseGeocodeQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof reverseGeocode>>> = ({ signal }) => reverseGeocode(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof reverseGeocode>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ReverseGeocodeQueryResult = NonNullable<Awaited<ReturnType<typeof reverseGeocode>>>
+export type ReverseGeocodeQueryError = unknown
+
+
+export function useReverseGeocode<TData = Awaited<ReturnType<typeof reverseGeocode>>, TError = unknown>(
+ params: ReverseGeocodeParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof reverseGeocode>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof reverseGeocode>>,
+          TError,
+          Awaited<ReturnType<typeof reverseGeocode>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useReverseGeocode<TData = Awaited<ReturnType<typeof reverseGeocode>>, TError = unknown>(
+ params: ReverseGeocodeParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reverseGeocode>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof reverseGeocode>>,
+          TError,
+          Awaited<ReturnType<typeof reverseGeocode>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useReverseGeocode<TData = Awaited<ReturnType<typeof reverseGeocode>>, TError = unknown>(
+ params: ReverseGeocodeParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reverseGeocode>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Reverse
+ */
+
+export function useReverseGeocode<TData = Awaited<ReturnType<typeof reverseGeocode>>, TError = unknown>(
+ params: ReverseGeocodeParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reverseGeocode>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getReverseGeocodeQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

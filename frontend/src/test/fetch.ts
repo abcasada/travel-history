@@ -1,6 +1,7 @@
 import { vi } from "vitest";
 import { RECHECK_DETAIL } from "../auth/recheck";
 
+/** `body` may be a function of the request URL (answers that depend on the query string). */
 export type Route = { method?: string; path: string; status?: number; body?: unknown };
 
 /** Stub fetch with a small route table; returns the mock to inspect calls. */
@@ -14,7 +15,8 @@ export function stubFetch(routes: Route[]) {
     if (!route) return new Response("{}", { status: 404 });
     // A 204 response may not have a body at all, not even an empty one.
     const empty = route.status === 204 ? null : "";
-    return new Response(route.body === undefined ? empty : JSON.stringify(route.body), {
+    const body = typeof route.body === "function" ? route.body(url.href) : route.body;
+    return new Response(body === undefined ? empty : JSON.stringify(body), {
       status: route.status ?? 200,
       headers: { "Content-Type": "application/json" },
     });

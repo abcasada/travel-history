@@ -230,6 +230,64 @@ test("a city found by name places the stop and suggests its name and time zone",
   );
 });
 
+const NEAR = (label: string) => ({
+  label,
+  country: { code: "US", name: "Synthetic States" },
+  region: { code: "US-KS", name: "Kansas" },
+  county: null,
+  place: null,
+});
+
+test("a point picked without a name gets the offline suggestion, never over a typed name", async () => {
+  const user = userEvent.setup();
+  const { fetchMock } = renderAt("/trips/10/edit", [
+    ...COMMON,
+    { path: "/api/v1/trips/10", body: makeDetail() },
+    {
+      path: "/api/v1/reference/reverse",
+      body: (url: string) =>
+        NEAR(
+          url.includes("lon=-96.5")
+            ? "near Fakeburg, Kansas, United States"
+            : "near Synthville, Kansas, United States",
+        ),
+    },
+    { method: "POST", path: "/api/v1/trips/10/stops", status: 201, body: makeStop() },
+  ]);
+  await user.click(await screen.findByRole("button", { name: "Add stop" }));
+  const form = screen.getByRole("form", { name: "New stop" });
+  await user.type(within(form).getByLabelText(/Coordinates for/), "37.6, -97.41");
+  await user.click(within(form).getByRole("button", { name: "Use" }));
+  const name = within(form).getByLabelText("Place name");
+  await waitFor(() => expect(name).toHaveValue("near Synthville, Kansas, United States"));
+  expect(within(form).getByText("Suggested from the location.")).toBeInTheDocument();
+  expect(requests(fetchMock)).toContain("GET /api/v1/reference/reverse?lon=-97.41&lat=37.6");
+
+  // A map click replaces a suggested name …
+  await user.click(within(form).getByRole("button", { name: "Pick on map" }));
+  useMapStore.getState().completePick({ lon: -96.5, lat: 38.5 });
+  await waitFor(() => expect(name).toHaveValue("near Fakeburg, Kansas, United States"));
+
+  // … but not a typed one: that offers the suggestion as a button instead.
+  await user.clear(name);
+  await user.type(name, "Synthetic cabin");
+  await user.type(within(form).getByLabelText(/Coordinates for/), "37.6, -97.41");
+  await user.click(within(form).getByRole("button", { name: "Use" }));
+  const accept = await within(form).findByRole("button", {
+    name: "Use “near Synthville, Kansas, United States”",
+  });
+  expect(name).toHaveValue("Synthetic cabin");
+  await user.click(accept);
+  expect(name).toHaveValue("near Synthville, Kansas, United States");
+
+  await user.click(within(form).getByRole("button", { name: "Add stop" }));
+  await waitFor(() =>
+    expect(lastBody(fetchMock, "POST", "/api/v1/trips/10/stops")).toMatchObject({
+      place: { name: "near Synthville, Kansas, United States", lon: -97.41, lat: 37.6 },
+    }),
+  );
+});
+
 test("a new leg starts where the last one ended and connects stops", async () => {
   const user = userEvent.setup();
   const motel = makeStop({

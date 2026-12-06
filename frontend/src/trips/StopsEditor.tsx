@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { fieldErrors } from "../api/errors";
 import {
   type StopKind,
@@ -6,6 +6,7 @@ import {
   type TripDetailOut,
   useCreateStop,
   useDeleteStop,
+  useReverseGeocode,
   useUpdateStop,
 } from "../api/generated";
 import { changed, useUnsavedInput } from "../auth/unsaved";
@@ -128,6 +129,20 @@ function StopForm({
   useUnsavedInput(changed(values, loaded));
   const [shown, setShown] = useState<Record<string, string>>({});
   const [suggested, setSuggested] = useState("");
+  // A point picked on the map or typed as coordinates comes without a name: the server names
+  // it offline ("near Salina, Kansas, United States", D-170); nothing leaves the server.
+  const [unnamedPoint, setUnnamedPoint] = useState<LngLat | null>(null);
+  const near = useReverseGeocode(
+    { lon: unnamedPoint?.lon ?? 0, lat: unnamedPoint?.lat ?? 0 },
+    { query: { enabled: unnamedPoint !== null, staleTime: Number.POSITIVE_INFINITY } },
+  );
+  const nearLabel = unnamedPoint ? (near.data?.label ?? "") : "";
+  useEffect(() => {
+    if (!nearLabel) return;
+    // Fills an empty or earlier suggested name, never a typed one (that gets a button).
+    setValues((v) => (!v.name.trim() || v.name === suggested ? { ...v, name: nearLabel } : v));
+    setSuggested(nearLabel);
+  }, [nearLabel, suggested]);
   const invalidate = useInvalidateTrip();
   const create = useCreateStop();
   const update = useUpdateStop();
@@ -185,6 +200,14 @@ function StopForm({
             maxLength={200}
             onChange={(e) => set({ name: e.target.value })}
           />
+          {nearLabel && values.name === nearLabel && (
+            <p className="mt-0.5 text-xs text-slate-500">Suggested from the location.</p>
+          )}
+          {nearLabel && values.name.trim() && values.name !== nearLabel && (
+            <Button variant="link" onClick={() => set({ name: nearLabel })}>
+              Use “{nearLabel}”
+            </Button>
+          )}
         </Field>
         <Field label="Kind" htmlFor="stop-kind" error={errors.kind}>
           <select
@@ -214,6 +237,7 @@ function StopForm({
             const rezone = zone && !values.arrive && !values.depart;
             set({ point, ...(rename ? { name } : {}), ...(rezone ? { tz: zone } : {}) });
             if (rename) setSuggested(name);
+            setUnnamedPoint(name ? null : point);
           }}
         />
       </div>

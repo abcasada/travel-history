@@ -191,6 +191,25 @@
         "title": "AirportSearchIn",
         "type": "object"
       },
+      "AreaOut": {
+        "properties": {
+          "code": {
+            "description": "ISO 3166-1 alpha-2, ISO 3166-2, or a US county's GEOID",
+            "title": "Code",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name"
+        ],
+        "title": "AreaOut",
+        "type": "object"
+      },
       "BakeoffDayDetailOut": {
         "properties": {
           "day": {
@@ -2954,6 +2973,44 @@
         "title": "MultiLineString",
         "type": "object"
       },
+      "NearbyPlaceOut": {
+        "properties": {
+          "admin1": {
+            "title": "Admin1",
+            "type": "string"
+          },
+          "country": {
+            "title": "Country",
+            "type": "string"
+          },
+          "country_code": {
+            "title": "Country Code",
+            "type": "string"
+          },
+          "distance_m": {
+            "title": "Distance M",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "admin1",
+          "country_code",
+          "country",
+          "distance_m"
+        ],
+        "title": "NearbyPlaceOut",
+        "type": "object"
+      },
       "NewPlaceIn": {
         "properties": {
           "address": {
@@ -3696,6 +3753,86 @@
           "rows"
         ],
         "title": "RefreshOut",
+        "type": "object"
+      },
+      "ReverseIn": {
+        "properties": {
+          "lat": {
+            "maximum": 90,
+            "minimum": -90,
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "maximum": 180,
+            "minimum": -180,
+            "title": "Lon",
+            "type": "number"
+          }
+        },
+        "required": [
+          "lon",
+          "lat"
+        ],
+        "title": "ReverseIn",
+        "type": "object"
+      },
+      "ReverseOut": {
+        "properties": {
+          "country": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AreaOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "county": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AreaOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "label": {
+            "description": "\"near <town>, <state>, <country>\"; \"\" at sea",
+            "title": "Label",
+            "type": "string"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NearbyPlaceOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "region": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AreaOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "label",
+          "country",
+          "region",
+          "county",
+          "place"
+        ],
+        "title": "ReverseOut",
         "type": "object"
       },
       "RouteDetailOut": {
@@ -9000,6 +9137,60 @@
           }
         ],
         "summary": "Search Places",
+        "tags": [
+          "reference"
+        ]
+      }
+    },
+    "/api/v1/reference/reverse": {
+      "get": {
+        "description": "What a point is near and which country, state and US county it is in, from the server's\nown boundaries and gazetteer: the point never leaves the server (D-20). 429 with\nRetry-After past 60 lookups a minute.",
+        "operationId": "reverseGeocode",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "lon",
+            "required": true,
+            "schema": {
+              "maximum": 180,
+              "minimum": -180,
+              "title": "Lon",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lat",
+            "required": true,
+            "schema": {
+              "maximum": 90,
+              "minimum": -90,
+              "title": "Lat",
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReverseOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Reverse",
         "tags": [
           "reference"
         ]
