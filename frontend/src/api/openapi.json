@@ -1281,6 +1281,11 @@
             "title": "Added To Trips",
             "type": "integer"
           },
+          "arcs_added": {
+            "description": "older flight legs of the caller's that got their arc",
+            "title": "Arcs Added",
+            "type": "integer"
+          },
           "candidates_created": {
             "title": "Candidates Created",
             "type": "integer"
@@ -1316,6 +1321,7 @@
           "candidates_created",
           "added_to_trips",
           "skipped_rejected",
+          "arcs_added",
           "segments_linked"
         ],
         "title": "GroupResultOut",

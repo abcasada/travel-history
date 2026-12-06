@@ -277,6 +277,7 @@ def test_existing_sheet_leg_is_linked_not_duplicated(alice):
     rec = record(alice, "MCI", "DEN", dt.date(2019, 3, 1), number="UA1234")
     other = record(alice, "MCI", "DEN", dt.date(2019, 3, 1), number="UA 999")  # another flight
     with rls_context(alice.pk):
+        Route.objects.filter(leg=leg).delete()  # as a leg saved before arcs existed
         result = grouping.group_flights(alice)
         assert result["matched"] == 1
         assert FlightLink.objects.get(record=rec).leg_id == leg.pk
@@ -405,3 +406,14 @@ def test_other_users_segments_are_never_linked(alice):
         assert dedupe.link_flying_segments(alice.pk) == 0
         leg.refresh_from_db()
         assert leg.source_segments == []
+
+
+@pytest.mark.django_db
+def test_grouping_gives_older_flight_legs_their_arc(alice):
+    leg = flight_leg(alice, "MCI", "DEN", at(1, 14))
+    with rls_context(alice.pk):
+        Route.objects.filter(leg=leg).delete()  # as a leg saved before arcs existed
+        assert grouping.group_flights(alice)["arcs_added"] == 1
+        leg.refresh_from_db()
+        assert leg.current_route.kind == "great_circle"
+        assert grouping.group_flights(alice)["arcs_added"] == 0

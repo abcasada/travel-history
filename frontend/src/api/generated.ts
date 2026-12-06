@@ -424,6 +424,8 @@ export interface GazetteerPlaceOut {
 export interface GroupResultOut {
   /** trip_key groups added to an existing trip */
   added_to_trips: number;
+  /** older flight legs of the caller's that got their arc */
+  arcs_added: number;
   candidates_created: number;
   legs_created: number;
   /** records linked to a flight leg that already existed */

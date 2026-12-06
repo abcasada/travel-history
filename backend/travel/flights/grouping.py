@@ -332,6 +332,7 @@ class Result:
             "candidates_created",
             "added_to_trips",
             "skipped_rejected",
+            "arcs_added",
             "segments_linked",
         )
         return {name: self.counts[name] for name in names}
@@ -486,6 +487,17 @@ class Grouper:
                 Trip.objects.filter(pk=trip.pk).update(detection_fingerprint=mark)
                 self.result.counts["candidates_created"] += 1
             self.add_legs(trip, rows, times)
+        # Flight legs made before arcs existed (typed in the app, from a trip sheet) get theirs.
+        for leg in Leg.objects.filter(
+            trip__owner_id=self.user.pk,
+            is_contribution=False,
+            mode=TravelMode.FLIGHT,
+            current_route__isnull=True,
+            origin_airport__isnull=False,
+            destination_airport__isnull=False,
+        ).select_related("trip", "origin_airport", "destination_airport"):
+            if ensure_great_circle(self.user, leg) is not None:
+                self.result.counts["arcs_added"] += 1
         self.result.counts["segments_linked"] = dedupe.link_flying_segments(self.user.pk)
         return self.result
 

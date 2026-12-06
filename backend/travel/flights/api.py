@@ -194,6 +194,7 @@ class GroupResultOut(Schema):
     candidates_created: int
     added_to_trips: int = Field(description="trip_key groups added to an existing trip")
     skipped_rejected: int
+    arcs_added: int = Field(description="older flight legs of the caller's that got their arc")
     segments_linked: int = Field(description="Timeline FLYING segments linked to flight legs")
 
 

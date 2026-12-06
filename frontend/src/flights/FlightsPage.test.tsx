@@ -92,6 +92,7 @@ test("group flights reports what it did", async () => {
         candidates_created: 1,
         added_to_trips: 0,
         skipped_rejected: 0,
+        arcs_added: 0,
         segments_linked: 2,
       },
     },
