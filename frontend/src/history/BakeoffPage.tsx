@@ -182,7 +182,10 @@ export function BakeoffPage() {
         <p className="text-sm text-slate-600">
           How well self-hosted tracking covers each day compared with Google Timeline. An hour
           counts as covered when it has a point, or when you stayed put between two points (or, for
-          Google, inside a visit). Only you can see this. <Link to="/history">Back to history</Link>
+          Google, inside a visit). Only you can see this.{" "}
+          <Link to="/history" className="text-blue-700 underline">
+            Back to history
+          </Link>
         </p>
       </div>
 
