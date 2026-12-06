@@ -44,3 +44,73 @@ Algorithm:
 
 **Review queue** (desktop, keyboard-driven): accept / merge with neighbor / split at a point /
 reject, then bulk tag and set purpose. Accepting confirms and locks the trip.
+
+### 11.10 As built (work-order item 18, D-200)
+
+Code: `travel/history/trip_detection.py` (what is a trip: home reference, excursions, nights,
+pieces, legs and stops, fingerprints), `travel/trips/detected.py` (the run and writing candidates,
+`run(owner_id, first, last)`), `travel/flights/matching.py` (step 6), `travel/trips/candidates.py`
+(confirm, reject, split, merge for every kind of candidate), `travel/trips/review_api.py`
+(`/review/*`, api.md §17). Evidence per detected trip lives in `trips_tripdetection` (own-only).
+
+**Where it differs from the steps above, or fills in what they leave open:**
+
+1. *Home reference*: only the user's own person's **confirmed** homes and long stays with a pin
+   (D-160). A period counts from 00:00 local on its first night to 00:00 two days after its last
+   night, so on a move day both homes are home. Days without one aren't detected; the run
+   reports `no_home_reference`.
+2. *Excursions*: samples are points (accuracy ≤ 250 m) and the ends of current level-0 Timeline
+   visits and activities. A trip starts at the last home sample before the first away one (at
+   most 30 min earlier) and ends at the first sample of a **return**: home samples spanning the
+   stay-point time (20 min), or followed by that long without an away sample. Passing home on
+   the highway doesn't end a trip; a silence over 72 h does (end unknown, `evidence.end = gap`).
+3. *Nights*: located as §10.3 locates them (`home_detection.locate_night`, in the zone where the
+   person was). Unlocated nights count as away when the last sample before and the first after
+   the window are both at least the day-trip distance from home; otherwise unknown. A night
+   located at home cuts the excursion there.
+4. *Day trips* (no away night): the parts between unknown nights, each measured by its own
+   samples, at ≥ 80.5 km and ≥ 3 h; a part from one home to a different one is a transfer, not
+   a trip.
+5. *Pieces*: visits of at least the stay time are stops (`lodging` when they hold a night's
+   middle, else `visit`; places reused by Google place id or within 50 m, else new and named
+   offline, D-170); Google activity types map to modes (car, taxi, motorcycle → drive; bus;
+   train, subway, tram → train; ferry, sailing → boat; walking, running, hiking → walk; cycling →
+   other; unknown → speed). FLYING segments a flight leg already holds make no leg of their own.
+6. *Legs*: split at mode changes and stays ≥ 2 h; shorter stays are stops on the leg. Each new leg
+   gets route version 1 of kind `gps` from the history's points (or the activities' ends): drive
+   legs keep it until item 24 map-matches them after confirmation (`detected.after_confirm` is
+   the hook; `MAP_MATCH_MODES`). Flight legs get the nearest airports with an IATA code within
+   30 km and so a great-circle arc. A matched flight record supplies airports, airline, number,
+   aircraft, seat, cabin and notes (times stay the history's) and a `detected` flight link.
+7. *Fingerprint* as step 8. The trip's dates are the local dates of its start and end.
+
+**Re-runs (step 9) and rule 7.** A run works on the affected days (all history for the nightly
+job; the days an import added; the old ∪ new range of a changed confirmed home or long stay)
+widened to the excursions and candidates reaching into them (±45 days, more while an excursion is
+cut). Trips fall into three groups:
+
+- *Replaceable* (unreviewed detected candidates, never edited): same fingerprint → kept (same
+  id); rebuilt in place only when the content hash changed (flight-record legs kept); removed
+  when nothing detects them any more (their flight records are released and regrouped).
+- *Absorbable* (unedited flight candidates, D-123): their flight legs inside a detected trip
+  move into it with routes and links; an emptied one is deleted.
+- *Protected* (everything else: confirmed and locked trips, edited, split or merged candidates):
+  an overlapping detection (by date) is dropped; one that detection made gets one
+  `source_changed` review flag per change of the raw history in its range (source hash), and
+  none while another source flag is still open. Nothing else about it changes, and the database
+  refuses it anyway: detection writes under the `detection` system context, whose triggers
+  reject changes to protected trips and their parts (permissions.md §6.4).
+
+Rejected fingerprints are dropped. Confirming locks; splitting and merging are in-app edits and
+remember the replaced guess's fingerprint as rejected. Absence from a re-import deletes nothing
+(rule 6: the importers never delete raw history, and detection never writes it); saved routes
+are never recomputed (rule 5: a rebuilt candidate's legs are new legs with their own version 1).
+
+**Runs.** Job `trip_detection` (04:07 UTC, Admins and Members, each as themselves); the task
+`history.detect_trips` (one at a time per user) after Timeline and GPX imports, after flight
+imports that made candidates, and after the user's own confirmed home or long-stay changes;
+`POST /review/detect`; `./dev manage detect_trips [--user] [--from] [--to]`. Each run writes a
+`detection_run` row (settings and counts only). Nothing logs a place, a date or a coordinate.
+
+**Settings** (the table above) come from the preference `trip_detection` (`PUT
+/preferences/trip_detection`), each value checked against a sane range; others stay defaults.

@@ -62,6 +62,9 @@ object under §6.2. "Participant" means a Member whose person participates in th
 | Daily coverage and the bake-off page (`/history/bakeoff`, its day detail and Recompute; item 12) | own only | own only | own only | own only | own only (empty: no raw history) | ❌ |
 | Trip spreadsheet imports: parsed tabs, key links, preview / commit / discard (§28.10); a key stands only for the importer's own trip | own only | own only | own only | own only | ❌ (no imports) | ❌ |
 | Flight grouping and trip candidates (`flight_link`, `POST /flights/group`, confirm / split / reject a candidate; candidates are private until confirmed; D-123) | own only | own only | ❌ | ❌ | ❌ (no imports) | ❌ |
+| Trip candidates of every kind (detected, flights, merged): read, and the review queue (`/review/candidates`, confirm (locks), reject, split, `/review/merge`, `POST /review/detect`; item 18, D-200). A candidate is its owner's alone until confirmed **whatever its visibility** (others: 404; RLS hides it, legs, stops and participants too) | own only (never others', even shared ones) | own only | ❌ (even when added as a participant) | ❌ | ❌ (403: no raw history) | ❌ |
+| Trip detection evidence (`trip_detection`: counts and distances from the owner's history; kept after confirmation) | own only | own only | ❌ | ❌ | ❌ | ❌ |
+| Review flags ("source changed", rule 7): list and resolve (`/review/flags`; D-200) | own trips only (RLS would allow trips they may edit; the policy keeps them the owner's) | own trips | ❌ | ❌ | ❌ (403) | ❌ |
 | Home periods (list, suggestions, validation, create for a person they manage, edit, confirm, reject, delete, run detection; item 15, D-160). Others' family-shared periods: read-only, listed with `include_shared`, without `evidence` | own; family-shared ones read-only | own; shared read-only | — | own; shared read-only | shared read-only (no writes, no detection) | ❌ |
 | Territory statistics (`GET /stats/territories`, `/shapes`; item 28, D-180): a person's rows | vis (rows of trips they can see; the person visible to them) | ✅ | vis | vis | vis | ❌ (never public until T37) |
 | Territory statistics: write the cache (only the refresh, as the trip's owner) | ❌ (refreshed as the owner) | ✅ own trips | ❌ | ❌ | ❌ | ❌ |
@@ -316,7 +319,8 @@ schema and fails if any user-owned table lacks RLS or a policy for each command.
 | Table group | SELECT | INSERT | UPDATE | DELETE |
 |---|---|---|---|---|
 | `location_point`, `point_rollup`, `timeline_segment`, `raw_file`, `import_batch`, `flight_record`, `trip_sheet_record`, `trip_sheet_link`, `coverage_report`, `detection_run`, `rejected_candidate`, `device_token`, `push_subscription`, `integration_setting`, `user_preference`, `tag` | `owner = app.user_id()`; `device_token` also by hash in the `ingest` context | same; points: Admin/Member only, and a named device must be the owner's unrevoked token | same (points/raw files: never, trigger; tokens: name and counters only, revocation final) | owner (points: purge only) |
-| `trip` | `app.can_view_trip(id)` | `owner = me AND app.can_create()` | `app.can_edit_trip_core(id)` | `owner = me` |
+| `trip` | `app.trip_visible(...)`, and a candidate only for its owner (`status = 'confirmed' OR owner = me`, trips 0010; `app.can_view_trip` likewise, so every part of a candidate is hidden too) | `owner = me AND app.can_create()` | owner, or the Admin on a confirmed trip they can see | `owner = me` |
+| `trip_detection` (item 18) | `owner = me AND app.is_family()` | `owner = me AND app.can_create()` and the trip is mine | same | same |
 | `leg`, `route` | `app.can_view_trip(trip)` | core editor, or contributor with `author = me` | core editor on core legs, author on own (while they may contribute) | same as update; legs also the trip owner once a contributor left the trip (Q-16) |
 | `stats_territoryvisit`, `stats_tripterritorystate` (item 28) | `app.can_view_trip(trip)` | trip owner (`app.trip_owner(trip) = me`) and `app.can_create()` | same | same |
 | `routing_routerequestcache` | `owner = me AND app.is_family()` | `owner = me AND app.can_create()` | same | same as select |
@@ -380,6 +384,18 @@ matrix (§6.3) is unchanged. Tests: `tests/permissions/test_user_jobs.py`, as `t
 the `jobs` context, one transaction and one user's rows per body call, no context left behind,
 failure isolation, the run lock with a real second connection and a concurrent thread, the
 `stale_uploads` job end to end).
+
+**Trip detection (work-order item 18, D-200).** `trips/migrations/0010_tripdetection.py` makes
+candidates owner-only in SQL whatever their visibility (above), adds the own-only
+`trips_tripdetection`, and guards rule 7 in the database: trip detection writes under the system
+context `detection` (it grants no rows), and triggers refuse, in that context only, any insert,
+update or delete of a trip that is confirmed, locked or edited in the app (`app.trip_protected`),
+or of its legs, stops, participants, leg overrides, routes and (flights 0005) flight links;
+setting `needs_review` is the one change allowed. Detection itself may only insert unreviewed
+candidates (status `candidate`, not locked, not edited). Other contexts (the owner's own edits,
+imports) are unaffected. Tests: `tests/permissions/test_review_api.py` (every endpoint per
+actor; shared candidates invisible and unchangeable in SQL; evidence only for one's own trip;
+the Admin can't confirm a candidate in SQL) and `tests/test_trip_detection.py` (the guard).
 
 **Performance notes (milestone 2.3).** Policies on large tables write the role check as
 `(SELECT app.is_family())`, so PostgreSQL computes it once per statement (an InitPlan) instead of
