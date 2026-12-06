@@ -3,8 +3,13 @@
 //   1. once the session is due, a save still lands (the grace for writes, D-122), and the next read
 //      (opening Trips) sends the SPA straight to the provider (no Sign in screen); the sign-in comes
 //      back to the same page and the save is there;
-//   2. a second re-check within a minute shows the Sign in screen instead (the loop guard).
-// The save is a preference (`e2e_recheck`) of dev-member's, left behind on purpose (harmless).
+//   2. a second re-check within a minute shows the Sign in screen instead (the loop guard);
+//   3. in a new tab (its own guard): a stop being added when the check falls due survives a place
+//      search's refused read (the redirect waits, D-131); saving it lands and then signs in;
+//   4. in another tab, past the grace: the save is refused, the notice says so and the input
+//      stays; signing in again in a new tab lets the same save land here, with no redirect.
+// The save is a preference (`e2e_recheck`) of dev-member's, left behind on purpose (harmless);
+// steps 3–4 delete the trip they make.
 // The mock provider asks for a user name each time; Authentik answers silently while its own
 // session lasts.
 import { chromium } from "playwright-core";
@@ -20,10 +25,36 @@ const browser = await chromium.connectOverCDP(`http://127.0.0.1:${cdpPort}`);
 const context = await browser.newContext({ viewport: { width: 1400, height: 850 } });
 const page = await context.newPage();
 const atProvider = (u) => u.port === oidcPort;
-async function signInAtProvider() {
-  await page.locator("input[name=username]").fill("dev-member");
-  await page.locator("input[type=submit]").click();
+async function signInAtProvider(tab = page) {
+  await tab.locator("input[name=username]").fill("dev-member");
+  await tab.locator("input[type=submit]").click();
 }
+function trackLogins(tab) {
+  const seen = [];
+  tab.on("request", (r) => {
+    const u = new URL(r.url());
+    if (u.pathname === "/auth/login") seen.push(u.searchParams.get("next"));
+  });
+  return seen;
+}
+async function api(tab, method, path, body) {
+  return tab.evaluate(
+    async ([method, path, body]) => {
+      const csrf = document.cookie.split("; ").find((c) => c.startsWith("csrftoken="))?.slice(10) ?? "";
+      const response = await fetch(path, {
+        method,
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": decodeURIComponent(csrf) },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      const text = await response.text();
+      return { status: response.status, body: text ? JSON.parse(text) : null };
+    },
+    [method, path, body],
+  );
+}
+let tripId = null;
+let current = page;
 try {
   await page.goto(`${base}/app/`);
   await page.waitForLoadState("networkidle");
@@ -85,9 +116,92 @@ try {
   if (logins.length !== 1) throw new Error(`redirected again within a minute: ${JSON.stringify(logins)}`);
   if (atProvider(new URL(page.url()))) throw new Error("redirected again within a minute");
   await page.screenshot({ path: "out/recheck-guard.png" });
+
+  // 3. A new tab (no guard yet): sign in, add a stop to a fresh trip, and let the check fall due.
+  const tabB = await context.newPage();
+  current = tabB;
+  const loginsB = trackLogins(tabB);
+  await tabB.goto(`${base}/app/`);
+  const signInLink = tabB.getByRole("link", { name: "Sign in" });
+  await Promise.race([
+    tabB.waitForURL(atProvider, { timeout: 15000 }).catch(() => {}),
+    signInLink.waitFor({ timeout: 15000 }).catch(() => {}),
+  ]);
+  if (!atProvider(new URL(tabB.url()))) await signInLink.click();
+  await tabB.waitForURL(atProvider);
+  await signInAtProvider(tabB);
+  await tabB.waitForURL(/\/app\//);
+  const signedInB = Date.now();
+  const created = await api(tabB, "POST", "/api/v1/trips", { title: "E2E recheck trip", start_date: "2001-02-03", end_date: "2001-02-04", purpose_id: null, notes: "" });
+  if (created.status !== 201) throw new Error(`creating the trip answered ${created.status}`);
+  tripId = created.body.id;
+  const editPath = `/app/trips/${tripId}/edit`;
+  await tabB.goto(`${base}${editPath}`);
+  await tabB.getByRole("button", { name: "Add stop" }).click();
+  const stopForm = tabB.getByRole("form", { name: "New stop" });
+  await stopForm.getByLabel("Place name").fill("E2E Recheck Stop");
+  await stopForm.getByLabel("Coordinates for the new stop").fill("38.1, -97.1");
+  await stopForm.getByRole("button", { name: "Use" }).click();
+  await tabB.waitForTimeout(Math.max(0, signedInB + (recheck + 2) * 1000 - Date.now()));
+  if (Date.now() - signedInB > (2 * recheck - 4) * 1000) throw new Error("step 3 setup took longer than the grace");
+  const loginsBefore = loginsB.length;
+  // A place search while typing: its read is refused, and the redirect waits for the form.
+  await stopForm.getByLabel("City for the new stop").pressSequentially("Wich", { delay: 50 });
+  const held = tabB.getByTestId("recheck-notice");
+  await held.waitFor({ timeout: 10000 });
+  if (!(await held.innerText()).includes("Save or discard")) throw new Error(`held notice: ${await held.innerText()}`);
+  await tabB.waitForTimeout(1000);
+  if (loginsB.length !== loginsBefore || atProvider(new URL(tabB.url()))) throw new Error("a read during the edit sent the tab to sign-in");
+  if ((await stopForm.getByLabel("Place name").inputValue()) !== "E2E Recheck Stop") throw new Error("the stop's name was lost");
+  await tabB.screenshot({ path: "out/recheck-held.png" });
+  await stopForm.getByLabel("City for the new stop").fill("");
+  await stopForm.getByRole("button", { name: "Add stop" }).click();
+  await tabB.waitForURL(atProvider, { timeout: 15000 });
+  if (loginsB.at(-1) !== editPath) throw new Error(`the held redirect went to ${JSON.stringify(loginsB)}`);
+  await signInAtProvider(tabB);
+  await tabB.waitForURL(/\/app\//);
+  const signedInB2 = Date.now();
+  if (new URL(tabB.url()).pathname !== editPath) throw new Error(`came back to ${tabB.url()}`);
+  const afterB = await api(tabB, "GET", `/api/v1/trips/${tripId}`);
+  if (!afterB.body?.stops?.some((st) => st.place.name === "E2E Recheck Stop")) throw new Error("the held stop wasn't saved");
+
+  // 4. Another tab, past the grace: a save is refused, the input stays, a new-tab sign-in fixes it.
+  const tabC = await context.newPage();
+  current = tabC;
+  const loginsC = trackLogins(tabC);
+  await tabC.goto(`${base}${editPath}`);
+  const title = tabC.getByLabel("Title");
+  await title.waitFor();
+  await title.fill("E2E recheck renamed");
+  await tabC.waitForTimeout(Math.max(0, signedInB2 + (2 * recheck + 2) * 1000 - Date.now()));
+  await tabC.getByRole("button", { name: "Save", exact: true }).click();
+  const ended = tabC.getByRole("alert").filter({ hasText: "wasn't saved" });
+  await ended.waitFor({ timeout: 10000 });
+  await tabC.waitForTimeout(1000);
+  if (loginsC.length !== 0 || atProvider(new URL(tabC.url()))) throw new Error("the refused save sent the tab to sign-in");
+  if ((await title.inputValue()) !== "E2E recheck renamed") throw new Error("the title was lost");
+  await tabC.screenshot({ path: "out/recheck-ended.png" });
+  const [popup] = await Promise.all([
+    context.waitForEvent("page"),
+    tabC.getByRole("link", { name: "Sign in again in a new tab" }).click(),
+  ]);
+  await popup.waitForURL(atProvider, { timeout: 15000 });
+  await signInAtProvider(popup);
+  await popup.waitForURL(/\/app\//);
+  await popup.close();
+  await tabC.getByRole("button", { name: "Save", exact: true }).click();
+  await tabC.getByText(/^Saved at/).waitFor({ timeout: 10000 });
+  if (await tabC.getByTestId("recheck-notice").count()) throw new Error("the notice stayed after the save");
+  await tabC.waitForTimeout(1000);
+  if (loginsC.length !== 0 || atProvider(new URL(tabC.url()))) throw new Error("a redirect followed the save");
+  const afterC = await api(tabC, "GET", `/api/v1/trips/${tripId}`);
+  if (afterC.body?.title !== "E2E recheck renamed") throw new Error(`the title is ${JSON.stringify(afterC.body?.title)}`);
+  const removed = await api(tabC, "DELETE", `/api/v1/trips/${tripId}`);
+  if (removed.status !== 204) throw new Error(`deleting the trip answered ${removed.status}`);
+  tripId = null;
 } catch (e) {
-  await page.screenshot({ path: "out/recheck-failure.png" }).catch(() => {});
-  console.log(JSON.stringify({ ok: false, failedAt: page.url(), body: (await page.locator("body").innerText().catch(() => "")).slice(0, 300), error: String(e).slice(0, 300) }));
+  await current.screenshot({ path: "out/recheck-failure.png" }).catch(() => {});
+  console.log(JSON.stringify({ ok: false, failedAt: current.url(), tripLeft: tripId, body: (await current.locator("body").innerText().catch(() => "")).slice(0, 300), error: String(e).slice(0, 300) }));
   await browser.close();
   process.exit(1);
 }
