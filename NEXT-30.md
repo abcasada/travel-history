@@ -1,6 +1,6 @@
 # NEXT-30 (item 30, T29 mobile shell; lane 2, branch item/30)
 
-- **State:** built and committed; see the last commit for the final test results. D-150 (take the
+- **State:** done. `./dev test-quick` 2940 + 287 passed, `./dev lint` clean, `./dev e2e` green incl. PWA check (all exit 0, lane 2). D-150 (take the
   next free number at merge; the code comments and docs say D-150).
 - **What changed:** mobile tabs Map / Trips / History / Me (`shells/mobileTabs.ts`, pure rules);
   `/me` page (`pages/Me.tsx`) holds the account menu (`accountLinks()` shared with the desktop
