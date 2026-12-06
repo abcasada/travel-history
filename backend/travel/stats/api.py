@@ -1,5 +1,8 @@
-"""Statistics API (statistics.md §15.2, api.md §17, work-order item 28, D-180).
+"""Statistics API (statistics.md §15.2–§15.3, api.md §17; work-order items 28 and 29, D-180 and
+D-210).
 
+A person's distances and flights are read from the trips tables under row-level security
+(`travel.stats.distances`), so they too come only from trips the caller could open.
 A person's territories come from `stats_territoryvisit`, whose row-level security shows a row
 only to someone who may see its trip: the counts a caller gets are exactly those of the trips
 they could open, never more. Nothing here reaches public pages (permissions.md §6.5).
@@ -20,10 +23,11 @@ from ninja.errors import HttpError
 from travel.accounts.models import Person
 from travel.core import policy
 from travel.geo import territories as geo_territories
-from travel.geo.models import Territory
-from travel.trips.models import LegParticipantOverride, TripParticipant
+from travel.geo.models import AircraftType, Airline, Airport, Territory
+from travel.vehicles.models import Vehicle
+from travel.trips.models import CabinClass, LegParticipantOverride, TripParticipant
 
-from . import tasks
+from . import distances, tasks
 from .models import TerritoryVisit
 from .territories import stale_owners
 
@@ -236,3 +240,246 @@ def territory_shapes(request, params: Query[TerritoryShapesIn]):
             {"code": code, "name": name, "trips": len(trips[code]), "geometry": geometry}
             for code, name, geometry in cursor.fetchall()
         ]
+
+
+# --- Distances and flights (statistics.md §15.3, item 29, D-210) ------------------------------
+
+
+class DistanceFilterIn(Schema):
+    person_id: int | None = Field(None, description="whose statistics; default: your own person")
+    year: int | None = Field(None, ge=1900, le=2200, description="only legs started in this year")
+
+
+class ModeDistanceOut(Schema):
+    mode: str
+    distance_m: float
+    legs: int
+
+
+class YearDistanceOut(Schema):
+    year: int
+    distance_m: float
+    legs: int
+
+
+class VehicleDistanceOut(Schema):
+    vehicle_id: int
+    name: str = Field(description="the vehicle's nickname, else year make model")
+    distance_m: float
+    legs: int
+
+
+class ModeCountOut(Schema):
+    mode: str
+    legs: int
+
+
+class ExcludedLegsOut(Schema):
+    legs: int = Field(description="legs left out of the sums: no current route (flights: no airports either)")
+    by_mode: list[ModeCountOut]
+
+
+class DistanceStatsOut(Schema):
+    person: PersonRefOut
+    year: int | None
+    total_m: float = Field(description="metres, over the legs with a length")
+    legs: int = Field(description="legs counted in total_m")
+    by_mode: list[ModeDistanceOut]
+    by_vehicle: list[VehicleDistanceOut] = Field(description="only legs that name a vehicle")
+    by_year: list[YearDistanceOut] = Field(description="every year, whatever the year filter")
+    excluded: ExcludedLegsOut
+    years: list[int] = Field(description="years with any leg, for the year filter")
+
+
+class AirportStatOut(Schema):
+    id: int
+    code: str = Field(description="IATA, else ICAO, else the OurAirports ident")
+    name: str
+    municipality: str
+    country: str
+    lon: float
+    lat: float
+    departures: int
+    arrivals: int
+    visits: int = Field(description="departures plus arrivals")
+
+
+class NamedCountOut(Schema):
+    id: int | None = Field(description="null: not recorded")
+    name: str
+    code: str
+    flights: int
+
+
+class CabinCountOut(Schema):
+    cabin_class: str = Field(description="empty: not recorded")
+    label: str
+    flights: int
+
+
+class FlightRouteOut(Schema):
+    airports: list[str] = Field(description="the two airports' codes, alphabetically")
+    distance_m: float | None
+    flights: int = Field(description="flights between them, either direction")
+
+
+class FlightRefOut(Schema):
+    leg_id: int
+    trip_id: int
+    date: dt.date
+    origin: str
+    destination: str
+    flight_number: str
+    distance_m: float
+
+
+class FlightStatsOut(Schema):
+    person: PersonRefOut
+    year: int | None
+    flights: int
+    distance_m: float = Field(description="great-circle metres over the flights with a length")
+    measured: int = Field(description="flights counted in distance_m")
+    airports: list[AirportStatOut]
+    airlines: list[NamedCountOut]
+    aircraft: list[NamedCountOut]
+    cabin_classes: list[CabinCountOut]
+    routes: list[FlightRouteOut]
+    longest: FlightRefOut | None
+    shortest: FlightRefOut | None
+    years: list[int] = Field(description="years with any flight, for the year filter")
+
+
+def _vehicle_names(ids: list[int]) -> dict[int, str]:
+    """Names of the vehicles the caller can see (a hidden one they don't manage stays
+    unnamed)."""
+    return {v.pk: str(v) for v in Vehicle.objects.filter(pk__in=ids)}
+
+
+@router.get("/stats/distances", response=DistanceStatsOut, operation_id="getDistanceStats")
+def distance_stats(request, params: Query[DistanceFilterIn]):
+    """Distance travelled by a person, by mode, vehicle and year, from the confirmed trips the
+    caller can see: each leg's current saved route, great-circle for flights. Legs without
+    one are counted in `excluded`, never estimated."""
+    person = _person(request, params.person_id)
+    summary = distances.distance_summary(
+        distances.person_legs(request.user, person), params.year
+    )
+    names = _vehicle_names([row["vehicle_id"] for row in summary["by_vehicle"]])
+    for row in summary["by_vehicle"]:
+        row["name"] = names.get(row["vehicle_id"], "A vehicle you can't see")
+    return {
+        "person": {"id": person.pk, "display_name": person.display_name},
+        "year": params.year,
+        **summary,
+    }
+
+
+def _airport_code(airport: Airport) -> str:
+    return airport.iata_code or airport.icao_code or airport.ident
+
+
+@router.get("/stats/flights", response=FlightStatsOut, operation_id="getFlightStats")
+def flight_stats(request, params: Query[DistanceFilterIn]):
+    """A person's flights from the confirmed trips the caller can see: airports (with their
+    locations, for the map), airlines, aircraft types, cabin classes, routes, the longest and
+    shortest (great-circle)."""
+    person = _person(request, params.person_id)
+    summary = distances.flight_summary(distances.person_legs(request.user, person), params.year)
+    deps, arrs = summary["departures"], summary["arrivals"]
+    airport_ids = set(deps) | set(arrs)
+    for ref in (summary["longest"], summary["shortest"]):
+        if ref is not None:
+            airport_ids |= {ref.origin_airport_id, ref.destination_airport_id} - {None}
+    airports = {a.pk: a for a in Airport.objects.filter(pk__in=airport_ids)}
+
+    def code(airport_id: int | None) -> str:
+        airport = airports.get(airport_id) if airport_id else None
+        return _airport_code(airport) if airport else ""
+
+    def ref_out(leg) -> dict | None:
+        if leg is None:
+            return None
+        return {
+            "leg_id": leg.id,
+            "trip_id": leg.trip_id,
+            "date": leg.day,
+            "origin": code(leg.origin_airport_id),
+            "destination": code(leg.destination_airport_id),
+            "flight_number": leg.flight_number,
+            "distance_m": leg.distance_m,
+        }
+
+    airport_rows = [
+        {
+            "id": a.pk,
+            "code": _airport_code(a),
+            "name": a.name,
+            "municipality": a.municipality,
+            "country": a.iso_country,
+            "lon": a.point.x,
+            "lat": a.point.y,
+            "departures": deps.get(a.pk, 0),
+            "arrivals": arrs.get(a.pk, 0),
+            "visits": deps.get(a.pk, 0) + arrs.get(a.pk, 0),
+        }
+        for a in airports.values()
+        if a.pk in deps or a.pk in arrs
+    ]
+    airport_rows.sort(key=lambda r: (-r["visits"], r["code"]))
+    airline_names = {
+        a.pk: (a.name, a.iata or a.icao)
+        for a in Airline.objects.filter(pk__in=[k for k in summary["airlines"] if k])
+    }
+    aircraft_names = {
+        a.pk: (a.name, a.icao or a.iata)
+        for a in AircraftType.objects.filter(pk__in=[k for k in summary["aircraft"] if k])
+    }
+
+    def named(counts: dict, names: dict) -> list[dict]:
+        rows = [
+            {
+                "id": key,
+                "name": names.get(key, ("Not recorded", ""))[0] if key else "Not recorded",
+                "code": names.get(key, ("", ""))[1] if key else "",
+                "flights": n,
+            }
+            for key, n in counts.items()
+        ]
+        # Unknown last, then by count.
+        return sorted(rows, key=lambda r: (r["id"] is None, -r["flights"], r["name"]))
+
+    cabin_labels = dict(CabinClass.choices)
+    routes = [
+        {
+            "airports": sorted([code(a), code(b)]),
+            "distance_m": route["distance_m"],
+            "flights": route["flights"],
+        }
+        for (a, b), route in summary["routes"].items()
+    ]
+    routes.sort(key=lambda r: (-r["flights"], -(r["distance_m"] or 0)))
+    return {
+        "person": {"id": person.pk, "display_name": person.display_name},
+        "year": params.year,
+        "flights": summary["flights"],
+        "distance_m": summary["distance_m"],
+        "measured": summary["measured"],
+        "airports": airport_rows,
+        "airlines": named(summary["airlines"], airline_names),
+        "aircraft": named(summary["aircraft"], aircraft_names),
+        "cabin_classes": sorted(
+            (
+                {
+                    "cabin_class": cabin,
+                    "label": cabin_labels.get(cabin, "Not recorded") if cabin else "Not recorded",
+                    "flights": n,
+                }
+                for cabin, n in summary["cabins"].items()
+            ),
+            key=lambda r: (r["cabin_class"] == "", -r["flights"]),
+        ),
+        "routes": routes,
+        "longest": ref_out(summary["longest"]),
+        "shortest": ref_out(summary["shortest"]),
+        "years": summary["years"],
+    }
