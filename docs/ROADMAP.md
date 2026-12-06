@@ -113,7 +113,7 @@ Tiers: [M] builder-medium, [H] builder-high, [X] builder-xhigh, [R] reviewer-xhi
     - Status: done (2026-12-06; D-123; synthetic data until Adam's spreadsheet)
 12. **[M] T10:** coverage report, without the trip comparison.
     - Footprint: `history` (coverage report), `core.jobs` (daily job), `tracking` (?), fe:history (bake-off page). Flags: api, migrations (?).
-    - Status: in progress (2026-12-06, lane 1)
+    - Status: done (2026-12-06; D-140; trip comparison waits for item 22; coverage backfilled in dev)
     - **→ Review pause A:** history, flights, and tracking are live. I'll try them.
 13. **[H] The rest of T18:** tags, stops, notes, media, tracks, the routes listing, bulk edit, duplicates/join/merge, leg reorder and list filters. Make sure a removed participant can no longer edit or delete their notes and tracks, matching the leg rule from item 6. Apply Adam's answer to Q-16.
     - Status: done (2026-11-19)
@@ -149,7 +149,7 @@ Tiers: [M] builder-medium, [H] builder-high, [X] builder-xhigh, [R] reviewer-xhi
         - Status: done (2026-11-24)
 15. **[H] T9:** home-period detection. It also builds every home-period endpoint (suggestions; confirm, edit, reject; manual create and edit with the gap/overlap validation), so item 16 is frontend-only and can run beside item 18.
     - Footprint: `history` (home periods, detection), `core.jobs`, `core.policy` (?). Flags: api, migrations (?).
-    - Status: todo
+    - Status: in progress (2026-12-06, lane 1)
 16. **[M] T9:** the review UI and manual entry, on item 15's endpoints.
     - Footprint: fe:homes (new), fe:map (pin) (?). Flags: none.
     - Status: todo
@@ -625,3 +625,4 @@ Nature: mech = mechanical, mod = moderate, hard. Size is S/M/L/XL with approxima
 - 2026-12-06: item 32a done and verified in lane 2, merged (`./dev test-quick` 2871 + 227 passed in the main checkout; e2e incl. the new PWA check green in the lane). D-130. Lane 2 takes 43e [H].
 - 2026-12-06: item 11 done and verified in lane 1, merged (`./dev test-quick` 2940 + 233 passed in the main checkout; e2e green in the lane; flights 0003–0004 applied in dev). D-123. Lane 1 takes 12.
 - 2026-12-06: item 43e done and verified in lane 2, merged (`./dev test-quick` 2940 + 249 passed in the main checkout; `./dev e2e --recheck` green in the lane). D-131. Lane 2 takes 30.
+- 2026-12-06: item 12 done and verified in lane 1, merged (`./dev test-quick` 2984 + 254 passed in the main checkout; e2e green in the lane; history 0015 applied and `coverage_backfill` run in dev: 4,487 days, 98 s). D-140. Lane 1 takes 15 (14a-2 waits: its fe:trips stop editor overlaps 30's fe:trips).
