@@ -231,6 +231,11 @@ BULK_DIR = Path(env.str("TRAVEL_BULK_DIR_IN_CONTAINER", "/bulk"))
 TRAVEL_UPLOAD_CHUNK_BYTES = env.int("TRAVEL_UPLOAD_CHUNK_BYTES", 32 * 1024 * 1024)
 TRAVEL_UPLOAD_MAX_BYTES = env.int("TRAVEL_UPLOAD_MAX_BYTES", 2 * 1024**3)
 TRAVEL_USER_QUOTA_BYTES = env.int("TRAVEL_USER_QUOTA_BYTES", 20 * 1024**3)
+# Basic photos (photos.md §16.1, D-220): the largest upload, and the most pixels the worker
+# decodes (a 48 MP phone photo fits; JPEGs are decoded at a reduced scale first, so a larger
+# JPEG passes if its reduced decode fits). Everything above is refused, never resized.
+TRAVEL_PHOTO_MAX_BYTES = env.int("TRAVEL_PHOTO_MAX_BYTES", 40 * 1024 * 1024)
+TRAVEL_PHOTO_MAX_PIXELS = env.int("TRAVEL_PHOTO_MAX_PIXELS", 64_000_000)
 
 # --- Security -------------------------------------------------------------------------------
 SESSION_COOKIE_SECURE = env.bool("DJANGO_SECURE_COOKIES", True)

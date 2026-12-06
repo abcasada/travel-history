@@ -1848,7 +1848,8 @@ def delete_track(request, track_id: int):
 
 @router.get("/trips/{trip_id}/media", response=list[MediaOut], operation_id="listTripMedia")
 def list_trip_media(request, trip_id: int):
-    """Photo metadata for the trip (uploads and image files come with T31)."""
+    """Photo metadata for the trip. The images: `GET /media/{id}/thumb` and `/display`; new
+    photos: `POST /trips/{trip_id}/photos/uploads` (T31, D-220)."""
     trip = _trip(request, trip_id)
     rows = list(Media.objects.filter(trip=trip).order_by("captured_at", "created_at", "pk"))
     return _listed(request.user, trip, rows, _media)
@@ -1867,8 +1868,8 @@ def update_media(request, media_id: int, payload: MediaPatchIn):
 
 @router.delete("/media/{media_id}", response={204: None}, operation_id="deleteMedia")
 def delete_media(request, media_id: int):
-    """Removes the photo from the trip. Its image files are cleaned up by the photo store's
-    orphan sweep (T31)."""
+    """Removes the photo from the trip; its image files are deleted with it (T31, D-220). A
+    cover photo stops being the cover."""
     media = _contribution(request, Media, media_id, "photo", trip__isnull=False)
     _refuse_unless(policy.can_delete_contribution(request.user, media), "you cannot delete it")
     try:

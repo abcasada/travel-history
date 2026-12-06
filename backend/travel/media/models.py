@@ -1,6 +1,8 @@
 """Trip images (PLAN.md §5.7, §16): basic local photos now (stripped re-encodes on the HDD),
 Immich links later. Follows the trip's visibility."""
 
+import uuid
+
 from django.conf import settings
 from django.db import models
 from django.db.models import Q
@@ -53,3 +55,38 @@ class Media(models.Model):
 
     def __str__(self) -> str:
         return f"{self.source} media {self.pk}"
+
+
+class PhotoUpload(models.Model):
+    """A basic photo on its way in (photos.md §16.1, D-220): chunks as in the import uploads
+    (D-33), then the worker re-encodes it into a `Media` row and discards the original. The
+    uploader's own row (RLS: owner only); `media` points at the photo once it's done."""
+
+    class Status(models.TextChoices):
+        OPEN = "open", "Receiving chunks"
+        PROCESSING = "processing", "Processing"
+        DONE = "done", "Done"
+        FAILED = "failed", "Failed"
+        ABORTED = "aborted", "Aborted"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(User, on_delete=models.DO_NOTHING, related_name="+")
+    trip = models.ForeignKey("trips.Trip", on_delete=models.DB_CASCADE, related_name="+")
+    total_size = models.BigIntegerField()
+    chunk_size = models.PositiveIntegerField()
+    received_bytes = models.BigIntegerField(default=0)
+    next_index = models.PositiveIntegerField(default=0)
+    last_chunk_sha256 = models.CharField(max_length=64, blank=True)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.OPEN)
+    error = models.CharField(max_length=200, blank=True)
+    media = models.ForeignKey(
+        Media, null=True, blank=True, on_delete=models.DB_SET_NULL, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["trip", "owner", "status"], name="photoupload_trip_idx")]
+
+    def __str__(self) -> str:
+        return f"photo upload {self.pk} ({self.status})"

@@ -6,8 +6,9 @@ multipart file parts to temporary files (`/tmp`, a tmpfs in production, so memor
 web container hold tens of megabytes per request. This middleware runs before anything reads a
 body and answers 413 when the declared `Content-Length` is above the endpoint's limit:
 
-- the upload-chunk endpoint: one chunk (`TRAVEL_UPLOAD_CHUNK_BYTES`, 32 MiB), read by
-  `uploads.receive_chunk` with its own length and checksum checks;
+- the upload-chunk endpoints (imports, and basic photos since D-220): one chunk
+  (`TRAVEL_UPLOAD_CHUNK_BYTES`, 32 MiB), read by `uploads.receive_chunk` with its own length and
+  checksum checks;
 - the two tracker endpoints: `TRACKER_MAX_BODY_BYTES` (5 MiB), as the tracker views check;
 - everything else: `DATA_UPLOAD_MAX_MEMORY_SIZE` (2.5 MiB; the largest JSON body, a drawn
   route of 10,000 points, stays well under 1 MiB).
@@ -26,8 +27,9 @@ from django.http import HttpRequest, HttpResponse, JsonResponse
 
 from travel.core.exposure import INGEST_PATH
 
-# config/urls.py mounts the API at /api/v1/; travel.history.api's putChunk route.
-UPLOAD_CHUNK_PATH = re.compile(r"/api/v1/uploads/[^/]+/chunks/[^/]+")
+# config/urls.py mounts the API at /api/v1/; travel.history.api's putChunk route and
+# travel.media.api's putPhotoChunk route.
+UPLOAD_CHUNK_PATH = re.compile(r"/api/v1/(?:photos/)?uploads/[^/]+/chunks/[^/]+")
 
 
 def body_limit(request: HttpRequest) -> int:

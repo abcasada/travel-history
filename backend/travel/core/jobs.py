@@ -114,6 +114,14 @@ REGISTRY: dict[str, UserJob] = {
             body="travel.trips.detected.run",
             cron="7 4 * * *",
         ),
+        # Basic photos (photos.md §16.1, D-220): per user over the trips they own, delete files
+        # no photo row references, report rows whose files are missing, fail stalled uploads.
+        UserJob(
+            "photo_sweep",
+            (Role.ADMIN.value, Role.MEMBER.value),
+            body="travel.media.sweep.sweep_owner",
+            cron="29 3 * * *",
+        ),
         UserJob(
             "public_snapshots",
             (Role.ADMIN.value, Role.MEMBER.value),

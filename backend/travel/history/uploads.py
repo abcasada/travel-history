@@ -92,8 +92,15 @@ def create_session(
 
 
 def receive_chunk(
-    session: UploadSession, index: int, stream: BinaryIO, length: int, sha256: str
+    session: UploadSession,
+    index: int,
+    stream: BinaryIO,
+    length: int,
+    sha256: str,
+    path: Path | None = None,
 ) -> UploadSession:
+    """Append one chunk. Photo uploads (`travel.media.uploads`, D-220) pass their own session
+    row, with the same fields, and their part file's `path`."""
     if session.status != UploadSession.Status.OPEN:
         raise UploadError(409, "upload is not open")
     sha256 = sha256.strip().lower()
@@ -113,7 +120,7 @@ def receive_chunk(
         raise UploadError(422, "chunk length does not match Content-Length")
     if hashlib.sha256(data).hexdigest() != sha256:
         raise UploadError(422, "chunk checksum mismatch")
-    with part_path(session).open("r+b") as handle:
+    with (path or part_path(session)).open("r+b") as handle:
         # Write at the recorded offset (a crash mid-append must not leave stray bytes).
         handle.seek(session.received_bytes)
         handle.write(data)
