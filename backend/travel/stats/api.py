@@ -102,7 +102,9 @@ def _person(request, person_id: int | None) -> Person:
 def _visits(person: Person, mode: str, year: int | None):
     rows = TerritoryVisit.objects.filter(person=person, mode=mode)
     if year is not None:
-        rows = rows.filter(first_date__lte=dt.date(year, 12, 31), last_date__gte=dt.date(year, 1, 1))
+        rows = rows.filter(
+            first_date__lte=dt.date(year, 12, 31), last_date__gte=dt.date(year, 1, 1)
+        )
     return rows
 
 

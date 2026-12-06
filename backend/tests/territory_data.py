@@ -93,11 +93,17 @@ def make_world() -> SimpleNamespace:
             )
         airports = SimpleNamespace(
             ict=Airport.objects.create(
-                ident="KICT", type="large_airport", name="Synthetic ICT", point=WICHITA,
+                ident="KICT",
+                type="large_airport",
+                name="Synthetic ICT",
+                point=WICHITA,
                 iata_code="ICT",
             ),
             hnd=Airport.objects.create(
-                ident="RJTT", type="large_airport", name="Synthetic HND", point=TOKYO,
+                ident="RJTT",
+                type="large_airport",
+                name="Synthetic HND",
+                point=TOKYO,
                 iata_code="HND",
             ),
         )

@@ -3,7 +3,8 @@
 SYNTHETIC: a throwaway account with random trips; no real history is involved, and everything
 runs in one transaction that is rolled back at the end, so nothing is left behind.
 
-    ./dev shell -c "import runpy; runpy.run_path('tests/scale/territory_scale.py', run_name='__main__')"
+    ./dev shell -c "import runpy; runpy.run_path('tests/scale/territory_scale.py',
+                    run_name='__main__')"   (one line)
 
 Needs the boundaries (`./dev load-reference`), so it runs on a dev or lane stack. Builds
 TRIPS_US road trips of 1-3 legs (300-1500 km each, a vertex every ~150 m with some wiggle, like
@@ -57,12 +58,12 @@ def main() -> None:
     from travel.geo.reverse import area_codes
     from travel.stats.models import TerritoryVisit
     from travel.stats.territories import refresh_owner, stale_owners
-    from travel.trips.models import Leg, Place, Route, Stop
     from travel.trips.great_circle import geodesic, split_antimeridian
+    from travel.trips.models import Leg, Place, Route, Stop
 
     if not geo_territories.is_built():
         raise SystemExit("no territories: run ./dev load-reference (or build_territories) first")
-    rng = random.Random(28)
+    rng = random.Random(28)  # noqa: S311 (synthetic test data, not secrets)
     with transaction.atomic():
         started = time.monotonic()
         user = user_with_person(display_name="Synthetic territory scale")
@@ -154,8 +155,10 @@ def main() -> None:
                 Leg.objects.filter(pk=leg.pk).update(current_route=route)
                 legs += 1
         trips = TRIPS_US + TRIPS_EU + TRIPS_FLIGHT
-        print(f"built {trips} trips, {legs} legs, {vertices} road vertices in "
-              f"{time.monotonic() - started:.0f} s")
+        print(
+            f"built {trips} trips, {legs} legs, {vertices} road vertices in "
+            f"{time.monotonic() - started:.0f} s"
+        )
 
         with connection.cursor() as cursor:
             cursor.execute("SET LOCAL ROLE travel_app")
@@ -174,7 +177,9 @@ def main() -> None:
             from django.db.models import Min
 
             counts = {
-                level: TerritoryVisit.objects.filter(person=user.person, mode="through", level=level)
+                level: TerritoryVisit.objects.filter(
+                    person=user.person, mode="through", level=level
+                )
                 .values("code")
                 .annotate(first=Min("first_date"))
                 .count()
@@ -186,7 +191,9 @@ def main() -> None:
             f"({full / max(1, legs) * 1000:.0f} ms per leg)"
         )
         print(f"refresh with nothing changed: {again.recomputed} recomputed in {noop:.2f} s")
-        print(f"API stale check: {stale} in {check:.2f} s; aggregation {counts} in {aggregate:.2f} s")
+        print(
+            f"API stale check: {stale} in {check:.2f} s; aggregation {counts} in {aggregate:.2f} s"
+        )
         transaction.set_rollback(True)
 
 

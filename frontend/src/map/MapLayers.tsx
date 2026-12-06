@@ -1,5 +1,6 @@
 import { SheetLayers } from "../imports/SheetLayers";
 import { LegRouteLayer } from "../routing/LegRouteLayer";
+import { StatsLayers } from "../stats/StatsLayers";
 import { HistoryLayers } from "./HistoryLayers";
 import { MapPickHandler, MapViewTracker } from "./MapPick";
 import { TripLayers } from "./TripLayers";
@@ -9,6 +10,7 @@ import { TripLayers } from "./TripLayers";
 export function MapLayers() {
   return (
     <>
+      <StatsLayers />
       <HistoryLayers />
       <TripLayers />
       <LegRouteLayer />

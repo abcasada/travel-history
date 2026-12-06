@@ -101,7 +101,7 @@ SELECT DISTINCT f.route_id, t.level, t.code
   FROM fixed f
   JOIN geo_territorypiece p ON p.geom && f.g AND ST_Intersects(p.geom, f.g)
   JOIN geo_territory t ON t.id = p.territory_id
-"""
+"""  # noqa: S608 (only a constant is interpolated)
 
 
 def route_territories(route_ids: list[int]) -> dict[int, set[tuple[str, str]]]:

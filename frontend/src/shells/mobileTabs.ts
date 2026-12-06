@@ -1,6 +1,7 @@
 /** The mobile shell's tabs (ui.md §18.3, D-150) and how much of the screen the map gets on each
  * page. Pure, so the routing rules are unit-tested without rendering the shell. */
 import { selectedImportId } from "../imports/paths";
+import { statsPath } from "../stats/filter";
 import { paths } from "../trips/paths";
 
 export type MobileTab = "map" | "trips" | "history" | "me";
@@ -13,9 +14,11 @@ export const MOBILE_TABS: readonly { tab: MobileTab; to: string; label: string }
   { tab: "me", to: paths.me, label: "Me" },
 ];
 
-/** Account pages, reached from the Me tab (the desktop shell's account menu). */
+/** Account pages, reached from the Me tab (the desktop shell's account menu), and the
+ * statistics page (item 28, D-180), which Me lists first. */
 const ME_PAGES = [
   paths.me,
+  statsPath,
   paths.tags,
   paths.purposes,
   paths.people,
@@ -29,7 +32,7 @@ function under(pathname: string, root: string): boolean {
   return pathname === root || pathname.startsWith(`${root}/`);
 }
 
-/** The tab a page belongs to; null for desktop-only pages (review, stats, vehicles) and
+/** The tab a page belongs to; null for desktop-only pages (review, vehicles) and
  * unknown paths, which highlight no tab. */
 export function mobileTab(pathname: string): MobileTab | null {
   if (pathname === "/") return "map";
@@ -46,6 +49,6 @@ export type MapSize = "large" | "half" | "none";
 export function mapSize(pathname: string): MapSize {
   if (pathname === "/") return "large";
   if (under(pathname, paths.list) || under(pathname, "/history")) return "half";
-  if (selectedImportId(pathname) !== null) return "half";
+  if (selectedImportId(pathname) !== null || pathname === statsPath) return "half";
   return "none";
 }

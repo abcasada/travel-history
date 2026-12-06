@@ -18,7 +18,7 @@ test.each([
   ["/trackers", "me"],
   ["/about", "me"],
   ["/review", null],
-  ["/stats", null],
+  ["/stats", "me"],
   ["/tripsx", null],
   ["/nowhere", null],
 ])("%s belongs to the %s tab", (pathname, tab) => {
@@ -31,6 +31,7 @@ test.each([
   ["/trips/12", "half"],
   ["/history", "half"],
   ["/imports/4", "half"],
+  ["/stats", "half"],
   ["/imports", "none"],
   ["/me", "none"],
   ["/tags", "none"],

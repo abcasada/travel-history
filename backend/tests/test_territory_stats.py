@@ -423,9 +423,11 @@ def test_the_job_runs_for_every_member(world, owner):
 
 def test_build_makes_one_territory_per_code_with_pieces(world):
     with as_owner():
-        assert set(
-            Territory.objects.filter(level="region").values_list("code", flat=True)
-        ) == {"US-KS", "US-MO", "XJ-13"}
+        assert set(Territory.objects.filter(level="region").values_list("code", flat=True)) == {
+            "US-KS",
+            "US-MO",
+            "XJ-13",
+        }
         county = Territory.objects.get(level="county", code="29095")
         assert (county.name, county.country_code, county.region_code) == (
             "Synth Jackson County",

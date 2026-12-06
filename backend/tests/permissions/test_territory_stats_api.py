@@ -49,9 +49,9 @@ def stats(family, monkeypatch):
     with as_owner():
         for vis, trip in family.trips.items():
             place = Place.objects.create(
-                owner=family.alice, name=f"Synthetic {vis}", point=small_country_point(
-                    TRIP_COUNTRY[vis]
-                )
+                owner=family.alice,
+                name=f"Synthetic {vis}",
+                point=small_country_point(TRIP_COUNTRY[vis]),
             )
             Stop.objects.create(trip=trip, place=place, kind="lodging", author=family.alice)
     with rls_context(family.alice.pk):
@@ -102,9 +102,7 @@ def test_api_shows_bobs_territories_from_the_trips_the_caller_sees(client, stats
 @pytest.mark.parametrize("actor", ["admin", "alice", "bob", "carol", "victor"])
 def test_api_shapes_follow_the_same_rows(client, stats, actor):
     login(client, getattr(stats, actor))
-    response = client.get(
-        f"{URL}/shapes", {"person_id": stats.bob.person_id, "level": "country"}
-    )
+    response = client.get(f"{URL}/shapes", {"person_id": stats.bob.person_id, "level": "country"})
     assert response.status_code == 200
     shapes = response.json()
     assert {s["code"] for s in shapes} == countries_of(SEES[actor])
