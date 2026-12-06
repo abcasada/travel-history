@@ -69,7 +69,7 @@ export function BulkBar({
 }: {
   tripIds: number[];
   /** The loaded trips, to name refused ones. */
-  listed: TripOut[];
+  listed: Pick<TripOut, "id" | "title">[];
   panel: BulkPanel | null;
   setPanel: (panel: BulkPanel | null) => void;
   change: ReturnType<typeof useBulkChange>;

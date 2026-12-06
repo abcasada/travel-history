@@ -1,9 +1,9 @@
-/** The flights page (item 11): counts, grouping, and the review of suggested trips. */
-import { screen, waitFor, within } from "@testing-library/react";
+/** The flights page (item 11): counts, grouping, and a link to the review queue (item 19). */
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { FlightCandidateOut, MeOut } from "../api/generated";
+import type { MeOut } from "../api/generated";
 import { ME } from "../test/fetch";
-import { lastBody, renderAt, requests } from "../test/render";
+import { renderAt } from "../test/render";
 import { EMPTY_MAP } from "../test/trips";
 
 const MAP = { path: "/api/v1/trips/map", body: EMPTY_MAP };
@@ -11,68 +11,14 @@ const OVERVIEW = {
   path: "/api/v1/flights/overview",
   body: { records: 5, unmatched: 1, pending: 0, linked: 4, dismissed: 0, candidates: 1 },
 };
-const leg = (id: number, from: string, to: string, day: string) => ({
-  id,
-  sequence: id - 20,
-  record_id: id + 100,
-  start_utc: `2019-03-${day}T14:00:00Z`,
-  start_tz: "UTC",
-  time_precision: "exact",
-  origin_iata: from,
-  destination_iata: to,
-  airline_name: "Synthetic Air",
-  flight_number: `SY ${id}`,
-  distance_m: 857_000,
-  routed: true,
-  timeline_segments: id === 21 ? 1 : 0,
-});
-const CANDIDATE: FlightCandidateOut = {
-  id: 7,
-  title: "MCI → DEN → MCI",
-  status: "candidate",
-  start_date: "2019-03-01",
-  end_date: "2019-03-05",
-  date_precision: "day",
-  created_at: "2026-12-06T00:00:00Z",
-  legs: [leg(21, "MCI", "DEN", "01"), leg(22, "DEN", "MCI", "05")],
-};
-const LIST = { path: "/api/v1/flights/candidates", body: [CANDIDATE] };
-
-test("shows counts and a suggested trip with its legs", async () => {
-  renderAt("/flights", [MAP, OVERVIEW, LIST]);
-  const card = await screen.findByRole("listitem", { name: "Suggested trip MCI → DEN → MCI" });
-  expect(within(card).getByText("MCI → DEN")).toBeInTheDocument();
-  expect(within(card).getByText("in Timeline")).toBeInTheDocument();
-  expect(within(card).getAllByText(/857 km/)).toHaveLength(2);
-  expect(await screen.findByTestId("flight-counts")).toHaveTextContent("1 need attention");
-  // Only between legs: one split point for two legs.
-  expect(within(card).getAllByRole("button", { name: /Split after/ })).toHaveLength(1);
-});
-
-test("confirm, split and reject call the review endpoints", async () => {
+test("shows counts and hands the suggested trips to the review queue", async () => {
   const user = userEvent.setup();
-  vi.spyOn(window, "confirm").mockReturnValue(true);
-  const { fetchMock } = renderAt("/flights", [
-    MAP,
-    OVERVIEW,
-    LIST,
-    { method: "POST", path: "/api/v1/flights/candidates/7/confirm", body: CANDIDATE },
-    { method: "POST", path: "/api/v1/flights/candidates/7/split", body: [CANDIDATE, CANDIDATE] },
-    { method: "POST", path: "/api/v1/flights/candidates/7/reject", status: 204 },
-  ]);
-  await user.click(await screen.findByRole("button", { name: "Split after MCI → DEN" }));
+  renderAt("/flights", [MAP, OVERVIEW]);
+  expect(await screen.findByTestId("flight-counts")).toHaveTextContent("1 need attention");
+  expect(screen.getByText(/1 suggested trip waits in the review queue/)).toBeInTheDocument();
+  await user.click(screen.getByRole("link", { name: "Review flight suggestions" }));
   await waitFor(() =>
-    expect(lastBody(fetchMock, "POST", "/api/v1/flights/candidates/7/split")).toEqual({
-      after_leg_id: 21,
-    }),
-  );
-  await user.click(screen.getByRole("button", { name: "Confirm MCI → DEN → MCI" }));
-  await waitFor(() =>
-    expect(requests(fetchMock)).toContain("POST /api/v1/flights/candidates/7/confirm"),
-  );
-  await user.click(screen.getByRole("button", { name: "Reject MCI → DEN → MCI" }));
-  await waitFor(() =>
-    expect(requests(fetchMock)).toContain("POST /api/v1/flights/candidates/7/reject"),
+    expect(screen.getByTestId("location")).toHaveTextContent("/review?source=flight_import"),
   );
 });
 
@@ -80,8 +26,7 @@ test("group flights reports what it did", async () => {
   const user = userEvent.setup();
   renderAt("/flights", [
     MAP,
-    OVERVIEW,
-    { path: "/api/v1/flights/candidates", body: [] },
+    { ...OVERVIEW, body: { ...OVERVIEW.body, candidates: 0 } },
     {
       method: "POST",
       path: "/api/v1/flights/group",

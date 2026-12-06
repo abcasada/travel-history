@@ -13,6 +13,13 @@ const ROWS: [string, string][] = [
   ["f", "Fit the map to the selected trips"],
   ["t / u / p", "Tag, purpose or people for the selected trips"],
   ["1 to 7", "Set that purpose on the selected trips"],
+  ["j / k", "Review: next or previous suggestion (while splitting: move the split point)"],
+  ["a", "Review: accept (confirms and locks the trip)"],
+  ["r then r or Enter", "Review: reject (never suggested again)"],
+  ["m / Shift+M", "Review: merge with the next or previous suggestion"],
+  ["s then Enter or s", "Review: split after a leg (j / k choose the leg)"],
+  ["o or Enter", "Review: open the suggestion's trip page"],
+  ["t / u / 1 to 7", "Review: tag or set the purpose of the trips accepted here"],
   ["u / Shift+U", "Undo or redo in the route editor"],
   ["Esc", "Close dialogs, cancel, clear the selection"],
 ];
@@ -29,7 +36,7 @@ export function ShortcutHelp({ onClose }: { onClose: () => void }) {
         <table className="w-full text-sm">
           <tbody>
             {ROWS.map(([keys, action]) => (
-              <tr key={keys}>
+              <tr key={`${keys} ${action}`}>
                 <td className="py-1 pr-4 font-mono">{keys}</td>
                 <td className="py-1">{action}</td>
               </tr>

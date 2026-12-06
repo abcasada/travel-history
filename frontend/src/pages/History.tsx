@@ -5,6 +5,7 @@ import { getListImportsQueryKey, type ImportBatchOut, useListImports } from "../
 import { CoverageStrip } from "../history/CoverageStrip";
 import { type HistoryFilter, readFilter, writeFilter } from "../history/filter";
 import { pickFiles } from "../platform/files";
+import { reviewPath } from "../review/paths";
 import { type Progress, uploadFile } from "../upload/chunkedUpload";
 
 const BUSY = new Set(["queued", "processing"]);
@@ -161,6 +162,12 @@ export function HistoryPage() {
         into cells; zoom in for single points, and click one to see when it was recorded.
       </p>
       <HistoryMapControls />
+      <p className="mb-2 text-sm">
+        <Link to={reviewPath} className="text-blue-700 underline">
+          Review suggested trips
+        </Link>{" "}
+        <span className="text-slate-600">: trips found in this history, waiting for you.</span>
+      </p>
       <p className="mb-4 text-sm">
         <Link to="/history/bakeoff" className="text-blue-700 underline">
           Tracking bake-off

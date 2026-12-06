@@ -25,40 +25,63 @@ function activatesOnEnter(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && target.closest("a[href], button, summary") !== null;
 }
 
-export function bindShortcuts(map: ShortcutMap, target: Window | HTMLElement = window) {
-  let pending: string | null = null;
-  let pendingAt = 0;
+/** Every map bound on one target shares one listener, so a sequence started for one map ("g"
+ * then "r" in the shell) is never also read as a single key by another ("r" rejects in the
+ * review queue). Maps fire in the order they were bound. */
+type Registry = { maps: ShortcutMap[]; pending: string | null; pendingAt: number };
+const registries = new WeakMap<Window | HTMLElement, Registry>();
 
-  const onKeyDown = (event: Event) => {
-    const e = event as KeyboardEvent;
-    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
-    // Pressing Shift on its way to "*" or "J" must not cancel a pending sequence.
-    if (e.key === "Shift") return;
-    if (isTypingTarget(e.target) && e.key !== "Escape") return;
-    if (e.key === "Enter" && activatesOnEnter(e.target)) return;
-    const now = Date.now();
-    if (pending && now - pendingAt <= SEQUENCE_TIMEOUT_MS) {
-      const handler = map[`${pending} ${e.key}`];
-      pending = null;
-      if (handler) {
-        e.preventDefault();
-        handler(e);
-        return;
-      }
-    }
-    const handler = map[e.key];
-    if (handler) {
+function handlersFor(maps: ShortcutMap[], binding: string): ShortcutHandler[] {
+  return maps.flatMap((map) => (map[binding] ? [map[binding]] : []));
+}
+
+export function bindShortcuts(map: ShortcutMap, target: Window | HTMLElement = window) {
+  let registry = registries.get(target);
+  if (!registry) {
+    const created: Registry = { maps: [], pending: null, pendingAt: 0 };
+    registry = created;
+    registries.set(target, created);
+    target.addEventListener("keydown", (event) => onKeyDown(created, event));
+  }
+  const own = registry;
+  // A copy, so binding the same object twice still unbinds one at a time.
+  const entry = { ...map };
+  own.maps.push(entry);
+  return () => {
+    own.maps = own.maps.filter((m) => m !== entry);
+  };
+}
+
+function onKeyDown(registry: Registry, event: Event) {
+  const e = event as KeyboardEvent;
+  if (!registry.maps.length) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  // Pressing Shift on its way to "*" or "J" must not cancel a pending sequence.
+  if (e.key === "Shift") return;
+  if (isTypingTarget(e.target) && e.key !== "Escape") return;
+  if (e.key === "Enter" && activatesOnEnter(e.target)) return;
+  const maps = [...registry.maps];
+  const now = Date.now();
+  if (registry.pending && now - registry.pendingAt <= SEQUENCE_TIMEOUT_MS) {
+    const handlers = handlersFor(maps, `${registry.pending} ${e.key}`);
+    registry.pending = null;
+    if (handlers.length) {
       e.preventDefault();
-      handler(e);
+      for (const handler of handlers) handler(e);
       return;
     }
-    if (Object.keys(map).some((binding) => binding.startsWith(`${e.key} `))) {
-      pending = e.key;
-      pendingAt = now;
-    }
-  };
-  target.addEventListener("keydown", onKeyDown);
-  return () => target.removeEventListener("keydown", onKeyDown);
+  }
+  registry.pending = null;
+  const handlers = handlersFor(maps, e.key);
+  if (handlers.length) {
+    e.preventDefault();
+    for (const handler of handlers) handler(e);
+    return;
+  }
+  if (maps.some((m) => Object.keys(m).some((binding) => binding.startsWith(`${e.key} `)))) {
+    registry.pending = e.key;
+    registry.pendingAt = now;
+  }
 }
 
 /** React hook form; the latest handlers are always used without re-binding. */

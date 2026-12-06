@@ -1,5 +1,6 @@
 import { HomeLayers } from "../homes/HomeLayers";
 import { SheetLayers } from "../imports/SheetLayers";
+import { ReviewLayers } from "../review/ReviewLayers";
 import { LegRouteLayer } from "../routing/LegRouteLayer";
 import { StatsLayers } from "../stats/StatsLayers";
 import { HistoryLayers } from "./HistoryLayers";
@@ -14,6 +15,7 @@ export function MapLayers() {
       <StatsLayers />
       <HistoryLayers />
       <TripLayers />
+      <ReviewLayers />
       <LegRouteLayer />
       <SheetLayers />
       <HomeLayers />

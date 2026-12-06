@@ -75,3 +75,30 @@ test("a focused checkbox is not a text field: list keys keep working after ticki
   box.remove();
   unbind();
 });
+
+test("a sequence bound in one map is not also a single key in another (g r is not r)", () => {
+  const goReview = vi.fn();
+  const reject = vi.fn();
+  const unbindShell = bindShortcuts({ "g r": goReview });
+  const unbindPage = bindShortcuts({ r: reject });
+  press("g");
+  press("r");
+  expect(goReview).toHaveBeenCalledTimes(1);
+  expect(reject).not.toHaveBeenCalled();
+  press("r");
+  expect(reject).toHaveBeenCalledTimes(1);
+  unbindPage();
+  unbindShell();
+});
+
+test("a key bound in two maps fires both, in the order they were bound", () => {
+  const order: string[] = [];
+  const unbindA = bindShortcuts({ Escape: () => order.push("a") });
+  const unbindB = bindShortcuts({ Escape: () => order.push("b") });
+  press("Escape");
+  expect(order).toEqual(["a", "b"]);
+  unbindA();
+  press("Escape");
+  expect(order).toEqual(["a", "b", "b"]);
+  unbindB();
+});

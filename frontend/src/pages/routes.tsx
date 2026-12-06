@@ -6,6 +6,7 @@ import { HomesPage } from "../homes/HomesPage";
 import { ImportsPage } from "../imports/ImportsPage";
 import { TripSheetPreviewPage } from "../imports/TripSheetPreviewPage";
 import { PeoplePage } from "../people/PeoplePage";
+import { ReviewPage } from "../review/ReviewPage";
 import { LegRoutePage } from "../routing/LegRoutePage";
 import { StatsPage } from "../stats/StatsPage";
 import { PurposesPage } from "../trips/PurposesPage";
@@ -33,7 +34,7 @@ export function ListRoutes() {
       <Route path="tags" element={<TagsPage />} />
       <Route path="purposes" element={<PurposesPage />} />
       <Route path="people" element={<PeoplePage />} />
-      <Route path="review" element={<Placeholder title="Review queue" phase="phase 4" />} />
+      <Route path="review" element={<ReviewPage />} />
       <Route path="stats" element={<StatsPage />} />
       <Route path="vehicles" element={<Placeholder title="Vehicles" phase="phase 4" />} />
       <Route path="flights" element={<FlightsPage />} />
