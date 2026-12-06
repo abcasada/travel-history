@@ -368,11 +368,6 @@ def confirm_flight_candidate(request, trip_id: int):
 def split_flight_candidate(request, trip_id: int, payload: SplitIn):
     """Split after a leg: the later legs become a new candidate."""
     trip = _candidate(request, trip_id)
-
-    def move_links(moved: dict[int, int]) -> None:
-        for old, new in moved.items():
-            FlightLink.objects.filter(owner_id=request.user.pk, leg_id=old).update(leg_id=new)
-
     later = list(
         FlightRecord.objects.filter(
             link__leg__trip=trip, link__leg__sequence__gt=_sequence(trip, payload.after_leg_id)
@@ -384,7 +379,6 @@ def split_flight_candidate(request, trip_id: int, payload: SplitIn):
             trip,
             payload.after_leg_id,
             title=grouping.title_for(later) if later else f"{trip.title} (split)"[:200],
-            move_refs=move_links,
         )
         grouping.refresh_fingerprint(request.user.pk, first)
         grouping.refresh_fingerprint(request.user.pk, second)

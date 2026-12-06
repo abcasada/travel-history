@@ -53,11 +53,18 @@ def window(leg: Leg) -> tuple[dt.datetime, dt.datetime] | None:
     return start - WINDOW, end + WINDOW
 
 
-def linked_segment_ids(owner_id: int) -> set[int]:
-    """Every segment already standing for one of the owner's legs."""
+def linked_segment_ids(
+    owner_id: int, exclude_trip_ids: set[int] | frozenset = frozenset()
+) -> set[int]:
+    """Every segment already standing for one of the owner's legs. Trip detection passes the
+    unreviewed candidates it may rebuild as `exclude_trip_ids`: their segments are its own
+    earlier guess, not someone else's claim (item 18, D-200)."""
     ids: set[int] = set()
-    for row in Leg.objects.filter(trip__owner_id=owner_id).exclude(source_segments=[]):
-        ids.update(row.source_segments)
+    rows = Leg.objects.filter(trip__owner_id=owner_id).exclude(source_segments=[])
+    if exclude_trip_ids:
+        rows = rows.exclude(trip_id__in=list(exclude_trip_ids))
+    for source_segments in rows.values_list("source_segments", flat=True):
+        ids.update(source_segments)
     return ids
 
 

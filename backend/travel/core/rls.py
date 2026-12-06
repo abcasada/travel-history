@@ -15,9 +15,7 @@ from django.db import connections, transaction
 # no policy grants it any rows. 'detection': trip detection writing as the user; it grants
 # nothing either, and guard triggers refuse its writes to confirmed, locked or edited trips
 # (trips migration 0010, D-200).
-SYSTEM_CONTEXTS = frozenset(
-    {"", "auth", "detection", "ingest", "jobs", "public_form", "transfer"}
-)
+SYSTEM_CONTEXTS = frozenset({"", "auth", "detection", "ingest", "jobs", "public_form", "transfer"})
 
 
 def set_context(user_id: int | None, ctx: str = "", using: str = "default") -> None:
