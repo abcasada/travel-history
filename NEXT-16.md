@@ -1,6 +1,6 @@
 # NEXT-16 (item 16, lane 1, branch item/16)
 
-- **Status:** done. Homes page `/homes` (account menu / Me tab), suggestions with evidence
+- **Status:** done. Lane checks: `./dev test-quick` 3095 + 321 passed; lint and typecheck clean; `./dev e2e` green twice (fresh run and rerun, PWA ok). Homes page `/homes` (account menu / Me tab), suggestions with evidence
   (Confirm / Edit / Reject), timeline with gaps and overlaps, Detect again, manual entry and edit
   (town search, draggable pin, dates with precision or open, may overlap, 409 "Allow the
   overlap"). D-190 (decisions.md, PLAN.md line); home-history.md §10.4; ui.md; phases.md 2.5 ✅;
