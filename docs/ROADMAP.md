@@ -198,13 +198,13 @@ Tiers: [M] builder-medium, [H] builder-high, [X] builder-xhigh, [R] reviewer-xhi
     - Status: done (2026-12-06; D-180; territories built and rebuilt in dev; production needs `load_boundaries`, `build_territories`, `rebuild_territories` after its next deploy)
 29. **[M] T28:** distance and flight stats.
     - Footprint: item 28's stats app, fe:stats. Flags: api.
-    - Status: in progress (2026-12-06, lane 1)
+    - Status: done (2026-12-06; D-210; distances from stored route lengths, no cache)
 30. **[M] T29:** mobile features. Decide the final mobile tabs here. Pulled forward to run beside item 12 after Review pause B (frontend-only; depends only on T18 and T19).
     - Footprint: fe:shells (mobile shell, final tabs), fe:trips (mobile variants) (?), fe:map (?). Flags: none.
     - Status: done (2026-12-06; D-150: mobile tabs Map / Trips / History / Me; real-device check in Adam's review batch)
 31. **[H] T31:** basic photos. Tests must prove no EXIF, XMP, IPTC, maker notes, or HEIC metadata survive.
     - Footprint: `media`, `core.jobs` (orphan sweep), `config` (limits) (?), fe:trips (photos, cover), fe:upload (?). Flags: api, migrations (?).
-    - Status: todo
+    - Status: in progress (2026-12-06, lane 1)
 32. **T30 + T32,** split 2026-11-23 into two items with different dependencies.
     - **32a [M] T30 PWA polish:** install, offline shell, iOS meta, tested over Q-8's SSH port-forward (answered: (a)). Pulled forward to run beside item 11 after Review pause B.
       - Footprint: fe:pwa, fe:platform (?). Flags: none.
@@ -425,6 +425,9 @@ P1. **[H] Parallel readiness (Adam, 2026-11-23; D-98).** Runs alone, in the main
 43e. **[H] Forms hold the re-check redirect while they have unsaved input** (added 2026-11-24 from 43c's report). A read during an edit after the check fell due (a refetch on tab focus, a place search while typing) still redirects and loses the form; the server already keeps the session for the save (D-122). Forms with unsaved input defer the redirect (or keep the draft in sessionStorage and restore it after sign-in). Runs after 21b merges (it changes many of those forms).
    - Footprint: fe:auth (recheck), fe:trips forms, fe:routing editor (unsaved line). Flags: none.
    - Status: done (2026-12-06; D-131: the redirect is held while any editor has unsaved input; no browser storage)
+43f. **[M] Flaky frontend and e2e waits** (added 2026-12-06): `MobileShell.test.tsx` "the Me page holds the account menu" failed once under load (after switching to the desktop layout, `findByRole("link", {name: "Review"})` found an empty body; passes on rerun); the e2e's raw-history map wait failed once (14a-2's lane). Make both deterministic (await the lazy shell, a longer or event-based wait), and check for a real race.
+   - Footprint: fe:shells (test), e2e. Flags: none.
+   - Status: todo
 
 42a. **[X] Go-live hardening from 41a** (re-scoped 2026-11-24: 41a found no blockers, but these are cheap and should land before 40c-2 deploys; docs/review/2026-11-24-go-live.md).
    - F-1 CSP for the installed PWA (WhiteNoise serves before the CSP middleware); F-2 no 40 MB anonymous bodies (per-endpoint limits); F-3 removing travel-users ends sessions at next request or refresh, plus an owner-role deactivate command; F-6 refresh pinned base digests and re-run the CPU smoke test (no AVX); F-7 Ninja docs/schema off in production, `requests` errors in `OidcBearer` → no user; F-8 tunnel requests with a non-public Host → 404; F-9 scope `all` requires an https issuer and client credentials; F-10 `public` visibility refused (422) until T37; F-11 dev-copy pruning and `e2e_cleanup` cover e2e persons, the `e2e` tag and trip-sheet batches. Smoke checks for each where possible.
@@ -632,3 +635,4 @@ Nature: mech = mechanical, mod = moderate, hard. Size is S/M/L/XL with approxima
 - 2026-12-06: item 15 done and verified in lane 1, merged (`./dev test-quick` 3095 + 293 passed in the main checkout; OpenAPI and client unchanged by the rebase onto 14a-2). D-160; history 0016 applied in dev; the detection job's first run on the real dev history made 7 home and 1 long-stay suggestions. Lane 1 takes 16.
 - 2026-12-06: item 28 done and verified in lane 2, merged (`./dev test-quick` 3152 + 303 passed in the main checkout; e2e green in the lane). D-180. At the rebase the orchestrator merged both job registrations in core/jobs.py and moved `territory_stats` to 05:17 UTC (`home_periods` had 03:47); OpenAPI and client regenerated identical. Lane 2 takes 18 [X].
 - 2026-12-06: item 16 done and verified in lane 1, merged (`./dev test-quick` 3152 + 331 passed in the main checkout; e2e green in the lane after rebasing on 28; the orchestrator resolved mobileTabs map-size rules and their test table). D-190. Lane 1 takes 29 (19, 22 and 24 wait for 18; 23 overlaps 18's core.policy).
+- 2026-12-06: item 29 done and verified in lane 1, merged (`./dev test-quick` 3185 passed; frontend 336/337 with one MobileShell flake, 337/337 on rerun; e2e green in the lane). D-210. Added 43f [M] for that flake and the e2e map wait. Lane 1 takes 31 (23 overlaps 18's core.policy).
