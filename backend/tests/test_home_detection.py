@@ -156,6 +156,7 @@ def test_two_moves_and_a_long_stay_are_all_found():
 
 # --- From points and visits (database) -----------------------------------------------------
 
+
 def gazetteer(*places):
     with as_owner():
         for i, (where, zone) in enumerate(places):
@@ -242,7 +243,9 @@ def test_a_timeline_visit_over_the_night_locates_it_without_points(user):
 
 @pytest.mark.django_db
 def test_detection_from_points_finds_two_moves_and_a_long_stay(user):
-    gazetteer((WICHITA, "America/Chicago"), (KANSAS_CITY, "America/Chicago"), (DENVER, "America/Denver"))
+    gazetteer(
+        (WICHITA, "America/Chicago"), (KANSAS_CITY, "America/Chicago"), (DENVER, "America/Denver")
+    )
     denver = ZoneInfo("America/Denver")
     load(user, nights([Stay(d(0), d(119), HOME_A)], CHICAGO, seed=1))
     load(user, nights([Stay(d(120), d(239), HOME_B)], CHICAGO, seed=2))
@@ -295,7 +298,7 @@ def test_writing_the_same_suggestions_again_changes_nothing(user):
 @pytest.mark.django_db
 def test_confirmed_edited_and_manual_periods_are_never_touched(user):
     write(user, [suggestion(HOME_A, d(0), d(99)), suggestion(HOME_B, d(100), None)])
-    a, b = periods(user)
+    a, _b = periods(user)
     with rls_context(user.pk):
         HomePeriod.objects.filter(pk=a.pk).update(status="confirmed", label="Edited")
         HomePeriod.objects.create(

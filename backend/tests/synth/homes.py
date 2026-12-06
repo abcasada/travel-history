@@ -45,7 +45,7 @@ def nights(
     seed: int = 7,
 ) -> list[tuple[dt.datetime, tuple[float, float]]]:
     """(UTC time, (lon, lat)) for every night of the schedule, in time order."""
-    rng = random.Random(seed)
+    rng = random.Random(seed)  # noqa: S311 (synthetic jitter)
     out: list[tuple[dt.datetime, tuple[float, float]]] = []
     step = dt.timedelta(minutes=every_min)
     for stay in schedule:
