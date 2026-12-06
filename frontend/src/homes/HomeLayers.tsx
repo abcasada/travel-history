@@ -91,14 +91,16 @@ function ListPins() {
   );
 }
 
-/** Fit the map to the person's pins once per person (not on every refetch). */
+/** Fit the map to the person's pins when the person or the number of pins changes (not on
+ * every refetch, so the map stays where the user moved it). */
 function useFitOnce(person: number | null, data: FeatureCollection<Point>) {
   const { current: ref } = useMap();
-  const fitted = useRef<number | null>(null);
+  const fitted = useRef("");
   useEffect(() => {
     const map = ref?.getMap();
-    if (!map || person === null || fitted.current === person || data.features.length === 0) return;
-    fitted.current = person;
+    const key = `${person}:${data.features.length}`;
+    if (!map || person === null || fitted.current === key || data.features.length === 0) return;
+    fitted.current = key;
     const lons = data.features.map((f) => f.geometry.coordinates[0] as number);
     const lats = data.features.map((f) => f.geometry.coordinates[1] as number);
     map.fitBounds(

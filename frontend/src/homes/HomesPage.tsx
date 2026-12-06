@@ -229,6 +229,7 @@ function DetectButton({ onQueued }: { onQueued: () => void }) {
 
 /** One suggestion: what and when, the evidence in plain words, Confirm / Edit / Reject. */
 function SuggestionCard({ period, periods }: { period: HomePeriodOut; periods: HomePeriodOut[] }) {
+  const navigate = useNavigate();
   const update = useUpdateHomePeriod();
   const invalidate = useInvalidateHomes();
   const name = `${kindLabel(period.kind)} ${periodRange(period)}`;
@@ -261,12 +262,7 @@ function SuggestionCard({ period, periods }: { period: HomePeriodOut; periods: H
           >
             Confirm
           </Button>
-          <Link
-            to={homePaths.edit(period.id)}
-            className="rounded-md border px-3 py-1.5 text-sm hover:bg-slate-100"
-          >
-            Edit
-          </Link>
+          <Button onClick={() => navigate(homePaths.edit(period.id))}>Edit</Button>
           <Button
             variant="danger"
             disabled={update.isPending}
@@ -440,6 +436,7 @@ function PeriodRow({
   current: boolean;
   notes: string[];
 }) {
+  const navigate = useNavigate();
   const remove = useDeleteHomePeriod();
   const invalidate = useInvalidateHomes();
   const name = periodName(period);
@@ -466,10 +463,15 @@ function PeriodRow({
         </p>
       ))}
       {period.editable && (
-        <div className="mt-1 flex gap-3">
-          <Link to={homePaths.edit(period.id)} className="text-sm text-blue-700 hover:underline">
+        <div className="mt-1 flex items-center gap-3">
+          {/* Buttons, not links: the mobile shell sizes buttons for touch. */}
+          <Button
+            variant="link"
+            aria-label={`Edit ${name}`}
+            onClick={() => navigate(homePaths.edit(period.id))}
+          >
             Edit
-          </Link>
+          </Button>
           <Button
             variant="link"
             aria-label={`Delete ${name}`}

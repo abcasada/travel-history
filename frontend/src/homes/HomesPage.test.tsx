@@ -96,7 +96,6 @@ test("a suggestion shows its evidence; confirm and reject send the status", asyn
     "Slept here 2,400 nights of the 2,500 nights with a known place (96 %).",
   );
   expect(card).toHaveTextContent(/Moved between .* the date is approximate/);
-  expect(within(card).getByRole("link", { name: "Edit" })).toHaveAttribute("href", "/homes/5/edit");
 
   await user.click(within(card).getByRole("button", { name: "Confirm" }));
   await waitFor(() =>
@@ -108,6 +107,8 @@ test("a suggestion shows its evidence; confirm and reject send the status", asyn
   await waitFor(() =>
     expect(lastBody(fetchMock, "PATCH", "/api/v1/home-periods/5")).toEqual({ status: "rejected" }),
   );
+  await user.click(within(card).getByRole("button", { name: "Edit" }));
+  expect(screen.getByTestId("location")).toHaveTextContent("/homes/5/edit");
 });
 
 test("an overlap refused with 409 can be allowed on both periods", async () => {
@@ -239,5 +240,5 @@ test("a viewer sees no add, detect or edit controls", async () => {
   expect(await screen.findByRole("listitem", { name: "Home Synthetic Farm" })).toBeInTheDocument();
   expect(screen.queryByRole("link", { name: "Add a home" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Detect again" })).toBeNull();
-  expect(screen.queryByRole("link", { name: "Edit" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Edit/ })).toBeNull();
 });
