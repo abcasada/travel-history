@@ -21,6 +21,7 @@ import { LegForm } from "./LegsEditor";
 import { CABIN_LABELS, label, MODE_LABELS, STOP_KIND_LABELS, VISIBILITY_LABELS } from "./labels";
 import { NotesSection } from "./NotesSection";
 import { ParticipantsEditor } from "./ParticipantsEditor";
+import { PhotosSection } from "./PhotosSection";
 import { paths } from "./paths";
 import { TripTags } from "./TripTags";
 
@@ -153,6 +154,7 @@ function TripDetail({ trip }: { trip: TripDetailOut }) {
           </ul>
         )}
       </Section>
+      <PhotosSection trip={trip} />
       <NotesSection trip={trip} />
     </article>
   );

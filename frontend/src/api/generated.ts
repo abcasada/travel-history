@@ -339,6 +339,14 @@ export interface ConsentIn {
   public_consent: boolean;
 }
 
+export interface CoverIn {
+  media_id: number | null;
+}
+
+export interface CoverOut {
+  cover_media_id: number | null;
+}
+
 export interface CoverageDayOut {
   day: string;
   points: number;
@@ -1265,6 +1273,23 @@ export interface PersonOut {
 export interface PersonPatchIn {
   display_name?: string | null;
   visibility?: PersonVisibility | null;
+}
+
+export interface PhotoUploadIn {
+  size: number;
+}
+
+export interface PhotoUploadOut {
+  chunk_size: number;
+  created_at: string;
+  error: string;
+  id: string;
+  media_id: number | null;
+  next_index: number;
+  received_bytes: number;
+  status: string;
+  total_size: number;
+  trip_id: number;
 }
 
 export interface PlaceOut {
@@ -5941,8 +5966,8 @@ export const getDeleteMediaUrl = (mediaId: number,) => {
 }
 
 /**
- * Removes the photo from the trip. Its image files are cleaned up by the photo store's
- * orphan sweep (T31).
+ * Removes the photo from the trip; its image files are deleted with it (T31, D-220). A
+ * cover photo stops being the cover.
  * @summary Delete Media
  */
 export const deleteMedia = async (mediaId: number, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
@@ -6096,6 +6121,211 @@ export const useUpdateMedia = <TError = unknown,
       > => {
       return useMutation(getUpdateMediaMutationOptions(options), queryClient);
     }
+
+export const getGetPhotoDisplayUrl = (mediaId: number,) => {
+
+
+
+
+  return `/api/v1/media/${mediaId}/display`
+}
+
+/**
+ * The photo's display copy (WebP, longest edge at most 2048 px, no metadata). Anyone who
+ * can see the trip; `Cache-Control: private`.
+ * @summary Photo Display
+ */
+export const getPhotoDisplay = async (mediaId: number, options?: Parameters<typeof apiFetch>[1]): Promise<Blob> => {
+
+  return apiFetch<Blob>(getGetPhotoDisplayUrl(mediaId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPhotoDisplayQueryKey = (mediaId: number,) => {
+    return [
+    `/api/v1/media/${mediaId}/display`
+    ] as const;
+    }
+
+
+export const getGetPhotoDisplayQueryOptions = <TData = Awaited<ReturnType<typeof getPhotoDisplay>>, TError = unknown>(mediaId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPhotoDisplay>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPhotoDisplayQueryKey(mediaId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPhotoDisplay>>> = ({ signal }) => getPhotoDisplay(mediaId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: mediaId !== null && mediaId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPhotoDisplay>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPhotoDisplayQueryResult = NonNullable<Awaited<ReturnType<typeof getPhotoDisplay>>>
+export type GetPhotoDisplayQueryError = unknown
+
+
+export function useGetPhotoDisplay<TData = Awaited<ReturnType<typeof getPhotoDisplay>>, TError = unknown>(
+ mediaId: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPhotoDisplay>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPhotoDisplay>>,
+          TError,
+          Awaited<ReturnType<typeof getPhotoDisplay>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPhotoDisplay<TData = Awaited<ReturnType<typeof getPhotoDisplay>>, TError = unknown>(
+ mediaId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPhotoDisplay>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPhotoDisplay>>,
+          TError,
+          Awaited<ReturnType<typeof getPhotoDisplay>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPhotoDisplay<TData = Awaited<ReturnType<typeof getPhotoDisplay>>, TError = unknown>(
+ mediaId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPhotoDisplay>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Photo Display
+ */
+
+export function useGetPhotoDisplay<TData = Awaited<ReturnType<typeof getPhotoDisplay>>, TError = unknown>(
+ mediaId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPhotoDisplay>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPhotoDisplayQueryOptions(mediaId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetPhotoThumbUrl = (mediaId: number,) => {
+
+
+
+
+  return `/api/v1/media/${mediaId}/thumb`
+}
+
+/**
+ * The photo's thumbnail (WebP, longest edge at most 400 px, no metadata).
+ * @summary Photo Thumb
+ */
+export const getPhotoThumb = async (mediaId: number, options?: Parameters<typeof apiFetch>[1]): Promise<Blob> => {
+
+  return apiFetch<Blob>(getGetPhotoThumbUrl(mediaId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPhotoThumbQueryKey = (mediaId: number,) => {
+    return [
+    `/api/v1/media/${mediaId}/thumb`
+    ] as const;
+    }
+
+
+export const getGetPhotoThumbQueryOptions = <TData = Awaited<ReturnType<typeof getPhotoThumb>>, TError = unknown>(mediaId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPhotoThumb>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPhotoThumbQueryKey(mediaId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPhotoThumb>>> = ({ signal }) => getPhotoThumb(mediaId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: mediaId !== null && mediaId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPhotoThumb>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPhotoThumbQueryResult = NonNullable<Awaited<ReturnType<typeof getPhotoThumb>>>
+export type GetPhotoThumbQueryError = unknown
+
+
+export function useGetPhotoThumb<TData = Awaited<ReturnType<typeof getPhotoThumb>>, TError = unknown>(
+ mediaId: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPhotoThumb>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPhotoThumb>>,
+          TError,
+          Awaited<ReturnType<typeof getPhotoThumb>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPhotoThumb<TData = Awaited<ReturnType<typeof getPhotoThumb>>, TError = unknown>(
+ mediaId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPhotoThumb>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPhotoThumb>>,
+          TError,
+          Awaited<ReturnType<typeof getPhotoThumb>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPhotoThumb<TData = Awaited<ReturnType<typeof getPhotoThumb>>, TError = unknown>(
+ mediaId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPhotoThumb>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Photo Thumb
+ */
+
+export function useGetPhotoThumb<TData = Awaited<ReturnType<typeof getPhotoThumb>>, TError = unknown>(
+ mediaId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPhotoThumb>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPhotoThumbQueryOptions(mediaId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getDeleteNoteUrl = (noteId: number,) => {
 
@@ -6540,6 +6770,332 @@ export const useUpdatePerson = <TError = unknown,
         TContext
       > => {
       return useMutation(getUpdatePersonMutationOptions(options), queryClient);
+    }
+
+export const getAbortPhotoUploadUrl = (uploadId: string,) => {
+
+
+
+
+  return `/api/v1/photos/uploads/${uploadId}`
+}
+
+/**
+ * @summary Abort Photo Upload
+ */
+export const abortPhotoUpload = async (uploadId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getAbortPhotoUploadUrl(uploadId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getAbortPhotoUploadMutationKey = () => ['abortPhotoUpload'] as const;
+
+export const getAbortPhotoUploadMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof abortPhotoUpload>>, TError,AbortPhotoUploadMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof abortPhotoUpload>>, TError,AbortPhotoUploadMutationVariables, TContext> => {
+
+const mutationKey = getAbortPhotoUploadMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof abortPhotoUpload>>, AbortPhotoUploadMutationVariables> = (props) => {
+          const {uploadId} = props ?? {};
+
+          return  abortPhotoUpload(uploadId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AbortPhotoUploadMutationResult = NonNullable<Awaited<ReturnType<typeof abortPhotoUpload>>>
+
+    export type AbortPhotoUploadMutationError = unknown
+    export type AbortPhotoUploadMutationVariables = {uploadId: string}
+
+    /**
+ * @summary Abort Photo Upload
+ */
+export const useAbortPhotoUpload = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof abortPhotoUpload>>, TError,AbortPhotoUploadMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof abortPhotoUpload>>,
+        TError,
+        AbortPhotoUploadMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAbortPhotoUploadMutationOptions(options), queryClient);
+    }
+
+export const getGetPhotoUploadUrl = (uploadId: string,) => {
+
+
+
+
+  return `/api/v1/photos/uploads/${uploadId}`
+}
+
+/**
+ * @summary Get Photo Upload
+ */
+export const getPhotoUpload = async (uploadId: string, options?: Parameters<typeof apiFetch>[1]): Promise<PhotoUploadOut> => {
+
+  return apiFetch<PhotoUploadOut>(getGetPhotoUploadUrl(uploadId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPhotoUploadQueryKey = (uploadId: string,) => {
+    return [
+    `/api/v1/photos/uploads/${uploadId}`
+    ] as const;
+    }
+
+
+export const getGetPhotoUploadQueryOptions = <TData = Awaited<ReturnType<typeof getPhotoUpload>>, TError = unknown>(uploadId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPhotoUpload>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPhotoUploadQueryKey(uploadId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPhotoUpload>>> = ({ signal }) => getPhotoUpload(uploadId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: uploadId !== null && uploadId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPhotoUpload>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPhotoUploadQueryResult = NonNullable<Awaited<ReturnType<typeof getPhotoUpload>>>
+export type GetPhotoUploadQueryError = unknown
+
+
+export function useGetPhotoUpload<TData = Awaited<ReturnType<typeof getPhotoUpload>>, TError = unknown>(
+ uploadId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPhotoUpload>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPhotoUpload>>,
+          TError,
+          Awaited<ReturnType<typeof getPhotoUpload>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPhotoUpload<TData = Awaited<ReturnType<typeof getPhotoUpload>>, TError = unknown>(
+ uploadId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPhotoUpload>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPhotoUpload>>,
+          TError,
+          Awaited<ReturnType<typeof getPhotoUpload>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPhotoUpload<TData = Awaited<ReturnType<typeof getPhotoUpload>>, TError = unknown>(
+ uploadId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPhotoUpload>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Photo Upload
+ */
+
+export function useGetPhotoUpload<TData = Awaited<ReturnType<typeof getPhotoUpload>>, TError = unknown>(
+ uploadId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPhotoUpload>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPhotoUploadQueryOptions(uploadId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getPutPhotoChunkUrl = (uploadId: string,
+    index: number,) => {
+
+
+
+
+  return `/api/v1/photos/uploads/${uploadId}/chunks/${index}`
+}
+
+/**
+ * Body: the raw chunk bytes (application/octet-stream); header X-Chunk-SHA256.
+ * @summary Put Photo Chunk
+ */
+export const putPhotoChunk = async (uploadId: string,
+    index: number, options?: Parameters<typeof apiFetch>[1]): Promise<PhotoUploadOut> => {
+
+  return apiFetch<PhotoUploadOut>(getPutPhotoChunkUrl(uploadId,index),
+  {
+    ...options,
+    method: 'PUT'
+
+
+  }
+);}
+
+
+
+
+
+export const getPutPhotoChunkMutationKey = () => ['putPhotoChunk'] as const;
+
+export const getPutPhotoChunkMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putPhotoChunk>>, TError,PutPhotoChunkMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof putPhotoChunk>>, TError,PutPhotoChunkMutationVariables, TContext> => {
+
+const mutationKey = getPutPhotoChunkMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putPhotoChunk>>, PutPhotoChunkMutationVariables> = (props) => {
+          const {uploadId,index} = props ?? {};
+
+          return  putPhotoChunk(uploadId,index,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutPhotoChunkMutationResult = NonNullable<Awaited<ReturnType<typeof putPhotoChunk>>>
+
+    export type PutPhotoChunkMutationError = unknown
+    export type PutPhotoChunkMutationVariables = {uploadId: string;index: number}
+
+    /**
+ * @summary Put Photo Chunk
+ */
+export const usePutPhotoChunk = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putPhotoChunk>>, TError,PutPhotoChunkMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof putPhotoChunk>>,
+        TError,
+        PutPhotoChunkMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPutPhotoChunkMutationOptions(options), queryClient);
+    }
+
+export const getCompletePhotoUploadUrl = (uploadId: string,) => {
+
+
+
+
+  return `/api/v1/photos/uploads/${uploadId}/complete`
+}
+
+/**
+ * @summary Complete Photo Upload
+ */
+export const completePhotoUpload = async (uploadId: string, options?: Parameters<typeof apiFetch>[1]): Promise<PhotoUploadOut> => {
+
+  return apiFetch<PhotoUploadOut>(getCompletePhotoUploadUrl(uploadId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getCompletePhotoUploadMutationKey = () => ['completePhotoUpload'] as const;
+
+export const getCompletePhotoUploadMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof completePhotoUpload>>, TError,CompletePhotoUploadMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof completePhotoUpload>>, TError,CompletePhotoUploadMutationVariables, TContext> => {
+
+const mutationKey = getCompletePhotoUploadMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof completePhotoUpload>>, CompletePhotoUploadMutationVariables> = (props) => {
+          const {uploadId} = props ?? {};
+
+          return  completePhotoUpload(uploadId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CompletePhotoUploadMutationResult = NonNullable<Awaited<ReturnType<typeof completePhotoUpload>>>
+
+    export type CompletePhotoUploadMutationError = unknown
+    export type CompletePhotoUploadMutationVariables = {uploadId: string}
+
+    /**
+ * @summary Complete Photo Upload
+ */
+export const useCompletePhotoUpload = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof completePhotoUpload>>, TError,CompletePhotoUploadMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof completePhotoUpload>>,
+        TError,
+        CompletePhotoUploadMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCompletePhotoUploadMutationOptions(options), queryClient);
     }
 
 export const getListPreferencesUrl = (params?: ListPreferencesParams,) => {
@@ -10641,6 +11197,98 @@ export const useUpdateTrip = <TError = unknown,
       return useMutation(getUpdateTripMutationOptions(options), queryClient);
     }
 
+export const getSetTripCoverUrl = (tripId: number,) => {
+
+
+
+
+  return `/api/v1/trips/${tripId}/cover`
+}
+
+/**
+ * Choose the trip's cover from its photos, or clear it (`media_id: null`). Only those who
+ * edit the trip's core (its owner; the Admin as for other core edits): a participant's photo
+ * becomes the cover only if the owner picks it.
+ * @summary Set Trip Cover
+ */
+export const setTripCover = async (tripId: number,
+    coverIn: CoverIn, options?: Parameters<typeof apiFetch>[1]): Promise<CoverOut> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<CoverOut>(getSetTripCoverUrl(tripId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(coverIn)
+  }
+);}
+
+
+
+
+
+export const getSetTripCoverMutationKey = () => ['setTripCover'] as const;
+
+export const getSetTripCoverMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setTripCover>>, TError,SetTripCoverMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setTripCover>>, TError,SetTripCoverMutationVariables, TContext> => {
+
+const mutationKey = getSetTripCoverMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setTripCover>>, SetTripCoverMutationVariables> = (props) => {
+          const {tripId,data} = props ?? {};
+
+          return  setTripCover(tripId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetTripCoverMutationResult = NonNullable<Awaited<ReturnType<typeof setTripCover>>>
+    export type SetTripCoverMutationBody = CoverIn
+    export type SetTripCoverMutationError = unknown
+    export type SetTripCoverMutationVariables = {tripId: number;data: CoverIn}
+
+    /**
+ * @summary Set Trip Cover
+ */
+export const useSetTripCover = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setTripCover>>, TError,SetTripCoverMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setTripCover>>,
+        TError,
+        SetTripCoverMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetTripCoverMutationOptions(options), queryClient);
+    }
+
 export const getListLegsUrl = (tripId: number,) => {
 
 
@@ -10932,7 +11580,8 @@ export const getListTripMediaUrl = (tripId: number,) => {
 }
 
 /**
- * Photo metadata for the trip (uploads and image files come with T31).
+ * Photo metadata for the trip. The images: `GET /media/{id}/thumb` and `/display`; new
+ * photos: `POST /trips/{trip_id}/photos/uploads` (T31, D-220).
  * @summary List Trip Media
  */
 export const listTripMedia = async (tripId: number, options?: Parameters<typeof apiFetch>[1]): Promise<MediaOut[]> => {
@@ -11577,6 +12226,99 @@ export const useSetParticipantConsent = <TError = unknown,
         TContext
       > => {
       return useMutation(getSetParticipantConsentMutationOptions(options), queryClient);
+    }
+
+export const getCreatePhotoUploadUrl = (tripId: number,) => {
+
+
+
+
+  return `/api/v1/trips/${tripId}/photos/uploads`
+}
+
+/**
+ * Start a photo upload to the trip (the owner and participants; Viewers can't). Then send
+ * the file in chunks as for imports (`PUT /photos/uploads/{id}/chunks/{index}`, header
+ * `X-Chunk-SHA256`) and complete it; the worker turns it into a photo, which `GET
+ * /photos/uploads/{id}` then names (`status` done, `media_id`).
+ * @summary Create Photo Upload
+ */
+export const createPhotoUpload = async (tripId: number,
+    photoUploadIn: PhotoUploadIn, options?: Parameters<typeof apiFetch>[1]): Promise<PhotoUploadOut> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<PhotoUploadOut>(getCreatePhotoUploadUrl(tripId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(photoUploadIn)
+  }
+);}
+
+
+
+
+
+export const getCreatePhotoUploadMutationKey = () => ['createPhotoUpload'] as const;
+
+export const getCreatePhotoUploadMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPhotoUpload>>, TError,CreatePhotoUploadMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createPhotoUpload>>, TError,CreatePhotoUploadMutationVariables, TContext> => {
+
+const mutationKey = getCreatePhotoUploadMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createPhotoUpload>>, CreatePhotoUploadMutationVariables> = (props) => {
+          const {tripId,data} = props ?? {};
+
+          return  createPhotoUpload(tripId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreatePhotoUploadMutationResult = NonNullable<Awaited<ReturnType<typeof createPhotoUpload>>>
+    export type CreatePhotoUploadMutationBody = PhotoUploadIn
+    export type CreatePhotoUploadMutationError = unknown
+    export type CreatePhotoUploadMutationVariables = {tripId: number;data: PhotoUploadIn}
+
+    /**
+ * @summary Create Photo Upload
+ */
+export const useCreatePhotoUpload = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPhotoUpload>>, TError,CreatePhotoUploadMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createPhotoUpload>>,
+        TError,
+        CreatePhotoUploadMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreatePhotoUploadMutationOptions(options), queryClient);
     }
 
 export const getListStopsUrl = (tripId: number,) => {

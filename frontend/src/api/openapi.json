@@ -936,6 +936,46 @@
         "title": "ConsentIn",
         "type": "object"
       },
+      "CoverIn": {
+        "properties": {
+          "media_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media Id"
+          }
+        },
+        "required": [
+          "media_id"
+        ],
+        "title": "CoverIn",
+        "type": "object"
+      },
+      "CoverOut": {
+        "properties": {
+          "cover_media_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Media Id"
+          }
+        },
+        "required": [
+          "cover_media_id"
+        ],
+        "title": "CoverOut",
+        "type": "object"
+      },
       "CoverageDayOut": {
         "properties": {
           "day": {
@@ -4708,6 +4748,86 @@
         ],
         "title": "PersonVisibility",
         "type": "string"
+      },
+      "PhotoUploadIn": {
+        "properties": {
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "size"
+        ],
+        "title": "PhotoUploadIn",
+        "type": "object"
+      },
+      "PhotoUploadOut": {
+        "properties": {
+          "chunk_size": {
+            "title": "Chunk Size",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error": {
+            "title": "Error",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "media_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media Id"
+          },
+          "next_index": {
+            "title": "Next Index",
+            "type": "integer"
+          },
+          "received_bytes": {
+            "title": "Received Bytes",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "total_size": {
+            "title": "Total Size",
+            "type": "integer"
+          },
+          "trip_id": {
+            "title": "Trip Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "trip_id",
+          "total_size",
+          "chunk_size",
+          "received_bytes",
+          "next_index",
+          "status",
+          "error",
+          "media_id",
+          "created_at"
+        ],
+        "title": "PhotoUploadOut",
+        "type": "object"
       },
       "PlaceOut": {
         "properties": {
@@ -10773,7 +10893,7 @@
     },
     "/api/v1/media/{media_id}": {
       "delete": {
-        "description": "Removes the photo from the trip. Its image files are cleaned up by the photo store's\norphan sweep (T31).",
+        "description": "Removes the photo from the trip; its image files are deleted with it (T31, D-220). A\ncover photo stops being the cover.",
         "operationId": "deleteMedia",
         "parameters": [
           {
@@ -10850,6 +10970,80 @@
         "summary": "Update Media",
         "tags": [
           "trips"
+        ]
+      }
+    },
+    "/api/v1/media/{media_id}/display": {
+      "get": {
+        "description": "The photo's display copy (WebP, longest edge at most 2048 px, no metadata). Anyone who\ncan see the trip; `Cache-Control: private`.",
+        "operationId": "getPhotoDisplay",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "media_id",
+            "required": true,
+            "schema": {
+              "title": "Media Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/webp": {}
+            },
+            "description": "WebP image"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Photo Display",
+        "tags": [
+          "photos"
+        ]
+      }
+    },
+    "/api/v1/media/{media_id}/thumb": {
+      "get": {
+        "description": "The photo's thumbnail (WebP, longest edge at most 400 px, no metadata).",
+        "operationId": "getPhotoThumb",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "media_id",
+            "required": true,
+            "schema": {
+              "title": "Media Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/webp": {}
+            },
+            "description": "WebP image"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Photo Thumb",
+        "tags": [
+          "photos"
         ]
       }
     },
@@ -11056,6 +11250,171 @@
         "summary": "Update Person",
         "tags": [
           "people"
+        ]
+      }
+    },
+    "/api/v1/photos/uploads/{upload_id}": {
+      "delete": {
+        "operationId": "abortPhotoUpload",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upload_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Upload Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Abort Photo Upload",
+        "tags": [
+          "photos"
+        ]
+      },
+      "get": {
+        "operationId": "getPhotoUpload",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upload_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Upload Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoUploadOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Get Photo Upload",
+        "tags": [
+          "photos"
+        ]
+      }
+    },
+    "/api/v1/photos/uploads/{upload_id}/chunks/{index}": {
+      "put": {
+        "description": "Body: the raw chunk bytes (application/octet-stream); header X-Chunk-SHA256.",
+        "operationId": "putPhotoChunk",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upload_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Upload Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "title": "Index",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoUploadOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Put Photo Chunk",
+        "tags": [
+          "photos"
+        ]
+      }
+    },
+    "/api/v1/photos/uploads/{upload_id}/complete": {
+      "post": {
+        "operationId": "completePhotoUpload",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upload_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Upload Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoUploadOut"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Complete Photo Upload",
+        "tags": [
+          "photos"
         ]
       }
     },
@@ -13520,6 +13879,57 @@
         ]
       }
     },
+    "/api/v1/trips/{trip_id}/cover": {
+      "put": {
+        "description": "Choose the trip's cover from its photos, or clear it (`media_id: null`). Only those who\nedit the trip's core (its owner; the Admin as for other core edits): a participant's photo\nbecomes the cover only if the owner picks it.",
+        "operationId": "setTripCover",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CoverIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Set Trip Cover",
+        "tags": [
+          "photos"
+        ]
+      }
+    },
     "/api/v1/trips/{trip_id}/legs": {
       "get": {
         "operationId": "listLegs",
@@ -13670,7 +14080,7 @@
     },
     "/api/v1/trips/{trip_id}/media": {
       "get": {
-        "description": "Photo metadata for the trip (uploads and image files come with T31).",
+        "description": "Photo metadata for the trip. The images: `GET /media/{id}/thumb` and `/display`; new\nphotos: `POST /trips/{trip_id}/photos/uploads` (T31, D-220).",
         "operationId": "listTripMedia",
         "parameters": [
           {
@@ -14000,6 +14410,57 @@
         "summary": "Set Participant Consent",
         "tags": [
           "trips"
+        ]
+      }
+    },
+    "/api/v1/trips/{trip_id}/photos/uploads": {
+      "post": {
+        "description": "Start a photo upload to the trip (the owner and participants; Viewers can't). Then send\nthe file in chunks as for imports (`PUT /photos/uploads/{id}/chunks/{index}`, header\n`X-Chunk-SHA256`) and complete it; the worker turns it into a photo, which `GET\n/photos/uploads/{id}` then names (`status` done, `media_id`).",
+        "operationId": "createPhotoUpload",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoUploadIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoUploadOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Create Photo Upload",
+        "tags": [
+          "photos"
         ]
       }
     },

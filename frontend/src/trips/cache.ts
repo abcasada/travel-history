@@ -10,6 +10,7 @@ import {
   getGetTripQueryKey,
   getListNotesQueryKey,
   getListTagsQueryKey,
+  getListTripMediaQueryKey,
   getListTripsQueryKey,
   getListTripTagsQueryKey,
 } from "../api/generated";
@@ -29,6 +30,7 @@ export function invalidateTrip(client: QueryClient, tripId?: number) {
           [...getGetTripQueryKey(tripId)],
           [...getListTripTagsQueryKey(tripId)],
           [...getListNotesQueryKey(tripId)],
+          [...getListTripMediaQueryKey(tripId)],
         ];
   return Promise.all(all.map((queryKey) => client.invalidateQueries({ queryKey })));
 }

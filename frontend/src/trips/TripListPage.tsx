@@ -18,6 +18,7 @@ import { BulkBar, type BulkPanel, useBulkChange } from "./BulkBar";
 import { purposeKeys, trips } from "./bulk";
 import { apiParams, isFiltered, readTripFilter } from "./filter";
 import { label, VISIBILITY_LABELS } from "./labels";
+import { photoUrl } from "./PhotosSection";
 import { paths } from "./paths";
 import { extend, moveCursor, prune, targets, toggle, useSelectionStore } from "./selection";
 import { TripFilters } from "./TripFilters";
@@ -246,23 +247,36 @@ function TripRow({
           onChange={onToggle}
         />
       )}
-      <Link to={paths.trip(trip.id)} className="block min-w-0 flex-1 py-2 hover:bg-slate-50">
-        <div className="flex items-baseline justify-between gap-2">
-          <span className="font-medium">{trip.title}</span>
-          <span className="shrink-0 text-xs text-slate-500">
-            {formatDateRange(trip.start_date, trip.end_date)}
-          </span>
-        </div>
-        <div className="mt-0.5 flex flex-wrap gap-x-2 text-xs text-slate-600">
-          {trip.purpose && <span>{trip.purpose.name}</span>}
-          <span>{label(VISIBILITY_LABELS, trip.visibility)}</span>
-          {!trip.is_owner && <span>by {trip.owner.display_name}</span>}
-          {trip.needs_review && <span className="text-amber-700">needs review</span>}
-          {trip.tags.map((t) => (
-            <span key={`${t.id}-${t.author.id}`} className="text-blue-800">
-              #{t.name}
+      <Link
+        to={paths.trip(trip.id)}
+        className="flex min-w-0 flex-1 items-start gap-3 py-2 hover:bg-slate-50"
+      >
+        {trip.cover_media_id !== null && (
+          <img
+            src={photoUrl(trip.cover_media_id)}
+            alt=""
+            loading="lazy"
+            className="mt-0.5 h-12 w-12 shrink-0 rounded object-cover"
+          />
+        )}
+        <div className="min-w-0 flex-1">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="font-medium">{trip.title}</span>
+            <span className="shrink-0 text-xs text-slate-500">
+              {formatDateRange(trip.start_date, trip.end_date)}
             </span>
-          ))}
+          </div>
+          <div className="mt-0.5 flex flex-wrap gap-x-2 text-xs text-slate-600">
+            {trip.purpose && <span>{trip.purpose.name}</span>}
+            <span>{label(VISIBILITY_LABELS, trip.visibility)}</span>
+            {!trip.is_owner && <span>by {trip.owner.display_name}</span>}
+            {trip.needs_review && <span className="text-amber-700">needs review</span>}
+            {trip.tags.map((t) => (
+              <span key={`${t.id}-${t.author.id}`} className="text-blue-800">
+                #{t.name}
+              </span>
+            ))}
+          </div>
         </div>
       </Link>
     </li>
