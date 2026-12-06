@@ -31,6 +31,7 @@ from travel.geo.models import AircraftType, Airline, Airport
 from travel.media.models import Media
 from travel.vehicles.models import Vehicle
 
+from . import geocode
 from .models import (
     Leg,
     LegParticipantOverride,
@@ -773,6 +774,8 @@ def _new_place(user, data: dict[str, Any]) -> Place:
         point=Point(data["lon"], data["lat"], srid=4326),
         source=Place.Source.MANUAL,
     )
+    # Codes for territory stats, and "near <town>, …" when no name was given (D-170).
+    geocode.apply_reverse(place)
     _save(place)
     return place
 

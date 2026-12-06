@@ -16,7 +16,7 @@ from travel.accounts.models import Person
 from travel.core import policy
 from travel.history.models import ImportBatch
 
-from .. import services
+from .. import geocode, services
 from ..models import (
     Leg,
     Place,
@@ -375,6 +375,8 @@ class Writer:
             admin1_code=(sheet.get("admin1_code") or "")[:16],
             source=Place.Source.MANUAL,
         )
+        # Codes only: the sheet owns the name, so a re-import still finds this place (D-170).
+        geocode.apply_reverse(place, name=False)
         with guarded_write():
             place.save()
         return place

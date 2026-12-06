@@ -317,6 +317,13 @@ class Place(models.Model):
     country_code = models.CharField(max_length=2, blank=True)
     admin1_code = models.CharField(max_length=16, blank=True)
     county_geoid = models.CharField(max_length=5, blank=True)
+    # From offline reverse geocoding (item 14a-2, D-170), for territory stats (item 28):
+    # `region_code` is ISO 3166-2 from the boundaries ("US-KS"), unlike `admin1_code`, which
+    # holds the gazetteer's or airport's own admin-1 code ("KS", "01"); `near_geonames_id` is
+    # the town the point is near, unlike `geonames_id`, which says the place *is* that town.
+    region_code = models.CharField(max_length=16, blank=True)
+    near_geonames_id = models.BigIntegerField(null=True, blank=True)
+    geocoded_at = models.DateTimeField(null=True, blank=True)
     source = models.CharField(max_length=16, choices=Source.choices, default=Source.MANUAL)
     created_at = models.DateTimeField(auto_now_add=True)
 

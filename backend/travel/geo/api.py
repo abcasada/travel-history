@@ -5,10 +5,11 @@ from django.db.models import Case, IntegerField, Q, Value, When
 from ninja import Field, Query, Router, Schema
 from ninja.errors import HttpError
 
-from travel.core import policy
+from travel.core import policy, ratelimit
 
 from . import gazetteer
 from .models import Airline
+from .reverse import reverse_geocode
 
 router = Router(tags=["reference"])
 
@@ -54,6 +55,71 @@ def search_places(request, params: Query[PlaceSearchIn]):
         }
         for p in gazetteer.search(params.q, params.limit)
     ]
+
+
+# --- Reverse geocoding (a stop's suggested name; item 14a-2, D-170) ----------------------------
+
+# The stop editor asks once per chosen point; this only stops a runaway client.
+REVERSE_RATE = ratelimit.Rate(limit=60, period=60)
+
+
+class ReverseIn(Schema):
+    lon: float = Field(ge=-180, le=180)
+    lat: float = Field(ge=-90, le=90)
+
+
+class AreaOut(Schema):
+    code: str = Field(description="ISO 3166-1 alpha-2, ISO 3166-2, or a US county's GEOID")
+    name: str
+
+
+class NearbyPlaceOut(Schema):
+    id: int  # GeoNames id
+    name: str
+    admin1: str
+    country_code: str
+    country: str
+    distance_m: float
+
+
+class ReverseOut(Schema):
+    label: str = Field(description='"near <town>, <state>, <country>"; "" at sea')
+    country: AreaOut | None
+    region: AreaOut | None
+    county: AreaOut | None
+    place: NearbyPlaceOut | None
+
+
+def _area(area) -> dict | None:
+    return {"code": area.code, "name": area.name} if area else None
+
+
+@router.get("/reference/reverse", response=ReverseOut, operation_id="reverseGeocode")
+def reverse(request, params: Query[ReverseIn]):
+    """What a point is near and which country, state and US county it is in, from the server's
+    own boundaries and gazetteer: the point never leaves the server (D-20). 429 with
+    Retry-After past 60 lookups a minute."""
+    if not policy.is_family(request.user):
+        raise HttpError(403, "not allowed")
+    ratelimit.enforce("reverse-geocode", str(request.user.pk), REVERSE_RATE)
+    found = reverse_geocode(params.lon, params.lat)
+    near = found.place
+    return {
+        "label": found.label,
+        "country": _area(found.country),
+        "region": _area(found.region),
+        "county": _area(found.county),
+        "place": None
+        if near is None
+        else {
+            "id": near.geonameid,
+            "name": near.name,
+            "admin1": near.admin1_name,
+            "country_code": near.country_code,
+            "country": near.country_name,
+            "distance_m": round(near.distance_m, 1),
+        },
+    }
 
 
 # --- Airlines (flight legs; OpenFlights reference data, no RLS) -------------------------------
