@@ -3,6 +3,7 @@ import { useEffect, useMemo } from "react";
 import { Layer, Source, useMap } from "react-map-gl/maplibre";
 import { useLocation, useSearchParams } from "react-router";
 import { useGetTripMap, useListCandidates } from "../api/generated";
+import { useMe } from "../auth/AuthGate";
 import { legFeatures, stopFeatures, tripBounds } from "../map/geo";
 import { useShellMode } from "../shells/useShellMode";
 import { MODE_COLORS } from "../trips/labels";
@@ -26,7 +27,8 @@ const MODE_COLOR: ExpressionSpecification = [
 export function ReviewLayers() {
   const { pathname } = useLocation();
   const { mode } = useShellMode();
-  if (pathname !== reviewPath || mode !== "desktop") return null;
+  const me = useMe();
+  if (pathname !== reviewPath || mode !== "desktop" || me.role === "viewer") return null;
   return <ReviewLayersInner />;
 }
 

@@ -1,0 +1,520 @@
+/** The review queue (item 19): the list, evidence, every key and button, merge and split at the
+ * edges, review flags, "Detect again" and the map preview. Synthetic data only. */
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { CandidateOut, FlagOut, MeOut, ReviewLegOut, TripMapOut } from "../api/generated";
+import { ME } from "../test/fetch";
+import { setDesktopMedia } from "../test/media";
+import { lastBody, renderAt, requests } from "../test/render";
+import { EMPTY_MAP } from "../test/trips";
+
+const MEMBER = { ...ME, person_id: 3 } as MeOut;
+
+function leg(id: number, sequence: number, origin: string, destination: string): ReviewLegOut {
+  return {
+    id,
+    sequence,
+    mode: "drive",
+    start_utc: "2019-06-05T14:00:00Z",
+    end_utc: "2019-06-05T18:00:00Z",
+    start_tz: "America/Chicago",
+    end_tz: "America/Chicago",
+    time_precision: "exact",
+    origin,
+    destination,
+    distance_m: 430_000,
+    route_kind: "gps",
+    flight_number: "",
+    airline_name: null,
+    record_id: null,
+    timeline_segments: 1,
+  };
+}
+
+function candidate(over: Partial<CandidateOut>): CandidateOut {
+  return {
+    id: 1,
+    title: "Synthetic trip",
+    status: "candidate",
+    source: "detected",
+    start_date: "2019-06-05",
+    end_date: "2019-06-07",
+    date_precision: "day",
+    created_at: "2026-12-06T00:00:00Z",
+    needs_review: false,
+    detection: {
+      kind: "overnight",
+      start_utc: "2019-06-05T14:00:00Z",
+      end_utc: "2019-06-07T18:00:00Z",
+      evidence: {
+        nights_away: 2,
+        nights_inferred: 1,
+        nights_unknown: 0,
+        max_distance_km: 430,
+        hours: 52,
+        start: "home",
+        end: "home",
+        home_changed: false,
+        legs_from_timeline: 2,
+        legs_from_points: 0,
+      },
+    },
+    legs: [leg(11, 1, "Hays", "Kansas City"), leg(12, 2, "Kansas City", "Hays")],
+    stops: [
+      {
+        id: 21,
+        kind: "lodging",
+        name: "Kansas City",
+        arrive_utc: null,
+        depart_utc: null,
+        tz: "America/Chicago",
+        leg_id: null,
+      },
+    ],
+    previous_id: null,
+    next_id: null,
+    ...over,
+  };
+}
+
+const FIRST = candidate({ id: 1, title: "Synthetic trip one", next_id: 2 });
+const SECOND = candidate({
+  id: 2,
+  title: "Synthetic trip two",
+  start_date: "2019-06-10",
+  end_date: "2019-06-11",
+  previous_id: 1,
+  next_id: 3,
+  legs: [
+    leg(31, 1, "Hays", "Salina"),
+    leg(32, 2, "Salina", "Denver"),
+    leg(33, 3, "Denver", "Hays"),
+  ],
+});
+const THIRD = candidate({
+  id: 3,
+  title: "Synthetic trip three",
+  source: "flight_import",
+  detection: null,
+  start_date: "2019-07-01",
+  end_date: "2019-07-01",
+  previous_id: 2,
+  legs: [{ ...leg(41, 1, "MCI", "DEN"), mode: "flight", flight_number: "SY 12" }],
+  stops: [],
+});
+const QUEUE = [FIRST, SECOND, THIRD];
+
+const HOME = { id: 9, lon: -99.3, lat: 38.9, status: "confirmed" };
+
+function routes(over: { list?: CandidateOut[]; flags?: FlagOut[]; homes?: unknown[] } = {}) {
+  return [
+    { path: "/api/v1/review/candidates", body: over.list ?? QUEUE },
+    { path: "/api/v1/review/flags", body: over.flags ?? [] },
+    { path: "/api/v1/home-periods", body: over.homes ?? [HOME] },
+    {
+      path: "/api/v1/purposes",
+      body: [
+        { id: 2, name: "Vacation", default_visibility: "participants", sort: 1, archived: false },
+      ],
+    },
+    { path: "/api/v1/tags", body: [{ id: 5, name: "lakes", color: "", trip_count: 1 }] },
+    { path: "/api/v1/trips/map", body: EMPTY_MAP },
+  ];
+}
+
+const current = () => screen.findByRole("listitem", { current: true });
+
+test("lists the suggestions, the one under the cursor with its evidence in plain words", async () => {
+  renderAt("/review", routes(), MEMBER);
+  const card = await current();
+  expect(card).toHaveAccessibleName("Suggestion Synthetic trip one");
+  const why = within(card).getByRole("list", { name: "Why it's suggested" });
+  expect(why).toHaveTextContent(
+    "2 nights away from home (1 with no location that night, counted from where you were before and after).",
+  );
+  expect(why).toHaveTextContent("Up to 267 mi from home.");
+  expect(why).toHaveTextContent(/Left home Jun 5, 2019/);
+  expect(why).toHaveTextContent("2 legs from Google Timeline.");
+  expect(within(card).getByRole("list", { name: "Legs" })).toHaveTextContent(
+    /Drive · Hays → Kansas City · Jun 5, 2019.* · 267 mi/,
+  );
+  expect(within(card).getByText("Stops: Kansas City")).toBeInTheDocument();
+  expect(within(card).getAllByRole("button", { name: /^Split after leg/ })).toHaveLength(1);
+  expect(screen.getByText("Suggested trips (3)")).toBeInTheDocument();
+  expect(
+    screen.getByRole("listitem", { name: "Suggestion Synthetic trip two" }),
+  ).toBeInTheDocument();
+  expect(screen.getByTestId("review-keys")).toHaveTextContent("a accept");
+  expect(screen.queryByTestId("no-home")).not.toBeInTheDocument();
+});
+
+test("j and k move the cursor through the URL; a click picks a suggestion", async () => {
+  const user = userEvent.setup();
+  renderAt("/review", routes(), MEMBER);
+  await current();
+  await user.keyboard("j");
+  expect(screen.getByTestId("location")).toHaveTextContent("/review?id=2");
+  expect(await current()).toHaveAccessibleName("Suggestion Synthetic trip two");
+  await user.keyboard("jj");
+  expect(screen.getByTestId("location")).toHaveTextContent("/review?id=3");
+  expect(await current()).toHaveTextContent(
+    "Grouped from 1 imported flight close together in time.",
+  );
+  await user.keyboard("k");
+  expect(screen.getByTestId("location")).toHaveTextContent("/review?id=2");
+  await user.click(
+    within(screen.getByRole("listitem", { name: "Suggestion Synthetic trip one" })).getByRole(
+      "button",
+    ),
+  );
+  expect(screen.getByTestId("location")).toHaveTextContent("/review?id=1");
+});
+
+test("a accepts (confirm and lock), moves on, then t and 1 tag and set the purpose of what was accepted", async () => {
+  const user = userEvent.setup();
+  const { fetchMock } = renderAt(
+    "/review",
+    [
+      ...routes(),
+      {
+        method: "POST",
+        path: "/api/v1/review/candidates/1/confirm",
+        body: { ...FIRST, status: "confirmed" },
+      },
+      { method: "POST", path: "/api/v1/trips/bulk", body: { updated: 1 } },
+    ],
+    MEMBER,
+  );
+  await current();
+  await user.keyboard("t");
+  expect(await screen.findByText(/Accept a suggestion first/)).toBeInTheDocument();
+  await user.keyboard("a");
+  await waitFor(() =>
+    expect(requests(fetchMock)).toContain("POST /api/v1/review/candidates/1/confirm"),
+  );
+  expect(
+    await screen.findByText("Accepted “Synthetic trip one”: confirmed and locked."),
+  ).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("/review?id=2"));
+  const accepted = screen.getByRole("region", { name: "Accepted here" });
+  expect(within(accepted).getByRole("link", { name: "Synthetic trip one" })).toHaveAttribute(
+    "href",
+    "/trips/1",
+  );
+  await user.keyboard("1");
+  await waitFor(() =>
+    expect(lastBody(fetchMock, "POST", "/api/v1/trips/bulk")).toEqual({
+      trip_ids: [1],
+      purpose_id: 2,
+    }),
+  );
+  await user.keyboard("t");
+  expect(await within(accepted).findByLabelText("Your tag")).toBeInTheDocument();
+  await user.keyboard("{Escape}");
+  await waitFor(() =>
+    expect(within(accepted).queryByLabelText("Your tag")).not.toBeInTheDocument(),
+  );
+});
+
+test("r asks first: Esc cancels, r again rejects", async () => {
+  const user = userEvent.setup();
+  const { fetchMock } = renderAt(
+    "/review?id=2",
+    [...routes(), { method: "POST", path: "/api/v1/review/candidates/2/reject", status: 204 }],
+    MEMBER,
+  );
+  await current();
+  await user.keyboard("r");
+  expect(screen.getByRole("group", { name: "Confirm reject" })).toHaveTextContent(
+    "Reject “Synthetic trip two”?",
+  );
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("group", { name: "Confirm reject" })).not.toBeInTheDocument();
+  expect(requests(fetchMock)).not.toContain("POST /api/v1/review/candidates/2/reject");
+  await user.keyboard("rr");
+  await waitFor(() =>
+    expect(requests(fetchMock)).toContain("POST /api/v1/review/candidates/2/reject"),
+  );
+  expect(await screen.findByText(/Rejected “Synthetic trip two”/)).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("/review?id=3"));
+});
+
+test("the buttons do the same: Reject then confirm, Accept", async () => {
+  const user = userEvent.setup();
+  const { fetchMock } = renderAt(
+    "/review?id=3",
+    [
+      ...routes(),
+      { method: "POST", path: "/api/v1/review/candidates/3/reject", status: 204 },
+      { method: "POST", path: "/api/v1/review/candidates/3/confirm", body: THIRD },
+    ],
+    MEMBER,
+  );
+  const card = await current();
+  await user.click(within(card).getByRole("button", { name: "Reject" }));
+  await user.click(
+    within(screen.getByRole("group", { name: "Confirm reject" })).getByRole("button", {
+      name: "Reject",
+    }),
+  );
+  await waitFor(() =>
+    expect(requests(fetchMock)).toContain("POST /api/v1/review/candidates/3/reject"),
+  );
+  // The last one rejected: the cursor goes back to the one before it.
+  await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("/review?id=2"));
+  await user.click(within(await current()).getByRole("button", { name: "Accept" }));
+  await waitFor(() =>
+    expect(requests(fetchMock)).toContain("POST /api/v1/review/candidates/2/confirm"),
+  );
+});
+
+test("m and Shift+M merge with the next and previous suggestion, earlier one first", async () => {
+  const user = userEvent.setup();
+  const { fetchMock } = renderAt(
+    "/review?id=2",
+    [
+      ...routes(),
+      {
+        method: "POST",
+        path: "/api/v1/review/merge",
+        body: { ...FIRST, source: "merged", title: "Synthetic trip one" },
+      },
+    ],
+    MEMBER,
+  );
+  await current();
+  await user.keyboard("m");
+  await waitFor(() =>
+    expect(lastBody(fetchMock, "POST", "/api/v1/review/merge")).toEqual({ ids: [2, 3] }),
+  );
+  expect(await screen.findByText("Merged into “Synthetic trip one”.")).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("/review?id=1"));
+  await user.keyboard("j");
+  await user.keyboard("M");
+  await waitFor(() =>
+    expect(lastBody(fetchMock, "POST", "/api/v1/review/merge")).toEqual({ ids: [1, 2] }),
+  );
+});
+
+test("merging past either end is refused without a request, and the buttons are disabled", async () => {
+  const user = userEvent.setup();
+  const { fetchMock } = renderAt("/review", routes(), MEMBER);
+  const first = await current();
+  expect(within(first).getByRole("button", { name: "Merge with previous" })).toBeDisabled();
+  expect(within(first).getByRole("button", { name: "Merge with next" })).toBeEnabled();
+  await user.keyboard("M");
+  expect(await screen.findByText(/This is your first suggestion/)).toBeInTheDocument();
+  await user.keyboard("jj");
+  const last = await current();
+  expect(within(last).getByRole("button", { name: "Merge with next" })).toBeDisabled();
+  await user.keyboard("m");
+  expect(await screen.findByText(/This is your last suggestion/)).toBeInTheDocument();
+  expect(requests(fetchMock).some((r) => r.startsWith("POST"))).toBe(false);
+});
+
+test("s chooses a split point, j moves it, Enter splits after that leg", async () => {
+  const user = userEvent.setup();
+  const parts = [
+    { ...SECOND, legs: SECOND.legs.slice(0, 2) },
+    { ...SECOND, id: 4, title: "Synthetic trip two (2)", legs: SECOND.legs.slice(2) },
+  ];
+  const { fetchMock } = renderAt(
+    "/review?id=2",
+    [...routes(), { method: "POST", path: "/api/v1/review/candidates/2/split", body: parts }],
+    MEMBER,
+  );
+  const card = await current();
+  expect(within(card).getAllByRole("button", { name: /^Split after leg/ })).toHaveLength(2);
+  await user.keyboard("s");
+  expect(within(card).getByText(/Split goes here/)).toBeInTheDocument();
+  await user.keyboard("j");
+  // Still on the same suggestion: j moved the split point, not the cursor.
+  expect(screen.getByTestId("location")).toHaveTextContent("/review?id=2");
+  await user.keyboard("{Enter}");
+  await waitFor(() =>
+    expect(lastBody(fetchMock, "POST", "/api/v1/review/candidates/2/split")).toEqual({
+      after_leg_id: 32,
+    }),
+  );
+  expect(
+    await screen.findByText("Split into “Synthetic trip two” and “Synthetic trip two (2)”."),
+  ).toBeInTheDocument();
+});
+
+test("a one-leg suggestion can't be split; a split the server refuses says why", async () => {
+  const user = userEvent.setup();
+  const { fetchMock } = renderAt(
+    "/review?id=3",
+    [
+      ...routes(),
+      {
+        method: "POST",
+        path: "/api/v1/review/candidates/1/split",
+        status: 422,
+        body: { detail: "only a candidate made of legs and stops can be split or merged here" },
+      },
+    ],
+    MEMBER,
+  );
+  await current();
+  await user.keyboard("s");
+  expect(
+    await screen.findByText(/has only one leg: there is nothing to split/),
+  ).toBeInTheDocument();
+  expect(requests(fetchMock).some((r) => r.includes("/split"))).toBe(false);
+  await user.keyboard("kk");
+  await user.click(within(await current()).getByRole("button", { name: "Split after leg 1" }));
+  expect(
+    await screen.findByText(/Only a candidate made of legs and stops can be split/),
+  ).toBeInTheDocument();
+});
+
+test("Enter and o open the suggestion's trip page", async () => {
+  const user = userEvent.setup();
+  renderAt("/review?id=2", routes(), MEMBER);
+  await current();
+  await user.keyboard("o");
+  expect(screen.getByTestId("location")).toHaveTextContent("/trips/2");
+});
+
+test("flags: what changed in plain words, and Mark reviewed resolves one", async () => {
+  const user = userEvent.setup();
+  const sheet: FlagOut = {
+    id: 8,
+    trip_id: 40,
+    trip_title: "Synthetic sheet trip",
+    trip_status: "confirmed",
+    reason: "source_changed",
+    details: {
+      source: "trip_sheet",
+      diff: {
+        trip: [{ field: "notes", old: "a", new: "b" }],
+        stops: { added: [{ name: "x" }], changed: [], kept: [] },
+        legs: { added: [], changed: [], kept: [] },
+        people_added: [],
+        tags_added: [],
+      },
+    },
+    created_at: "2026-12-01T10:00:00Z",
+    resolved_at: null,
+  };
+  const history: FlagOut = {
+    ...sheet,
+    id: 9,
+    trip_id: 41,
+    trip_title: "Synthetic road trip",
+    details: { detection_run: 3, history: "changed" },
+  };
+  const { fetchMock } = renderAt(
+    "/review",
+    [
+      ...routes({ flags: [sheet, history] }),
+      {
+        method: "POST",
+        path: "/api/v1/review/flags/8/resolve",
+        body: { ...sheet, resolved_at: "2026-12-06T00:00:00Z" },
+      },
+    ],
+    MEMBER,
+  );
+  const flags = await screen.findByRole("region", { name: "Changed since you confirmed" });
+  const first = within(flags).getByRole("listitem", { name: "Flag on Synthetic sheet trip" });
+  expect(first).toHaveTextContent(
+    "A trip spreadsheet you imported says something else than this trip: notes; 1 stop added.",
+  );
+  expect(first).toHaveTextContent("Its source changed");
+  expect(
+    within(flags).getByRole("listitem", { name: "Flag on Synthetic road trip" }),
+  ).toHaveTextContent("Your location history during this trip changed");
+  await user.click(
+    within(first).getByRole("button", { name: "Mark reviewed: Synthetic sheet trip" }),
+  );
+  await waitFor(() => expect(requests(fetchMock)).toContain("POST /api/v1/review/flags/8/resolve"));
+});
+
+test("Detect again queues detection; without a confirmed home it says nothing will be found", async () => {
+  const user = userEvent.setup();
+  const { fetchMock } = renderAt(
+    "/review",
+    [
+      ...routes({ list: [], homes: [] }),
+      { method: "POST", path: "/api/v1/review/detect", status: 202, body: { queued: true } },
+    ],
+    MEMBER,
+  );
+  expect(await screen.findByText("Nothing to review.")).toBeInTheDocument();
+  expect(await screen.findByTestId("no-home")).toHaveTextContent(/Nothing is found without a home/);
+  expect(screen.getByRole("link", { name: "Confirm or add your homes" })).toHaveAttribute(
+    "href",
+    "/homes",
+  );
+  expect(requests(fetchMock)).toContain("GET /api/v1/home-periods?person=3&status=confirmed");
+  await user.click(screen.getByRole("button", { name: "Detect again" }));
+  expect(await screen.findByText(/Looking for trips in all your history/)).toBeInTheDocument();
+  expect(requests(fetchMock)).toContain("POST /api/v1/review/detect");
+});
+
+test("an account without a person gets the no-home note without asking for homes", async () => {
+  const { fetchMock } = renderAt("/review", routes({ list: [] }), { ...ME } as MeOut);
+  expect(await screen.findByTestId("no-home")).toBeInTheDocument();
+  expect(requests(fetchMock).some((r) => r.includes("home-periods"))).toBe(false);
+});
+
+test("the flights filter narrows the queue and offers every suggestion again", async () => {
+  const { fetchMock } = renderAt("/review?source=flight_import", routes({ list: [THIRD] }), MEMBER);
+  expect(await screen.findByText(/Showing: Grouped from imported flights/)).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Show every suggestion" })).toHaveAttribute(
+    "href",
+    "/review",
+  );
+  expect(requests(fetchMock)).toContain(
+    "GET /api/v1/review/candidates?limit=500&source=flight_import",
+  );
+});
+
+test("the map preview draws the suggestion under the cursor and its neighbours", async () => {
+  const map: TripMapOut = {
+    trips: [],
+    stops: [
+      { id: 21, trip_id: 2, kind: "lodging", name: "Denver", lon: -105, lat: 39.7 },
+      { id: 22, trip_id: 9, kind: "visit", name: "Elsewhere", lon: -90, lat: 30 },
+    ],
+    legs: [1, 2, 3, 9].map((tripId) => ({
+      id: 100 + tripId,
+      trip_id: tripId,
+      sequence: 1,
+      mode: "drive",
+      coordinates: [
+        [-99.3, 38.9],
+        [-105, 39.7],
+      ],
+      routed: true,
+    })),
+    truncated: false,
+  };
+  const { fetchMock } = renderAt(
+    "/review?id=2",
+    [{ path: "/api/v1/trips/map", body: map }, ...routes()],
+    MEMBER,
+  );
+  await waitFor(() =>
+    expect(screen.getByTestId("source-review-legs")).toHaveAttribute("data-features", "3"),
+  );
+  expect(screen.getByTestId("source-review-stops")).toHaveAttribute("data-features", "1");
+  expect(requests(fetchMock)).toContain("GET /api/v1/trips/map?status=candidate");
+});
+
+test("a phone shows the same list and buttons, without the map preview or key hints", async () => {
+  setDesktopMedia(false);
+  renderAt("/review", routes(), MEMBER);
+  const card = await current();
+  expect(within(card).getByRole("button", { name: "Accept" })).toBeInTheDocument();
+  expect(screen.queryByTestId("review-keys")).not.toBeInTheDocument();
+  expect(screen.queryByTestId("source-review-legs")).not.toBeInTheDocument();
+});
+
+test("viewers have nothing to review", async () => {
+  const { fetchMock } = renderAt("/review", routes(), { ...ME, role: "viewer" } as MeOut);
+  expect(await screen.findByText(/Viewers have no location history/)).toBeInTheDocument();
+  expect(requests(fetchMock).some((r) => r.includes("/review/"))).toBe(false);
+});
