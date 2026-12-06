@@ -89,6 +89,17 @@ if ((await page.getByLabel("Place name").inputValue()) !== "Salina, KS") throw n
 await page.getByTestId("place-point").filter({ hasText: /^38\.8\d+, -97\.6\d+$/ }).waitFor();
 await page.getByRole("form", { name: "New stop" }).getByRole("button", { name: "Add stop" }).click();
 await page.getByText("Salina, KS", { exact: true }).waitFor();
+// A fourth stop by typed coordinates and no name: the server names it offline from its own
+// boundaries and gazetteer (item 14a-2, D-170; needs `./dev load-reference`).
+await page.getByRole("button", { name: "Add stop" }).click();
+await page.getByLabel("Coordinates for the new stop").fill("38.80, -97.55");
+await page.getByRole("button", { name: "Use", exact: true }).click();
+const suggested = page.getByLabel("Place name");
+await page.waitForFunction((el) => el.value.startsWith("near "), await suggested.elementHandle());
+const nearName = await suggested.inputValue();
+if (!/^near Salina, Kansas, United States$/.test(nearName)) throw new Error(`unexpected suggested name: ${nearName}`);
+await page.getByRole("form", { name: "New stop" }).getByRole("button", { name: "Add stop" }).click();
+await page.getByText(nearName, { exact: true }).waitFor();
 await page.getByRole("button", { name: "Add leg" }).click();
 await page.getByLabel("From stop").selectOption({ label: "E2E Start" });
 await page.getByLabel("To stop").selectOption({ label: "Salina, KS" });

@@ -18,8 +18,12 @@ All computed locally in PostGIS; no external geocoder (no Nominatim/Photon).
   distance / (1 + log10(1 + population)), so a city a few km farther beats the hamlet next door
   but a village beats a city more than about twice as far → "near Salina, Kansas, United
   States". The town's own admin-1 and country name it (from the gazetteer); without a town the
-  label is "<region>, <country>" from the boundaries, at sea empty. Lodging and destination
-  stops get `name` from the user or the nearest place (item 14a-2).
+  label is "<region>, <country>" from the boundaries, at sea empty. A new place gets the
+  codes on save (`country_code`, `region_code` ISO 3166-2, `county_geoid`, `near_geonames_id`)
+  and, when it has no name, the label (item 14a-2, D-170); the stop editor shows the label as
+  a suggestion for a map pick or typed coordinates (`GET /reference/reverse`); never over a
+  typed name. `./dev manage geocode_places` backfills older places (idempotent; `--redo` after
+  newer boundaries). Territory stats (§15.2) can read the codes from the stop's place.
 - **Code:** loaders `travel/geo/boundaries.py` (`./dev manage load_boundaries`, also in
   `./dev load-reference`; pins and keys in D-112); service
   `travel.geo.reverse.reverse_geocode(lon, lat)` → country (ISO alpha-2), region (ISO 3166-2

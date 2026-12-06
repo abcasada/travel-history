@@ -193,6 +193,7 @@ Frontend conventions: [docs/design/frontend-patterns.md](docs/design/frontend-pa
 - D-131 Forms with unsaved input hold the re-check redirect until saved or discarded (a registry in `auth/unsaved.ts`); past the grace the save is refused, the input stays and a notice offers sign-in in a new tab (amends D-120)
 - D-140 Daily coverage + bake-off (item 12): rows per local day and source plus `google`/`tracking` groups; zone = home period → points → account `time_zone` → UTC; hours counted from local midnight (23/25 on DST days); `hours_covered` counts stationary stretches and Google segments; nightly job (last 4 days), post-import refresh, `coverage_backfill` (10 years in ~11 s); /app/history/bakeoff with the ≥ 95 %-of-days rule; trip comparison waits for item 22
 - D-150 Mobile tabs are Map / Trips / History / Me (Me = the account menu as a page; each tab remembers its page); who went is edited on the trip page; safe-area insets and 44 px touch targets in the mobile shell
+- D-170 Offline stop names (14a-2): new places get country (Natural Earth), `region_code` (ISO 3166-2), county GEOID and `near_geonames_id` on save; unnamed ones get "near <town>, …"; `GET /reference/reverse`; the stop editor suggests the name for a map pick or coordinates; `geocode_places` backfill (idempotent, never renames)
 
 ## 25. Open questions (for Adam, answer whenever — nothing is blocked on these)
 
