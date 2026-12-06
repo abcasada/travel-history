@@ -1,3 +1,4 @@
+import { HomeLayers } from "../homes/HomeLayers";
 import { SheetLayers } from "../imports/SheetLayers";
 import { LegRouteLayer } from "../routing/LegRouteLayer";
 import { StatsLayers } from "../stats/StatsLayers";
@@ -15,6 +16,7 @@ export function MapLayers() {
       <TripLayers />
       <LegRouteLayer />
       <SheetLayers />
+      <HomeLayers />
       <MapPickHandler />
       <MapViewTracker />
     </>

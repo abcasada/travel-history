@@ -37,6 +37,9 @@ vi.mock("react-map-gl/maplibre", () => ({
   Layer: ({ id, paint }: { id: string; paint?: unknown }) =>
     createElement("div", { "data-testid": `layer-${id}`, "data-paint": JSON.stringify(paint) }),
   Popup: () => null,
+  // A draggable pin (the home editor's): its position, for tests.
+  Marker: ({ longitude, latitude }: { longitude: number; latitude: number }) =>
+    createElement("div", { "data-testid": "marker", "data-lon": longitude, "data-lat": latitude }),
   useMap: () => ({ current: undefined }),
 }));
 

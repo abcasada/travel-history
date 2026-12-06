@@ -1,5 +1,6 @@
 /** The mobile shell's tabs (ui.md §18.3, D-150) and how much of the screen the map gets on each
  * page. Pure, so the routing rules are unit-tested without rendering the shell. */
+import { homePaths, underHomes } from "../homes/paths";
 import { selectedImportId } from "../imports/paths";
 import { statsPath } from "../stats/filter";
 import { paths } from "../trips/paths";
@@ -23,6 +24,7 @@ const ME_PAGES = [
   paths.purposes,
   paths.people,
   paths.flights,
+  homePaths.list,
   "/imports",
   "/trackers",
   "/about",
@@ -50,5 +52,7 @@ export function mapSize(pathname: string): MapSize {
   if (pathname === "/") return "large";
   if (under(pathname, paths.list) || under(pathname, "/history")) return "half";
   if (selectedImportId(pathname) !== null || pathname === statsPath) return "half";
+  // Homes draw their pins, and the editor needs the map to place and drag one.
+  if (underHomes(pathname)) return "half";
   return "none";
 }

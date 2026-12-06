@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import { csrfToken } from "../api/client";
 import { useMe } from "../auth/AuthGate";
+import { homePaths } from "../homes/paths";
 import { importPaths } from "../imports/paths";
 import { promptInstall, useInstallMethod } from "../platform/install";
 import { paths } from "../trips/paths";
@@ -25,6 +26,8 @@ export function accountLinks(role: string): { to: string; text: string }[] {
           { to: paths.purposes, text: "My purposes" },
           { to: paths.people, text: "People" },
           { to: paths.flights, text: "Flights" },
+          // Home history (item 16): private, so an account page rather than a main tab.
+          { to: homePaths.list, text: "Homes" },
         ]
       : []),
     { to: "/trackers", text: "Location trackers" },
