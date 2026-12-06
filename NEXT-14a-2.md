@@ -36,3 +36,8 @@ Item 14a-2 [M] (offline stop names, D-170). Branch `item/14a-2`, lane 2.
   `geocode_places --redo` after any boundary (re)load, or have item 28 rebuild codes itself.
 - Countries with Natural Earth ISO -99 (e.g. the synthetic "XDZ") get no `country_code` from the
   boundaries; the old code (if any) stays.
+
+## Results (lane 2, 2026-12-06)
+
+- `./dev test-quick` exit 0: backend 3006 passed (33 slow deselected), frontend 293 passed + type-check.
+- `./dev lint` exit 0. `./dev e2e` exit 0 (second run; see the flaky note above).
