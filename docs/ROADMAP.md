@@ -130,7 +130,7 @@ Tiers: [M] builder-medium, [H] builder-high, [X] builder-xhigh, [R] reviewer-xhi
     - **14a. [M] T26 part 2: Natural Earth and Census boundaries + offline reverse geocoding.** Two dispatches (split 2026-11-24 so part 1 can run beside 42a).
       - **14a-1 [M] geo only:** Natural Earth admin-0/1 and Census county loaders, same pattern as item 14 (pinned snapshot + SHA-256, D-94), plus a reverse-geocoding service ("near <town>, <state>", phases.md 6.1, D-20) with tests. No `trips` or frontend change. Its merge waits until 40e's smoke passes (backend freeze).
         - Footprint: `geo`. Flags: migrations (?).
-        - Status: built 2026-11-24 on item/14a-1 (renumbered D-107 → D-112); merge after 40e, then `load_boundaries` in dev and prod (66 MB pinned downloads)
+        - Status: done (2026-12-06; D-112; `load_boundaries` run in dev; production needs `./dev prod manage load_boundaries` after its next deploy)
       - **14a-2 [M] stop names:** use the service for offline stop names in `trips` and the stop editor. Runs before item 28 (territories), which needs the boundaries.
         - Footprint: `trips` (offline stop names), fe:trips (stop editor). Flags: api (?).
         - Status: todo
@@ -169,7 +169,7 @@ Tiers: [M] builder-medium, [H] builder-high, [X] builder-xhigh, [R] reviewer-xhi
       - Status: done (2026-11-24; the status filter waits on the enum-name fix)
     - **21b [M] the trip page complete** (§8), plus 14b's leftover: participants edit the notes on their own contributed legs in the UI (the API already allows it). Also (added 2026-11-24): rename the trip status enum in the OpenAPI schema (`TripStatus`; it clashes with `FlightRecord.Status`, so the generated type is wrong), regenerate the client, and add 21a's left-out trip status filter. Builds now; merges after 40e (backend freeze).
       - Footprint: fe:trips (trip page, leg form, tags page), `trips` (`PATCH /persons`, purposes), `geo` (`GET /reference/airlines`), `core.policy` (API tests per actor). Flags: api.
-      - Status: built 2026-11-24 on item/21b (D-113; accounts migration 0005 tightens person_update RLS; TripStatus enum + client regenerated); merge after 40e
+      - Status: done (2026-12-06; D-113; accounts migration 0005 tightens person_update RLS; TripStatus enum + client regenerated)
     - **→ Review pause B:** the desktop catalog UI, once 21, 27 and 40e are done (Adam reviews in production).
 22. **[M] T20 polish,** plus the T10 trip comparison.
     - Footprint: `history` and `trips` (detection tuning), fe:review, fe:history (trip comparison on the bake-off page). Flags: api (?).
@@ -621,3 +621,4 @@ Nature: mech = mechanical, mod = moderate, hard. Size is S/M/L/XL with approxima
 - 2026-11-24: item 43c done and verified in lane 3, merged (`./dev test-quick` 2744 + 192 passed in the main checkout; `./dev e2e --recheck` and the local go-live smoke, 101 checks, green in the lane). D-122. Added 43e [H] (forms hold the redirect), after 21b merges.
 - 2026-11-24: item 43d done and verified in lane 4, merged (`./dev test-quick` 2744 + 193 passed in the main checkout). Lanes now idle: Lane A waits on Adam (exposure "go", Authentik values, AGE_RECIPIENT); 21b and 14a-1 wait for 40e; 11/12 wait for Review pause B; 43e waits for 21b.
 - 2026-11-24: milestone check: full suite `./dev test` 2776 + 193 passed on main 0674b52.
+- 2026-12-06 (autonomous run, docs/autonomous-run.md: no backend freeze, review pauses don't block): 14a-1 and 21b rebased and merged (`./dev test-quick` green after each; 21b: 2871 + 214 passed; OpenAPI unchanged by the rebase). `load_boundaries` run in dev (258 / 4,596 / 3,235 rows). Next: 11 ∥ 32a in lanes.
