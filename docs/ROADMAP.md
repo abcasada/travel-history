@@ -201,7 +201,7 @@ Tiers: [M] builder-medium, [H] builder-high, [X] builder-xhigh, [R] reviewer-xhi
     - Status: todo
 30. **[M] T29:** mobile features. Decide the final mobile tabs here. Pulled forward to run beside item 12 after Review pause B (frontend-only; depends only on T18 and T19).
     - Footprint: fe:shells (mobile shell, final tabs), fe:trips (mobile variants) (?), fe:map (?). Flags: none.
-    - Status: todo
+    - Status: in progress (2026-12-06, lane 2)
 31. **[H] T31:** basic photos. Tests must prove no EXIF, XMP, IPTC, maker notes, or HEIC metadata survive.
     - Footprint: `media`, `core.jobs` (orphan sweep), `config` (limits) (?), fe:trips (photos, cover), fe:upload (?). Flags: api, migrations (?).
     - Status: todo
@@ -424,7 +424,7 @@ P1. **[H] Parallel readiness (Adam, 2026-11-23; D-98).** Runs alone, in the main
 
 43e. **[H] Forms hold the re-check redirect while they have unsaved input** (added 2026-11-24 from 43c's report). A read during an edit after the check fell due (a refetch on tab focus, a place search while typing) still redirects and loses the form; the server already keeps the session for the save (D-122). Forms with unsaved input defer the redirect (or keep the draft in sessionStorage and restore it after sign-in). Runs after 21b merges (it changes many of those forms).
    - Footprint: fe:auth (recheck), fe:trips forms, fe:routing editor (unsaved line). Flags: none.
-   - Status: todo
+   - Status: done (2026-12-06; D-131: the redirect is held while any editor has unsaved input; no browser storage)
 
 42a. **[X] Go-live hardening from 41a** (re-scoped 2026-11-24: 41a found no blockers, but these are cheap and should land before 40c-2 deploys; docs/review/2026-11-24-go-live.md).
    - F-1 CSP for the installed PWA (WhiteNoise serves before the CSP middleware); F-2 no 40 MB anonymous bodies (per-endpoint limits); F-3 removing travel-users ends sessions at next request or refresh, plus an owner-role deactivate command; F-6 refresh pinned base digests and re-run the CPU smoke test (no AVX); F-7 Ninja docs/schema off in production, `requests` errors in `OidcBearer` → no user; F-8 tunnel requests with a non-public Host → 404; F-9 scope `all` requires an https issuer and client credentials; F-10 `public` visibility refused (422) until T37; F-11 dev-copy pruning and `e2e_cleanup` cover e2e persons, the `e2e` tag and trip-sheet batches. Smoke checks for each where possible.
@@ -624,3 +624,4 @@ Nature: mech = mechanical, mod = moderate, hard. Size is S/M/L/XL with approxima
 - 2026-12-06 (autonomous run, docs/autonomous-run.md: no backend freeze, review pauses don't block): 14a-1 and 21b rebased and merged (`./dev test-quick` green after each; 21b: 2871 + 214 passed; OpenAPI unchanged by the rebase). `load_boundaries` run in dev (258 / 4,596 / 3,235 rows). Next: 11 ∥ 32a in lanes.
 - 2026-12-06: item 32a done and verified in lane 2, merged (`./dev test-quick` 2871 + 227 passed in the main checkout; e2e incl. the new PWA check green in the lane). D-130. Lane 2 takes 43e [H].
 - 2026-12-06: item 11 done and verified in lane 1, merged (`./dev test-quick` 2940 + 233 passed in the main checkout; e2e green in the lane; flights 0003–0004 applied in dev). D-123. Lane 1 takes 12.
+- 2026-12-06: item 43e done and verified in lane 2, merged (`./dev test-quick` 2940 + 249 passed in the main checkout; `./dev e2e --recheck` green in the lane). D-131. Lane 2 takes 30.
