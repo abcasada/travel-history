@@ -94,5 +94,5 @@ ranges, clipped to the data, so the bake-off's day zones follow (D-140).
 location, address or date; the `near` label is from the offline gazetteer (rule 13). Others'
 family-shared periods are listed only with `include_shared`, read-only and without `evidence`.
 
-**Scale:** see D-160 for the measurement on a synthetic 12-year history the size of the real
-dev data (`tests/scale/home_scale.py`).
+**Scale** (D-160): a synthetic 12-year history the size of the real dev data (187k points, 51k
+visits) takes 3.7 s per run with 3 MiB of peak Python allocations (`tests/scale/home_scale.py`).

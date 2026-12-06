@@ -158,11 +158,11 @@ def cleanup() -> None:
             "DELETE FROM history_coveragereport WHERE owner_id = %s",
         ]:
             cursor.execute(sql, [user.pk])
-    person = user.person
+    from travel.accounts.models import Person
+
     User.objects.filter(pk=user.pk).update(person=None)
+    Person.objects.filter(created_by=user).delete()
     user.delete()
-    if person is not None:
-        person.delete()
 
 
 def main() -> None:
