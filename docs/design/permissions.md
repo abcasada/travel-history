@@ -52,6 +52,10 @@ object under §6.2. "Participant" means a Member whose person participates in th
 | A leg's route: save a new version (never change one, rule 5; proposals and the drag editor) | as editing the leg | same | own contributed legs | ❌ | ❌ | ❌ |
 | Routing proposals (`POST /routing/route`) and their 10-minute cache | own | own | own | own | ❌ | ❌ |
 | Contributions of someone no longer on the trip: delete (not edit; Q-16) | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ |
+| Photo uploads (item 31, D-220): start one on a trip (then the worker records the photo as its uploader, under the contribution rule) | vis + participant | ✅ | ✅ | ❌ | ❌ | ❌ |
+| Photo uploads in progress: status, chunks, complete, abort | own | own | own | own | ❌ | ❌ |
+| Photo files (`/media/{id}/thumb`, `/display`; private cache) | vis | ✅ | vis | vis | vis | ❌ (never public until T37) |
+| Trip cover: choose any photo of that trip, or clear it (D-220) | vis | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Stops: add / edit / delete (place: own, or already on the trip) | vis | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Leg order (every leg, contributed ones included) | vis | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Bulk edit (purpose, visibility, participants, own tags) | each trip as the single edit; all or nothing | same | same | same | ❌ | ❌ |
@@ -212,6 +216,20 @@ Notes:
     × 7 actors; adds note/track/tag/photo/leg rows before and after Bob's removal, tagging, stops
     and their places, leg order).
 
+- Basic photos (work-order item 31, D-220; endpoints in [api.md](api.md) §17):
+  - Starting a photo upload asks `policy.can_contribute` (owner and participants, Members and the
+    Admin); the session row is the uploader's alone (`media_photoupload`). The worker records the
+    photo as the uploader under RLS, so `media_insert` decides again: a participant removed
+    while the photo was on its way gets "you can no longer add photos to this trip".
+  - The image files are served only through `/media/{id}/thumb|display`, to whoever sees the
+    trip (`media_select` and `policy.can_view_trip`), `Cache-Control: private`; responses never
+    carry paths. A removed participant's photos follow item 13's rule (Q-16 above).
+  - The cover is a core edit (`policy.can_edit_trip_core`; trips 0003's trigger keeps it a photo
+    of the same trip), so a participant's photo becomes the cover only when the owner picks it.
+  - Tests: `tests/permissions/test_photos_api.py` (14 actions × 7 actors at the SQL/RLS and
+    policy levels, every new endpoint × every actor through the API, the removed participant),
+    `test_matrix.py` (the cover row now asks the policy too).
+
 - Catalog UI endpoints (work-order item 20, D-90; endpoints in [api.md](api.md) §17):
   - `GET /persons` returns the people RLS shows (family-visible, created by me, my own, on a
     trip I can see, owners of vehicles I can see); the policy (`can_view_person`) agrees row by
@@ -328,6 +346,7 @@ schema and fails if any user-owned table lacks RLS or a policy for each command.
 | `trip_participant` | view trip | core editor, and the person is visible to them | core editor; own `public_consent` via function; the person stays visible | core editor |
 | `leg_participant_override` | view trip | core editor, or a person I manage who may contribute; the person visible to me | same | same |
 | `trip_note`, `media`, `trip_tag`, `track_contribution` | view trip | contributor and `author = me` | `author = me` while they may contribute (trip photos; vehicle photos and avatars as before) | same, or the trip owner once the author left the trip (Q-16) |
+| `media_photoupload` (item 31) | `owner = me AND app.is_family()` | `owner = me AND app.can_contribute(trip)` | `owner = me` | `owner = me AND app.is_family()` |
 | `vehicle`, `vehicle_ownership` | `app.can_view_vehicle(v)` | any member | `app.can_manage_vehicle(v)` | managing user |
 | `vehicle_private` | managing user | managing user | managing user | managing user |
 | `home_period` | `managed_by = me OR (shared_with_family AND app.is_family())` | `managed_by = me AND app.can_create()` and a person I manage (history 0016: Viewers write none) | `managed_by = me AND app.can_create()` | same |

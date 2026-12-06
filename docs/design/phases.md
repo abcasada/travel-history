@@ -87,7 +87,7 @@ Status markers: ✅ done · 🔄 in progress · ⏳ not started · ⛔ blocked o
 |---|---|
 | 7.1 Mobile shell ✅ 2026-12-06 (item 30, D-150) | Browse/filter/map; edit tags, participants, notes, own contributions. Tabs Map / Trips / History / Me, who went edited on the trip page, safe areas and 44 px targets; e2e covers browse → open → tag → note on a phone viewport |
 | 7.2 PWA polish ✅ 2026-12-06 (item 32a, D-130) | Installable on Android, iOS, Windows/Linux; icons; offline shell. Shell-only precache, offline screen, update at launch or Reload banner, install entry; e2e PWA check on a build; real-device test over the SSH forward pending ([pwa.md](../pwa.md)) |
-| 7.3 Basic photos | Display + thumbnail on HDD; only capture time kept (test proves GPS stripped); limits; cover image |
+| 7.3 Basic photos ✅ 2026-12-06 (item 31, D-220) | Display + thumbnail on HDD; only capture time kept (test proves GPS stripped); limits; cover image. Chunked photo uploads, worker re-encode to clean WebP (tests: no EXIF, XMP, IPTC, maker note, ICC or HEIC metadata survive), protected serving, cover, nightly `photo_sweep`; e2e uploads a synthetic photo in both shells ([photos.md](photos.md) §16.1) |
 | 7.4 Upload API for companion | Bearer-token auth on the same chunked upload API; documented |
 
 ### Phase 8 — Family and public ⏳
