@@ -12,6 +12,7 @@ from pathlib import Path
 from django.core.management.base import BaseCommand, CommandError
 
 from travel.geo import boundaries as bnd
+from travel.geo import territories
 from travel.geo.flight_reference import DatasetError, describe
 
 
@@ -44,3 +45,10 @@ class Command(BaseCommand):
                     f"{describe(fetched)}"
                 )
             )
+        # Territory statistics count what the boundaries now say (item 28, D-180).
+        started = time.monotonic()
+        counts = territories.build()
+        listed = ", ".join(f"{n} {level}" for level, n in counts.items())
+        self.stdout.write(
+            self.style.SUCCESS(f"territories: {listed} in {time.monotonic() - started:.0f} s")
+        )

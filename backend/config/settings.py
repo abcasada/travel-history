@@ -65,6 +65,7 @@ INSTALLED_APPS = [
     "travel.public",
     "travel.tracking",
     "travel.routing",
+    "travel.stats",
 ]
 
 MIDDLEWARE = [

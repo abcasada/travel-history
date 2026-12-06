@@ -224,3 +224,43 @@ class DatasetVersion(models.Model):
 
     def __str__(self) -> str:
         return f"{self.name} {self.version}"
+
+
+class Territory(models.Model):
+    """A country, state/province or US county as territory statistics count it (statistics.md
+    §15.2, item 28): one row per code, derived from the boundary tables by
+    `travel.geo.territories.build` after every boundary load (rebuilt, never edited). Codes are
+    the ones places carry (D-170): ISO 3166-1 alpha-2, ISO 3166-2, the county's GEOID; a
+    boundary without a code isn't a territory. `display_geom` is simplified for the map."""
+
+    class Level(models.TextChoices):
+        COUNTRY = "country", "Country"
+        REGION = "region", "State or province"
+        COUNTY = "county", "US county"
+
+    level = models.CharField(max_length=8, choices=Level.choices)
+    code = models.CharField(max_length=16)
+    name = models.CharField(max_length=200)
+    country_code = models.CharField(max_length=2, blank=True)
+    region_code = models.CharField(max_length=16, blank=True)  # a county's state ("US-KS")
+    display_geom = gis.MultiPolygonField(srid=4326, null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["level", "code"], name="territory_unique_code")
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.level} {self.code}"
+
+
+class TerritoryPiece(models.Model):
+    """A territory's boundary cut into pieces of at most a few hundred vertices
+    (`ST_Subdivide`), GiST-indexed: a long route is tested against the few small pieces whose
+    boxes it touches instead of whole country polygons with tens of thousands of vertices."""
+
+    territory = models.ForeignKey(Territory, on_delete=models.DB_CASCADE, related_name="pieces")
+    geom = gis.GeometryField(srid=4326)
+
+    def __str__(self) -> str:
+        return f"piece of {self.territory_id}"

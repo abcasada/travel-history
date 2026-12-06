@@ -187,3 +187,25 @@ def reverse_geocode(lon: float, lat: float) -> ReverseGeocode:
         place=place,
         label=_label(country, region, place),
     )
+
+
+@dataclass(frozen=True)
+class AreaCodes:
+    country: str  # "" where no boundary holds the point
+    region: str
+    county: str
+
+
+def area_codes(lon: float, lat: float) -> AreaCodes:
+    """Only the codes `reverse_geocode` would give (same smallest-polygon and 2 km rules),
+    without the town lookup: territory stats ask this for airports and route ends."""
+    if not (-180.0 <= lon <= 180.0 and -90.0 <= lat <= 90.0):
+        raise ValueError(f"not a WGS 84 coordinate: {lon}, {lat}")
+    country = _containing("geo_country", "iso_a2", lon, lat)
+    region = _containing("geo_region", "iso_3166_2", lon, lat)
+    county = _containing("geo_uscounty", "geoid", lon, lat)
+    return AreaCodes(
+        country=country[0] if country else "",
+        region=region[0] if region else "",
+        county=county[0] if county else "",
+    )

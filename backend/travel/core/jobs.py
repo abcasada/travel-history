@@ -96,6 +96,14 @@ REGISTRY: dict[str, UserJob] = {
             body="travel.history.home_periods.run",
             cron="47 3 * * *",
         ),
+        # Territories visited (statistics.md §15.2, D-180): recompute the user's own trips
+        # whose inputs changed (the statistics API also asks this for stale trips).
+        UserJob(
+            "territory_stats",
+            (Role.ADMIN.value, Role.MEMBER.value),
+            body="travel.stats.territories.refresh_owner",
+            cron="17 5 * * *",
+        ),
         UserJob("trip_detection", RAW_HISTORY_ROLES, planned="phase 4 trip detection (§11)"),
         UserJob(
             "public_snapshots",
