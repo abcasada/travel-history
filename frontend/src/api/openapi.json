@@ -725,6 +725,144 @@
         "title": "CandidateLegOut",
         "type": "object"
       },
+      "CandidateListParams": {
+        "properties": {
+          "limit": {
+            "default": 200,
+            "maximum": 500,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "detected, flight_import, merged, \u2026 (repeat; default all)",
+            "title": "Source"
+          }
+        },
+        "title": "CandidateListParams",
+        "type": "object"
+      },
+      "CandidateOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "date_precision": {
+            "title": "Date Precision",
+            "type": "string"
+          },
+          "detection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DetectionOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "what trip detection saw; null otherwise"
+          },
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "legs": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewLegOut"
+            },
+            "title": "Legs",
+            "type": "array"
+          },
+          "needs_review": {
+            "title": "Needs Review",
+            "type": "boolean"
+          },
+          "next_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the candidate after it",
+            "title": "Next Id"
+          },
+          "previous_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the candidate before it (merge target)",
+            "title": "Previous Id"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "stops": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewStopOut"
+            },
+            "title": "Stops",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "status",
+          "source",
+          "start_date",
+          "end_date",
+          "date_precision",
+          "created_at",
+          "needs_review",
+          "detection",
+          "legs",
+          "stops",
+          "previous_id",
+          "next_id"
+        ],
+        "title": "CandidateOut",
+        "type": "object"
+      },
       "ConflictOut": {
         "properties": {
           "id": {
@@ -1022,6 +1160,39 @@
           "queued"
         ],
         "title": "DetectOut",
+        "type": "object"
+      },
+      "DetectionOut": {
+        "properties": {
+          "end_utc": {
+            "format": "date-time",
+            "title": "End Utc",
+            "type": "string"
+          },
+          "evidence": {
+            "additionalProperties": true,
+            "description": "nights away / inferred / unknown, max_distance_km, hours, start and end (home, gap, \u2026), home_changed, legs from Timeline or points, counts",
+            "title": "Evidence",
+            "type": "object"
+          },
+          "kind": {
+            "description": "overnight or day",
+            "title": "Kind",
+            "type": "string"
+          },
+          "start_utc": {
+            "format": "date-time",
+            "title": "Start Utc",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "start_utc",
+          "end_utc",
+          "evidence"
+        ],
+        "title": "DetectionOut",
         "type": "object"
       },
       "DeviceClass": {
@@ -1408,6 +1579,64 @@
           "expired"
         ],
         "title": "ExpiredPiecesOut",
+        "type": "object"
+      },
+      "FlagOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "details": {
+            "additionalProperties": true,
+            "title": "Details",
+            "type": "object"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "trip_id": {
+            "title": "Trip Id",
+            "type": "integer"
+          },
+          "trip_status": {
+            "title": "Trip Status",
+            "type": "string"
+          },
+          "trip_title": {
+            "title": "Trip Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "trip_id",
+          "trip_title",
+          "trip_status",
+          "reason",
+          "details",
+          "created_at",
+          "resolved_at"
+        ],
+        "title": "FlagOut",
         "type": "object"
       },
       "FlightCandidateOut": {
@@ -3862,6 +4091,25 @@
         "title": "MediaPatchIn",
         "type": "object"
       },
+      "MergeIn": {
+        "properties": {
+          "ids": {
+            "description": "two candidates to merge",
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "title": "MergeIn",
+        "type": "object"
+      },
       "ModeCountOut": {
         "properties": {
           "legs": {
@@ -4851,6 +5099,19 @@
         "title": "PurposeVisibility",
         "type": "string"
       },
+      "QueuedOut": {
+        "properties": {
+          "queued": {
+            "title": "Queued",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "queued"
+        ],
+        "title": "QueuedOut",
+        "type": "object"
+      },
       "RefreshOut": {
         "properties": {
           "days": {
@@ -4947,6 +5208,230 @@
           "place"
         ],
         "title": "ReverseOut",
+        "type": "object"
+      },
+      "ReviewLegOut": {
+        "properties": {
+          "airline_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Airline Name"
+          },
+          "destination": {
+            "title": "Destination",
+            "type": "string"
+          },
+          "distance_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance M"
+          },
+          "end_tz": {
+            "title": "End Tz",
+            "type": "string"
+          },
+          "end_utc": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Utc"
+          },
+          "flight_number": {
+            "title": "Flight Number",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "origin": {
+            "description": "the origin stop's place name, else the airport code",
+            "title": "Origin",
+            "type": "string"
+          },
+          "record_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the flight record this leg stands for",
+            "title": "Record Id"
+          },
+          "route_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "kind of the current route version, if any",
+            "title": "Route Kind"
+          },
+          "sequence": {
+            "title": "Sequence",
+            "type": "integer"
+          },
+          "start_tz": {
+            "title": "Start Tz",
+            "type": "string"
+          },
+          "start_utc": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Utc"
+          },
+          "time_precision": {
+            "title": "Time Precision",
+            "type": "string"
+          },
+          "timeline_segments": {
+            "description": "Timeline segments this leg was built from",
+            "title": "Timeline Segments",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "sequence",
+          "mode",
+          "start_utc",
+          "end_utc",
+          "start_tz",
+          "end_tz",
+          "time_precision",
+          "origin",
+          "destination",
+          "distance_m",
+          "route_kind",
+          "flight_number",
+          "airline_name",
+          "record_id",
+          "timeline_segments"
+        ],
+        "title": "ReviewLegOut",
+        "type": "object"
+      },
+      "ReviewSplitIn": {
+        "properties": {
+          "after_leg_id": {
+            "description": "the last leg that stays; later legs form a new one",
+            "title": "After Leg Id",
+            "type": "integer"
+          },
+          "title": {
+            "default": "",
+            "description": "the new candidate's title (optional)",
+            "maxLength": 200,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "after_leg_id"
+        ],
+        "title": "ReviewSplitIn",
+        "type": "object"
+      },
+      "ReviewStopOut": {
+        "properties": {
+          "arrive_utc": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arrive Utc"
+          },
+          "depart_utc": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depart Utc"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "leg_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the leg it lies on (a short stop inside a leg)",
+            "title": "Leg Id"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "tz": {
+            "title": "Tz",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "arrive_utc",
+          "depart_utc",
+          "tz",
+          "leg_id"
+        ],
+        "title": "ReviewStopOut",
         "type": "object"
       },
       "RouteDetailOut": {
@@ -11073,6 +11558,372 @@
         "summary": "Reverse",
         "tags": [
           "reference"
+        ]
+      }
+    },
+    "/api/v1/review/candidates": {
+      "get": {
+        "description": "The caller's trip candidates of every kind, oldest first, with legs, stops, evidence and\ntheir neighbours in the queue.",
+        "operationId": "listCandidates",
+        "parameters": [
+          {
+            "description": "detected, flight_import, merged, \u2026 (repeat; default all)",
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "detected, flight_import, merged, \u2026 (repeat; default all)",
+              "title": "Source"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CandidateOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "List Candidates",
+        "tags": [
+          "trips",
+          "review"
+        ]
+      }
+    },
+    "/api/v1/review/candidates/{trip_id}/confirm": {
+      "post": {
+        "description": "Confirm and lock: from now on no import or detection run changes it (a changed source\nonly flags it); the owner still edits it.",
+        "operationId": "confirmCandidate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Confirm Candidate",
+        "tags": [
+          "trips",
+          "review"
+        ]
+      }
+    },
+    "/api/v1/review/candidates/{trip_id}/reject": {
+      "post": {
+        "description": "Delete the candidate; the same guess (its fingerprint) is never proposed again. The\nhistory it came from stays.",
+        "operationId": "rejectCandidate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Reject Candidate",
+        "tags": [
+          "trips",
+          "review"
+        ]
+      }
+    },
+    "/api/v1/review/candidates/{trip_id}/split": {
+      "post": {
+        "description": "Split after a leg: the later legs (and the stops only they use) become a new\ncandidate.",
+        "operationId": "splitCandidate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewSplitIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CandidateOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Split Candidate",
+        "tags": [
+          "trips",
+          "review"
+        ]
+      }
+    },
+    "/api/v1/review/detect": {
+      "post": {
+        "description": "Queue trip detection over all the caller's history (it also runs nightly, after\nimports and after home-period changes).",
+        "operationId": "detectTrips",
+        "parameters": [],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueuedOut"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Detect Trips",
+        "tags": [
+          "trips",
+          "review"
+        ]
+      }
+    },
+    "/api/v1/review/flags": {
+      "get": {
+        "description": "Review flags on the caller's own trips (a source changed, rule 7), newest first.",
+        "operationId": "listReviewFlags",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "include_resolved",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Resolved",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FlagOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "List Review Flags",
+        "tags": [
+          "trips",
+          "review"
+        ]
+      }
+    },
+    "/api/v1/review/flags/{flag_id}/resolve": {
+      "post": {
+        "description": "Mark the flag resolved (the trip stays as it is); the trip leaves the review list when\nno open flag is left.",
+        "operationId": "resolveReviewFlag",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "flag_id",
+            "required": true,
+            "schema": {
+              "title": "Flag Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Resolve Review Flag",
+        "tags": [
+          "trips",
+          "review"
+        ]
+      }
+    },
+    "/api/v1/review/merge": {
+      "post": {
+        "description": "Merge two of the caller's candidates (the queue offers a candidate's neighbour) into\nthe earlier one.",
+        "operationId": "mergeCandidates",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Merge Candidates",
+        "tags": [
+          "trips",
+          "review"
         ]
       }
     },

@@ -246,6 +246,84 @@ export interface CandidateLegOut {
   timeline_segments: number;
 }
 
+export interface CandidateListParams {
+  /**
+     * @minimum 1
+     * @maximum 500
+     */
+  limit?: number;
+  /** detected, flight_import, merged, … (repeat; default all) */
+  source?: string[] | null;
+}
+
+/**
+ * nights away / inferred / unknown, max_distance_km, hours, start and end (home, gap, …), home_changed, legs from Timeline or points, counts
+ */
+export type DetectionOutEvidence = { [key: string]: unknown };
+
+export interface DetectionOut {
+  end_utc: string;
+  /** nights away / inferred / unknown, max_distance_km, hours, start and end (home, gap, …), home_changed, legs from Timeline or points, counts */
+  evidence: DetectionOutEvidence;
+  /** overnight or day */
+  kind: string;
+  start_utc: string;
+}
+
+export interface ReviewLegOut {
+  airline_name: string | null;
+  destination: string;
+  distance_m: number | null;
+  end_tz: string;
+  end_utc: string | null;
+  flight_number: string;
+  id: number;
+  mode: string;
+  /** the origin stop's place name, else the airport code */
+  origin: string;
+  /** the flight record this leg stands for */
+  record_id: number | null;
+  /** kind of the current route version, if any */
+  route_kind: string | null;
+  sequence: number;
+  start_tz: string;
+  start_utc: string | null;
+  time_precision: string;
+  /** Timeline segments this leg was built from */
+  timeline_segments: number;
+}
+
+export interface ReviewStopOut {
+  arrive_utc: string | null;
+  depart_utc: string | null;
+  id: number;
+  kind: string;
+  /** the leg it lies on (a short stop inside a leg) */
+  leg_id: number | null;
+  name: string;
+  tz: string;
+}
+
+export interface CandidateOut {
+  created_at: string;
+  date_precision: string;
+  /** what trip detection saw; null otherwise */
+  detection: DetectionOut | null;
+  end_date: string;
+  id: number;
+  legs: ReviewLegOut[];
+  needs_review: boolean;
+  /** the candidate after it */
+  next_id: number | null;
+  /** the candidate before it (merge target) */
+  previous_id: number | null;
+  source: string;
+  start_date: string;
+  status: string;
+  stops: ReviewStopOut[];
+  title: string;
+}
+
 export interface ConflictOut {
   id: number;
   valid_from: string | null;
@@ -503,6 +581,19 @@ export interface ExpiredPiecesOut {
   detail: string;
   /** positions in `pieces` whose proposal expired */
   expired: number[];
+}
+
+export type FlagOutDetails = { [key: string]: unknown };
+
+export interface FlagOut {
+  created_at: string;
+  details: FlagOutDetails;
+  id: number;
+  reason: string;
+  resolved_at: string | null;
+  trip_id: number;
+  trip_status: string;
+  trip_title: string;
 }
 
 export interface FlightCandidateOut {
@@ -1025,6 +1116,15 @@ export interface MediaPatchIn {
   stop_id?: number | null;
 }
 
+export interface MergeIn {
+  /**
+     * two candidates to merge
+     * @minItems 2
+     * @maxItems 2
+     */
+  ids: number[];
+}
+
 /**
  * @minItems 2
  * @maxItems 2
@@ -1278,6 +1378,10 @@ export interface PurposeRef {
   name: string;
 }
 
+export interface QueuedOut {
+  queued: boolean;
+}
+
 export interface RefreshOut {
   days: number;
   rows: number;
@@ -1303,6 +1407,16 @@ export interface ReverseOut {
   label: string;
   place: NearbyPlaceOut | null;
   region: AreaOut | null;
+}
+
+export interface ReviewSplitIn {
+  /** the last leg that stays; later legs form a new one */
+  after_leg_id: number;
+  /**
+     * the new candidate's title (optional)
+     * @maxLength 200
+     */
+  title?: string;
 }
 
 export type RouteDetailOutSourcesItem = { [key: string]: unknown };
@@ -2168,6 +2282,22 @@ lon: number;
  * @maximum 90
  */
 lat: number;
+};
+
+export type ListCandidatesParams = {
+/**
+ * detected, flight_import, merged, … (repeat; default all)
+ */
+source?: string[] | null;
+/**
+ * @minimum 1
+ * @maximum 500
+ */
+limit?: number;
+};
+
+export type ListReviewFlagsParams = {
+include_resolved?: boolean;
 };
 
 export type GetDistanceStatsParams = {
@@ -7433,6 +7563,718 @@ export function useReverseGeocode<TData = Awaited<ReturnType<typeof reverseGeoco
 
 
 
+
+export const getListCandidatesUrl = (params?: ListCandidatesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["source"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v));
+      });
+      return;
+    }
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/review/candidates?${stringifiedParams}` : `/api/v1/review/candidates`
+}
+
+/**
+ * The caller's trip candidates of every kind, oldest first, with legs, stops, evidence and
+ * their neighbours in the queue.
+ * @summary List Candidates
+ */
+export const listCandidates = async (params?: ListCandidatesParams, options?: Parameters<typeof apiFetch>[1]): Promise<CandidateOut[]> => {
+
+  return apiFetch<CandidateOut[]>(getListCandidatesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCandidatesQueryKey = (params?: ListCandidatesParams,) => {
+    return [
+    `/api/v1/review/candidates`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListCandidatesQueryOptions = <TData = Awaited<ReturnType<typeof listCandidates>>, TError = unknown>(params?: ListCandidatesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCandidates>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCandidatesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCandidates>>> = ({ signal }) => listCandidates(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCandidates>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListCandidatesQueryResult = NonNullable<Awaited<ReturnType<typeof listCandidates>>>
+export type ListCandidatesQueryError = unknown
+
+
+export function useListCandidates<TData = Awaited<ReturnType<typeof listCandidates>>, TError = unknown>(
+ params: undefined |  ListCandidatesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCandidates>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCandidates>>,
+          TError,
+          Awaited<ReturnType<typeof listCandidates>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListCandidates<TData = Awaited<ReturnType<typeof listCandidates>>, TError = unknown>(
+ params?: ListCandidatesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCandidates>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCandidates>>,
+          TError,
+          Awaited<ReturnType<typeof listCandidates>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListCandidates<TData = Awaited<ReturnType<typeof listCandidates>>, TError = unknown>(
+ params?: ListCandidatesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCandidates>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Candidates
+ */
+
+export function useListCandidates<TData = Awaited<ReturnType<typeof listCandidates>>, TError = unknown>(
+ params?: ListCandidatesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCandidates>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListCandidatesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getConfirmCandidateUrl = (tripId: number,) => {
+
+
+
+
+  return `/api/v1/review/candidates/${tripId}/confirm`
+}
+
+/**
+ * Confirm and lock: from now on no import or detection run changes it (a changed source
+ * only flags it); the owner still edits it.
+ * @summary Confirm Candidate
+ */
+export const confirmCandidate = async (tripId: number, options?: Parameters<typeof apiFetch>[1]): Promise<CandidateOut> => {
+
+  return apiFetch<CandidateOut>(getConfirmCandidateUrl(tripId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getConfirmCandidateMutationKey = () => ['confirmCandidate'] as const;
+
+export const getConfirmCandidateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmCandidate>>, TError,ConfirmCandidateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof confirmCandidate>>, TError,ConfirmCandidateMutationVariables, TContext> => {
+
+const mutationKey = getConfirmCandidateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmCandidate>>, ConfirmCandidateMutationVariables> = (props) => {
+          const {tripId} = props ?? {};
+
+          return  confirmCandidate(tripId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConfirmCandidateMutationResult = NonNullable<Awaited<ReturnType<typeof confirmCandidate>>>
+
+    export type ConfirmCandidateMutationError = unknown
+    export type ConfirmCandidateMutationVariables = {tripId: number}
+
+    /**
+ * @summary Confirm Candidate
+ */
+export const useConfirmCandidate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmCandidate>>, TError,ConfirmCandidateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof confirmCandidate>>,
+        TError,
+        ConfirmCandidateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getConfirmCandidateMutationOptions(options), queryClient);
+    }
+
+export const getRejectCandidateUrl = (tripId: number,) => {
+
+
+
+
+  return `/api/v1/review/candidates/${tripId}/reject`
+}
+
+/**
+ * Delete the candidate; the same guess (its fingerprint) is never proposed again. The
+ * history it came from stays.
+ * @summary Reject Candidate
+ */
+export const rejectCandidate = async (tripId: number, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getRejectCandidateUrl(tripId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRejectCandidateMutationKey = () => ['rejectCandidate'] as const;
+
+export const getRejectCandidateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rejectCandidate>>, TError,RejectCandidateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof rejectCandidate>>, TError,RejectCandidateMutationVariables, TContext> => {
+
+const mutationKey = getRejectCandidateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof rejectCandidate>>, RejectCandidateMutationVariables> = (props) => {
+          const {tripId} = props ?? {};
+
+          return  rejectCandidate(tripId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RejectCandidateMutationResult = NonNullable<Awaited<ReturnType<typeof rejectCandidate>>>
+
+    export type RejectCandidateMutationError = unknown
+    export type RejectCandidateMutationVariables = {tripId: number}
+
+    /**
+ * @summary Reject Candidate
+ */
+export const useRejectCandidate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rejectCandidate>>, TError,RejectCandidateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof rejectCandidate>>,
+        TError,
+        RejectCandidateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRejectCandidateMutationOptions(options), queryClient);
+    }
+
+export const getSplitCandidateUrl = (tripId: number,) => {
+
+
+
+
+  return `/api/v1/review/candidates/${tripId}/split`
+}
+
+/**
+ * Split after a leg: the later legs (and the stops only they use) become a new
+ * candidate.
+ * @summary Split Candidate
+ */
+export const splitCandidate = async (tripId: number,
+    reviewSplitIn: ReviewSplitIn, options?: Parameters<typeof apiFetch>[1]): Promise<CandidateOut[]> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<CandidateOut[]>(getSplitCandidateUrl(tripId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(reviewSplitIn)
+  }
+);}
+
+
+
+
+
+export const getSplitCandidateMutationKey = () => ['splitCandidate'] as const;
+
+export const getSplitCandidateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof splitCandidate>>, TError,SplitCandidateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof splitCandidate>>, TError,SplitCandidateMutationVariables, TContext> => {
+
+const mutationKey = getSplitCandidateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof splitCandidate>>, SplitCandidateMutationVariables> = (props) => {
+          const {tripId,data} = props ?? {};
+
+          return  splitCandidate(tripId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SplitCandidateMutationResult = NonNullable<Awaited<ReturnType<typeof splitCandidate>>>
+    export type SplitCandidateMutationBody = ReviewSplitIn
+    export type SplitCandidateMutationError = unknown
+    export type SplitCandidateMutationVariables = {tripId: number;data: ReviewSplitIn}
+
+    /**
+ * @summary Split Candidate
+ */
+export const useSplitCandidate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof splitCandidate>>, TError,SplitCandidateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof splitCandidate>>,
+        TError,
+        SplitCandidateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSplitCandidateMutationOptions(options), queryClient);
+    }
+
+export const getDetectTripsUrl = () => {
+
+
+
+
+  return `/api/v1/review/detect`
+}
+
+/**
+ * Queue trip detection over all the caller's history (it also runs nightly, after
+ * imports and after home-period changes).
+ * @summary Detect Trips
+ */
+export const detectTrips = async ( options?: Parameters<typeof apiFetch>[1]): Promise<QueuedOut> => {
+
+  return apiFetch<QueuedOut>(getDetectTripsUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getDetectTripsMutationKey = () => ['detectTrips'] as const;
+
+export const getDetectTripsMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof detectTrips>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof detectTrips>>, TError,void, TContext> => {
+
+const mutationKey = getDetectTripsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof detectTrips>>, void> = () => {
+
+
+          return  detectTrips(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DetectTripsMutationResult = NonNullable<Awaited<ReturnType<typeof detectTrips>>>
+
+    export type DetectTripsMutationError = unknown
+
+
+    /**
+ * @summary Detect Trips
+ */
+export const useDetectTrips = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof detectTrips>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof detectTrips>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getDetectTripsMutationOptions(options), queryClient);
+    }
+
+export const getListReviewFlagsUrl = (params?: ListReviewFlagsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/review/flags?${stringifiedParams}` : `/api/v1/review/flags`
+}
+
+/**
+ * Review flags on the caller's own trips (a source changed, rule 7), newest first.
+ * @summary List Review Flags
+ */
+export const listReviewFlags = async (params?: ListReviewFlagsParams, options?: Parameters<typeof apiFetch>[1]): Promise<FlagOut[]> => {
+
+  return apiFetch<FlagOut[]>(getListReviewFlagsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListReviewFlagsQueryKey = (params?: ListReviewFlagsParams,) => {
+    return [
+    `/api/v1/review/flags`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListReviewFlagsQueryOptions = <TData = Awaited<ReturnType<typeof listReviewFlags>>, TError = unknown>(params?: ListReviewFlagsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReviewFlags>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListReviewFlagsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listReviewFlags>>> = ({ signal }) => listReviewFlags(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listReviewFlags>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListReviewFlagsQueryResult = NonNullable<Awaited<ReturnType<typeof listReviewFlags>>>
+export type ListReviewFlagsQueryError = unknown
+
+
+export function useListReviewFlags<TData = Awaited<ReturnType<typeof listReviewFlags>>, TError = unknown>(
+ params: undefined |  ListReviewFlagsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReviewFlags>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listReviewFlags>>,
+          TError,
+          Awaited<ReturnType<typeof listReviewFlags>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListReviewFlags<TData = Awaited<ReturnType<typeof listReviewFlags>>, TError = unknown>(
+ params?: ListReviewFlagsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReviewFlags>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listReviewFlags>>,
+          TError,
+          Awaited<ReturnType<typeof listReviewFlags>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListReviewFlags<TData = Awaited<ReturnType<typeof listReviewFlags>>, TError = unknown>(
+ params?: ListReviewFlagsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReviewFlags>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Review Flags
+ */
+
+export function useListReviewFlags<TData = Awaited<ReturnType<typeof listReviewFlags>>, TError = unknown>(
+ params?: ListReviewFlagsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReviewFlags>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListReviewFlagsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getResolveReviewFlagUrl = (flagId: number,) => {
+
+
+
+
+  return `/api/v1/review/flags/${flagId}/resolve`
+}
+
+/**
+ * Mark the flag resolved (the trip stays as it is); the trip leaves the review list when
+ * no open flag is left.
+ * @summary Resolve Review Flag
+ */
+export const resolveReviewFlag = async (flagId: number, options?: Parameters<typeof apiFetch>[1]): Promise<FlagOut> => {
+
+  return apiFetch<FlagOut>(getResolveReviewFlagUrl(flagId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getResolveReviewFlagMutationKey = () => ['resolveReviewFlag'] as const;
+
+export const getResolveReviewFlagMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resolveReviewFlag>>, TError,ResolveReviewFlagMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resolveReviewFlag>>, TError,ResolveReviewFlagMutationVariables, TContext> => {
+
+const mutationKey = getResolveReviewFlagMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resolveReviewFlag>>, ResolveReviewFlagMutationVariables> = (props) => {
+          const {flagId} = props ?? {};
+
+          return  resolveReviewFlag(flagId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResolveReviewFlagMutationResult = NonNullable<Awaited<ReturnType<typeof resolveReviewFlag>>>
+
+    export type ResolveReviewFlagMutationError = unknown
+    export type ResolveReviewFlagMutationVariables = {flagId: number}
+
+    /**
+ * @summary Resolve Review Flag
+ */
+export const useResolveReviewFlag = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resolveReviewFlag>>, TError,ResolveReviewFlagMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof resolveReviewFlag>>,
+        TError,
+        ResolveReviewFlagMutationVariables,
+        TContext
+      > => {
+      return useMutation(getResolveReviewFlagMutationOptions(options), queryClient);
+    }
+
+export const getMergeCandidatesUrl = () => {
+
+
+
+
+  return `/api/v1/review/merge`
+}
+
+/**
+ * Merge two of the caller's candidates (the queue offers a candidate's neighbour) into
+ * the earlier one.
+ * @summary Merge Candidates
+ */
+export const mergeCandidates = async (mergeIn: MergeIn, options?: Parameters<typeof apiFetch>[1]): Promise<CandidateOut> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<CandidateOut>(getMergeCandidatesUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(mergeIn)
+  }
+);}
+
+
+
+
+
+export const getMergeCandidatesMutationKey = () => ['mergeCandidates'] as const;
+
+export const getMergeCandidatesMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof mergeCandidates>>, TError,MergeCandidatesMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof mergeCandidates>>, TError,MergeCandidatesMutationVariables, TContext> => {
+
+const mutationKey = getMergeCandidatesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof mergeCandidates>>, MergeCandidatesMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  mergeCandidates(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MergeCandidatesMutationResult = NonNullable<Awaited<ReturnType<typeof mergeCandidates>>>
+    export type MergeCandidatesMutationBody = MergeIn
+    export type MergeCandidatesMutationError = unknown
+    export type MergeCandidatesMutationVariables = {data: MergeIn}
+
+    /**
+ * @summary Merge Candidates
+ */
+export const useMergeCandidates = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof mergeCandidates>>, TError,MergeCandidatesMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof mergeCandidates>>,
+        TError,
+        MergeCandidatesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getMergeCandidatesMutationOptions(options), queryClient);
+    }
 
 export const getGetRouteUrl = (routeId: number,) => {
 
