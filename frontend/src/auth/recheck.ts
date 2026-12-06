@@ -110,9 +110,10 @@ export function handleRecheck(method: string, deps: RecheckDeps = {}): boolean {
 
 /** `apiFetch` calls this for every answered request: does it show the session is fresh again? */
 export function noteAnswered(method: string): void {
-  refused = false;
+  const write = WRITES.has(method.toUpperCase());
+  if (!write) refused = false;
   if (hold === "none") return;
-  if (hold === "ended" || !WRITES.has(method.toUpperCase())) setHold("none");
+  if (hold === "ended" || !write) setHold("none");
 }
 
 export function recheckHold(): RecheckHold {
