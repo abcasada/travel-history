@@ -3,6 +3,7 @@ histories: overnight trips, day trips, legs and stops, flights, home moves, and 
 may and may not change (rules 5-7)."""
 
 import datetime as dt
+import json
 
 import pytest
 from django.db import connection, transaction
@@ -708,3 +709,57 @@ def test_reimports_never_delete_and_only_flag_a_confirmed_trip(user, bulk, tmp_p
         assert ReviewFlag.objects.filter(trip=after, resolved_at__isnull=True).count() == 1
     assert [(g.pk, g.source_segments) for g in legs_of(user, after)] == before
     assert [(s.pk, s.source_segment_id) for s in stops_of(user, after)] == stops_before
+
+
+# --- Runs: the job and the queued runs ----------------------------------------------------------
+
+
+def _queued(name):
+    with as_owner(), connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT args FROM procrastinate_jobs WHERE task_name = %s ORDER BY id", [name]
+        )
+        return [json.loads(a) if isinstance(a, str) else a for (a,) in cursor.fetchall()]
+
+
+def test_an_import_queues_detection_over_the_days_it_added(user, bulk, tmp_path):
+    run_import(user, road_trip_with_homes(), tmp_path)
+    (args,) = _queued("history.detect_trips")
+    assert args["owner_id"] == user.pk
+    assert (args["first"], args["last"]) == ("2025-02-28", "2025-03-03")
+    run_import(user, road_trip_with_homes(), tmp_path)  # identical: nothing new to detect
+    assert len(_queued("history.detect_trips")) == 1
+
+
+def test_a_confirmed_home_change_queues_detection_over_its_days(client, user):
+    with as_owner():
+        client.force_login(user)
+    response = client.post(
+        "/api/v1/home-periods",
+        {"lon": HOME[0], "lat": HOME[1], "valid_from": "2024-01-01", "valid_to": "2024-06-30"},
+        content_type="application/json",
+    )
+    assert response.status_code == 201
+    (args,) = _queued("history.detect_trips")
+    assert (args["first"], args["last"]) == ("2024-01-01", "2024-07-01")
+    period = response.json()["id"]
+    client.patch(
+        f"/api/v1/home-periods/{period}", {"valid_to": None}, content_type="application/json"
+    )
+    assert _queued("history.detect_trips")[-1] == {
+        "owner_id": user.pk,
+        "first": "2024-01-01",
+        "last": None,
+    }
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_nightly_job_runs_detection_for_each_member():
+    from travel.core import jobs
+
+    with as_owner():
+        user = user_with_person(display_name="Synthetic nightly")
+    week_with_trip(user)
+    summary = jobs.run_job("trip_detection")
+    assert summary.failed == 0 and summary.succeeded >= 1
+    assert len(trips(user)) == 1

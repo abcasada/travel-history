@@ -61,3 +61,57 @@ def queue_home_detection(owner_id: int) -> bool:
     except AlreadyEnqueued:
         return False
     return True
+
+
+@app.task(name="history.detect_trips", queue="maintenance", retry=1)
+def detect_trips(owner_id: int, first: str | None = None, last: str | None = None) -> dict:
+    """Trip detection for one user over the days `first`..`last` (an open end: to the data's
+    edge; neither: everything). Queued after imports and home-period changes (D-200); runs
+    for one user at a time (the `lock`), each run idempotent."""
+    import datetime as dt
+
+    from travel.core.rls import rls_context
+    from travel.trips.detected import run
+
+    with rls_context(owner_id):
+        return run(
+            owner_id,
+            dt.date.fromisoformat(first) if first else None,
+            dt.date.fromisoformat(last) if last else None,
+        )
+
+
+def queue_trip_detection(owner_id: int, first=None, last=None) -> None:
+    """Queue a detection run for the user over a range of days (dates or None)."""
+    detect_trips.configure(lock=f"detect-trips-{owner_id}").defer(
+        owner_id=owner_id,
+        first=first.isoformat() if first else None,
+        last=last.isoformat() if last else None,
+    )
+
+
+def batch_days(owner_id: int, batch_id: int):
+    """The UTC days an import added points or segments to, or None (an identical re-import
+    adds nothing, so nothing needs detecting again)."""
+    from django.db import connection
+
+    from travel.core.rls import rls_context
+
+    with rls_context(owner_id), connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT least(p.lo, s.lo), greatest(p.hi, s.hi)
+              FROM (SELECT min(ts) AS lo, max(ts) AS hi FROM history_locationpoint
+                     WHERE owner_id = %(o)s AND import_batch_id = %(b)s) p,
+                   (SELECT min(start_utc) AS lo, max(end_utc) AS hi
+                      FROM history_timelinesegment
+                     WHERE owner_id = %(o)s AND import_batch_id = %(b)s) s
+            """,
+            {"o": owner_id, "b": batch_id},
+        )
+        lo, hi = cursor.fetchone()
+    if lo is None:
+        return None
+    import datetime as dt
+
+    return lo.astimezone(dt.UTC).date(), hi.astimezone(dt.UTC).date()

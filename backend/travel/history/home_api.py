@@ -242,6 +242,19 @@ def _queue_coverage(request, before: HomePeriod | None, after: HomePeriod | None
     )
 
 
+def _queue_detection(request, before: HomePeriod | None, after: HomePeriod | None) -> None:
+    """A change to the caller's own confirmed homes or long stays moves what trip detection
+    measures from (D-200): detect again over the days it touches."""
+    if not policy.can_detect_trips(request.user):
+        return
+    days = home_periods.detection_range(before, after, request.user.person_id)
+    if days is None:
+        return
+    from .tasks import queue_trip_detection
+
+    queue_trip_detection(request.user.pk, *days)
+
+
 def _point(lon: float | None, lat: float | None) -> Point | None:
     if (lon is None) != (lat is None):
         raise HttpError(422, "send lon and lat together")
@@ -348,6 +361,7 @@ def create_home_period(request, payload: HomePeriodIn):
         return refused
     _save(period)
     _queue_coverage(request, None, period)
+    _queue_detection(request, None, period)
     return Status(201, _out(request, period))
 
 
@@ -371,6 +385,7 @@ def update_home_period(request, period_id: int, payload: HomePeriodPatch):
         period.status = PeriodStatus.REJECTED
         _save(period)
         _queue_coverage(request, before, period)
+        _queue_detection(request, before, period)
         return _out(request, period)
     if period.status == PeriodStatus.REJECTED and status != PeriodStatus.CONFIRMED:
         raise HttpError(409, "confirm a rejected suggestion to change it")
@@ -391,6 +406,7 @@ def update_home_period(request, period_id: int, payload: HomePeriodPatch):
         return refused
     _save(period)
     _queue_coverage(request, before, period)
+    _queue_detection(request, before, period)
     return _out(request, period)
 
 
@@ -402,4 +418,5 @@ def delete_home_period(request, period_id: int):
     before = copy.copy(period)
     period.delete()
     _queue_coverage(request, before, None)
+    _queue_detection(request, before, None)
     return Status(204, None)

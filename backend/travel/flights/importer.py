@@ -14,6 +14,7 @@ import io
 from collections import Counter
 from itertools import islice
 
+from django.db.models import Max, Min
 from django.utils import timezone
 
 from travel.accounts.models import User
@@ -152,6 +153,15 @@ def import_flight_template(batch: ImportBatch) -> dict:
         flagged = grouping.flag_changed(batch.owner_id, changed, batch.pk)
         owner = User.objects.get(pk=batch.owner_id)
         grouped = grouping.group_flights(owner)
+        # New flight candidates join the trips detected around them (D-200).
+        if grouped["candidates_created"]:
+            from travel.history.tasks import queue_trip_detection
+
+            span = FlightRecord.objects.filter(
+                owner_id=batch.owner_id, import_batch_id=batch.pk, date__isnull=False
+            ).aggregate(lo=Min("date"), hi=Max("date"))
+            if span["lo"] is not None:
+                queue_trip_detection(batch.owner_id, span["lo"], span["hi"])
     return {
         **summarize(rows),
         "records": {

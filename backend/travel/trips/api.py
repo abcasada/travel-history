@@ -29,7 +29,7 @@ from travel.media.models import Media
 from travel.routing import services as routing
 from travel.vehicles.models import Vehicle
 
-from . import route_edits, route_versions, services
+from . import review_api, route_edits, route_versions, services
 from .models import (
     CabinClass,
     Leg,
@@ -1881,3 +1881,5 @@ def delete_media(request, media_id: int):
 # Trip spreadsheet preview, commit and discard (§28.8): their own module, mounted here so the
 # trips app keeps one router.
 router.add_router("", sheet_api.router)
+# The review queue (candidates of every kind, review flags; §11, D-200).
+router.add_router("", review_api.router)

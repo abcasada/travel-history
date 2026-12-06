@@ -317,3 +317,28 @@ def coverage_range(
     lo = min(r[0] for r in ranges)
     hi = max(r[1] for r in ranges)
     return _open(lo), _open(hi)
+
+
+def detection_range(
+    before: HomePeriod | None, after: HomePeriod | None, own_person_id: int | None
+) -> tuple[dt.date | None, dt.date | None] | None:
+    """The days whose trips a change can move: trip detection measures from the user's own
+    confirmed homes and long stays (trip-detection.md §11 step 1, D-200), so the union of the
+    old and new ranges of such a period (a reference reaches a day past its last night). None
+    when the change can't matter; an open end is None (to the data's edge)."""
+    ranges = []
+    for p in (before, after):
+        if (
+            p is not None
+            and own_person_id is not None
+            and p.person_id == own_person_id
+            and p.kind in (Kind.HOME, Kind.LONG_STAY)
+            and p.status == Status.CONFIRMED
+            and p.point is not None
+        ):
+            ranges.append(bounds(p.valid_from, p.valid_to))
+    if not ranges:
+        return None
+    lo = min(r[0] for r in ranges)
+    hi = max(r[1] for r in ranges)
+    return _open(lo), None if hi == dt.date.max else _open(hi + dt.timedelta(days=1))

@@ -104,7 +104,16 @@ REGISTRY: dict[str, UserJob] = {
             body="travel.stats.territories.refresh_owner",
             cron="17 5 * * *",
         ),
-        UserJob("trip_detection", RAW_HISTORY_ROLES, planned="phase 4 trip detection (§11)"),
+        # Trip candidates from raw history (trip-detection.md §11, D-200): idempotent; only
+        # unreviewed detected candidates are ever rebuilt or removed; confirmed, locked and
+        # edited trips are only flagged when their history changed (rule 7). After
+        # home_periods (03:47), before coverage_reports (04:37).
+        UserJob(
+            "trip_detection",
+            RAW_HISTORY_ROLES,
+            body="travel.trips.detected.run",
+            cron="7 4 * * *",
+        ),
         UserJob(
             "public_snapshots",
             (Role.ADMIN.value, Role.MEMBER.value),

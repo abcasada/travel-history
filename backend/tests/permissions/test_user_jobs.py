@@ -288,12 +288,17 @@ def test_scheduled_jobs_are_periodic_with_locks_and_placeholders_are_not():
         assert kwargs["lock"] == kwargs["queueing_lock"] == f"user-job-{job.name}"
         assert registered[key].cron == job.cron
     assert jobs.REGISTRY["stale_uploads"].scheduled
+    # Trip detection (item 18, D-200) runs between home periods (03:47) and coverage (04:37).
+    assert jobs.REGISTRY["trip_detection"].scheduled
+    assert jobs.REGISTRY["trip_detection"].cron == "7 4 * * *"
+    crons = [job.cron for job in jobs.REGISTRY.values() if job.scheduled]
+    assert len(crons) == len(set(crons))
 
 
 @pytest.mark.django_db
 def test_placeholder_jobs_cannot_run():
     with pytest.raises(ValueError):
-        jobs.run_job("trip_detection")
+        jobs.run_job("public_snapshots")
 
 
 @TX

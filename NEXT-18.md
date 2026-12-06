@@ -2,13 +2,15 @@
 
 Lane 2, worktree ../travel-history-lanes/18, branch item/18. In progress.
 
-Plan (sub-steps, each committed):
-1. trips 0010: `TripDetection` (own-only evidence per detected trip), candidates own-only in RLS
-   and policy, `detection` system context + guard triggers (no detection write to a confirmed,
-   locked or edited trip); flights `FlightLink.How.DETECTED`.
-2. `travel/history/trip_detection.py`: home reference, excursions, nights, day trips, pieces,
-   legs, stops, flight matching, fingerprints.
-3. Writer: reconcile with candidates (rejected, overlap, absorb flight candidates, flags).
-4. Review actions + `/review/*` API (confirm locks, reject, split with stops, merge).
-5. Job `trip_detection`, queue after imports and home-period changes.
-6. OpenAPI + client; scale run; docs (D-200); quick suite + lint.
+Done (committed): trips 0010 + flights 0005 (TripDetection, candidates owner-only, detection
+guard); travel/history/trip_detection.py; travel/trips/detected.py (writer, `run`, job body);
+travel/flights/matching.py; candidates confirm (locks) / reject / split (stops) / merge;
+review API travel/trips/review_api.py (`/review/candidates`, confirm, reject, split,
+`/review/merge`, `/review/detect`, `/review/flags`, resolve); job `trip_detection` 04:07 UTC;
+tasks history.detect_trips (after Timeline/GPX imports, flight imports that made candidates,
+own confirmed home/long-stay changes); `./dev manage detect_trips`; tests
+tests/test_trip_detection.py, tests/permissions/test_review_api.py (green).
+
+Left: OpenAPI + client regen; scale run (tests/scale/trip_scale.py); docs (trip-detection.md
+as built, api.md, permissions.md §6.3/§6.4, phases.md 4.2, PLAN.md, decisions.md D-200);
+quick suite + lint; push.

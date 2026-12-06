@@ -78,4 +78,10 @@ def run(batch_id: int, owner_id: int) -> ImportBatch:
         refresh_coverage.defer(owner_id=owner_id, batch_id=batch_id)
         # Home-period suggestions from the new history (home-history.md §10.1, D-160).
         queue_home_detection(owner_id)
+        # Trip candidates over the days the import added to (trip-detection.md §11, D-200).
+        from .tasks import batch_days, queue_trip_detection
+
+        days = batch_days(owner_id, batch_id)
+        if days is not None:
+            queue_trip_detection(owner_id, *days)
     return batch
