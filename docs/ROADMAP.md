@@ -208,7 +208,7 @@ Tiers: [M] builder-medium, [H] builder-high, [X] builder-xhigh, [R] reviewer-xhi
 32. **T30 + T32,** split 2026-11-23 into two items with different dependencies.
     - **32a [M] T30 PWA polish:** install, offline shell, iOS meta, tested over Q-8's SSH port-forward (answered: (a)). Pulled forward to run beside item 11 after Review pause B.
       - Footprint: fe:pwa, fe:platform (?). Flags: none.
-      - Status: todo
+      - Status: done (2026-12-06; D-130; real-device install test for Adam after a production deploy, docs/pwa.md)
     - **32b [H] T32 upload docs and bearer-token photo upload** (after item 31). [H]: auth surface, reusing item 7's hashed, revocable token pattern.
       - Footprint: `history` (uploads), `media`, `accounts` (tokens) (?), docs. Flags: api, migrations (?).
       - Status: todo
@@ -622,3 +622,4 @@ Nature: mech = mechanical, mod = moderate, hard. Size is S/M/L/XL with approxima
 - 2026-11-24: item 43d done and verified in lane 4, merged (`./dev test-quick` 2744 + 193 passed in the main checkout). Lanes now idle: Lane A waits on Adam (exposure "go", Authentik values, AGE_RECIPIENT); 21b and 14a-1 wait for 40e; 11/12 wait for Review pause B; 43e waits for 21b.
 - 2026-11-24: milestone check: full suite `./dev test` 2776 + 193 passed on main 0674b52.
 - 2026-12-06 (autonomous run, docs/autonomous-run.md: no backend freeze, review pauses don't block): 14a-1 and 21b rebased and merged (`./dev test-quick` green after each; 21b: 2871 + 214 passed; OpenAPI unchanged by the rebase). `load_boundaries` run in dev (258 / 4,596 / 3,235 rows). Next: 11 ∥ 32a in lanes.
+- 2026-12-06: item 32a done and verified in lane 2, merged (`./dev test-quick` 2871 + 227 passed in the main checkout; e2e incl. the new PWA check green in the lane). D-130. Lane 2 takes 43e [H].
