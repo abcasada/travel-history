@@ -21,7 +21,7 @@ The SPA under `/app/` installs as an app on Android, iOS, Windows and Linux. Wha
   (a fresh launch), it switches at once; otherwise a "A new version of Travel History is ready.
   Reload" bar appears. Open pages check hourly and when brought back to the front (at most
   every 10 minutes).
-- **Install entry:** the account menu shows "Install app" where the browser offers it
+- **Install entry:** the account menu (the Me tab on a phone, D-150) shows "Install app" where the browser offers it
   (Chrome and Edge on Android, Windows, Linux), and "To install, tap Share, then Add to Home
   Screen" on iPhone and iPad. Installed, it shows neither.
 

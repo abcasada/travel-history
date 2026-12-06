@@ -49,27 +49,41 @@ pages `/tags`, `/purposes`, `/people` from the account menu.
 
 ```
 ┌───────────────────────┐
-│ ◉ Travel        🔍  ☰ │
+│ ◉ Travel              │
 ├───────────────────────┤
 │                       │
-│      map (half)       │
-│                       │
-├───────────────────────┤
-│ ▔▔ (drag sheet)       │
+│  map (62 % on Map,    │
+│  34 % on a page,      │
+│  hidden on Me pages)  │
+├──── Larger list ──────┤
+│ [Search titles][Filt.]│
 │ 2024-08 Colorado …    │
 │ 2024-06 Chicago …     │
-│ ...                   │
 ├───────────────────────┤
-│ Map  Trips  Add  Me   │
+│ Map  Trips History Me │
 └───────────────────────┘
 ```
 
 Browse/filter trips, view them on the map, edit tags, participants, notes and own
-contributions, add basic photos. No route editing, review queue or stats editing.
+contributions, add basic photos (item 31). No route drag editing, review queue or stats editing.
+Built in item 30 (D-150):
 
-**Interim tabs (2026-11-10):** the mobile shell currently shows Map / Trips / History, not the
-Map / Trips / Add / Me above. That is a deliberate interim state while History is the only
-working feature; the final mobile tabs are decided in T29 (mobile features).
+- **Tabs: Map / Trips / History / Me.** Map is the map home (`/`); Trips is `/trips` and every
+  trip page; History is `/history` and its sub-pages (item 12's bake-off page `/history/bakeoff`);
+  Me (`/me`) is the account menu as a page: import, My tags, My purposes, People, Flights,
+  Location trackers, About, the layout switch, Install app (D-130) and Sign out. The pages it
+  opens count as the Me tab. The header has no menu. Each tab returns to the page and filters it
+  was left on; tapping the open tab goes to its first page. "Add" from the sketch was dropped:
+  New trip is a button on Trips, and photos (item 31) are added on a trip's page.
+- **Map share:** large on the map home, smaller on trip, history and spreadsheet-preview pages,
+  hidden (still mounted) on pages that draw nothing; the "Larger map / Larger list" bar flips it.
+- **Editing:** the trip page has tags, notes, own legs, "I was on this leg" and Who went
+  ("Edit" opens the participants editor). The owner's Edit page and a leg's "Propose a route"
+  stay available; the drag editor is desktop-only. Trip filters fold under the search box
+  behind "Filters · n".
+- **Touch and iOS:** `viewport-fit=cover` with safe-area padding on the header, sides and tab
+  bar; status pills sit above the tab bar. In the mobile shell (`.touch-ui`) buttons, selects,
+  inputs and summaries are at least 44 px high and checkboxes 20 px. Nothing depends on hover.
 
 ### 18.4 Keyboard shortcuts (desktop)
 
@@ -109,7 +123,7 @@ focuses the header search, which searches trip titles (details in frontend-patte
 
 ### 18.5 Installed app, offline and updates (D-130)
 
-- **Install:** the account menu shows "Install app" where the browser offers an install prompt
+- **Install:** the account menu (the Me tab on a phone) shows "Install app" where the browser offers an install prompt
   (Chromium on Android, Windows, Linux) and "To install, tap Share, then Add to Home Screen" on
   iPhone and iPad; nothing when running installed.
 - **Offline:** the service worker serves the app shell only. Opening or reloading the app with

@@ -14,7 +14,8 @@ frontend/src/
   api/errors.ts         errorKind / errorMessage / fieldErrors: what the UI says for each status
   auth/AuthGate.tsx     useMe(): the signed-in user (role, person_id)
   pages/routes.tsx      every list-pane route (both shells render it)
-  shells/               DesktopShell (lazy chunk), MobileShell, ShortcutHelp
+  shells/               DesktopShell (lazy chunk), MobileShell + mobileTabs.ts, ShellMenu
+                        (accountLinks), ShortcutHelp
   map/                  BaseMap; MapLayers (everything drawn on the map); TripLayers;
                         HistoryLayers; MapPick (pick handler + view tracker); store.ts; geo.ts
   trips/                the catalog feature: paths.ts, filter.ts, labels.ts, cache.ts, pages,
@@ -199,9 +200,14 @@ No form library. Every editor follows the same shape (see `TripFieldsForm`, `Sto
 
 ## 6. Shells and platform code
 
-- Both shells render the same routes and map layers; the mobile shell (half map, list below,
-  tabs) gets every page for free, editing included. Mobile-specific pages or tabs are T29's
-  decision (item 30).
+- Both shells render the same routes and map layers; the mobile shell (map above, page below,
+  tabs) gets every page for free, editing included. Its tabs and how much map each page gets
+  are pure rules in `shells/mobileTabs.ts` (D-150): a new page joins a tab there (and gets
+  "none" for the map if it draws nothing). The account menu's entries come from
+  `accountLinks()` in `shells/ShellMenu.tsx`, shared by the desktop menu and the Me page; add
+  account pages there, not to one shell.
+- Touch: the mobile shell's root has `touch-ui` (styles.css), which raises controls to 44 px.
+  Don't hide a control behind hover; anything a hover reveals must also show on tap.
 - Platform APIs (keyboard, file pickers, notifications) only through `src/platform/`. Shortcuts:
   `useShortcuts({ e: … }, enabled)`; single keys or "g m" sequences, never Ctrl/Alt/Meta;
   ignored while typing except Esc. Add each to `ShortcutHelp`.
@@ -305,7 +311,7 @@ Each dispatch: follow sections 2-7, add tests for every new page and mutation, k
 - `trips/cache.ts` `invalidateTrip` also refreshes the trip's tags and notes and your tag list.
 
 Not in item 21: route proposal and editor (items 25-26), photos (T31), GPS tracks UI (T22),
-review queue (item 19), mobile tabs (item 30), public sharing settings (phase 8).
+review queue (item 19), public sharing settings (phase 8).
 
 ## 9. Decisions (D-90, pending Adam)
 
