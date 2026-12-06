@@ -42,7 +42,7 @@ Status markers: ✅ done · 🔄 in progress · ⏳ not started · ⛔ blocked o
 | 2.3 Raw-history map ✅ 2026-11-11 | MVT endpoint (own points only, RLS), date filter, segment overlay, coverage strip (points + segments tiles with grid aggregation and bounds, coverage API, both shells; permission tests at API and RLS level; timings in §14; verified in headless Chrome in both shells) |
 | 2.4 Tracker ingestion ✅ 2026-11-16 (local; exposure is item 8: prepared 2026-11-17, `ingest` service + guard + guide, waiting for Adam's "go") | OwnTracks + Overland endpoints with device tokens (create/revoke/rate-limit); setup pages with QR/deep links; Colota evaluated; battery notes (strict validation, size caps, plausibility flags, no-data responses, token-free logs; tests at API, RLS and log level; guides in docs/tracking/) |
 | 2.5 Home periods | Suggestions per §10.1 (synthetic multi-year fixture with two moves and a long stay detects all three), manual entry, gap/overlap validation |
-| 2.6 Coverage + bake-off | Daily coverage per user and source; comparison of trips detected by each source; bake-off page |
+| 2.6 Coverage + bake-off 🔄 | Daily coverage per user and source; comparison of trips detected by each source; bake-off page. Coverage part ✅ 2026-12-06 (item 12, D-140): `history_coveragereport` per local day and source (+ `google`/`tracking` groups, DST-aware), nightly `coverage_reports` job, refresh after imports, `coverage_backfill`, `GET /history/bakeoff` + day detail + refresh, `/app/history/bakeoff` in both shells with the ≥ 95 %-of-days rule. Trip comparison: item 22 |
 
 ### Phase 3 — Flights 🔄 (← flights become viewable)
 

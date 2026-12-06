@@ -52,6 +52,7 @@ NIGHTLY_DAYS = 4  # the nightly job recomputes this many recent days (late uploa
 # Any local day starts at most 14 h before and ends at most 12 h after its UTC date.
 ZONE_SLACK = dt.timedelta(hours=14)
 HOUR = 3600
+WRITE_LOCK = 0x54384356  # first key of the per-owner transaction lock around a day's rewrite
 
 
 @dataclass(frozen=True)
@@ -361,6 +362,10 @@ def _compute_chunk(
                     rows.append(row)
         day += dt.timedelta(days=1)
     with transaction.atomic():
+        # Writers of one owner's rows (nightly job, backfill, refresh after an import, the
+        # page's Recompute) take turns, so two never insert the same day at once.
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_xact_lock(%s, %s)", [WRITE_LOCK, owner_id])
         CoverageReport.objects.filter(owner_id=owner_id, day__in=done).delete()
         CoverageReport.objects.bulk_create(rows)
     result.days += len(done)
@@ -423,3 +428,34 @@ def summarize(rows: Iterable[CoverageReport]) -> Summary:
         share=share,
         meets_rule=len(compared) >= BAKEOFF_MIN_DAYS and share >= BAKEOFF_SHARE,
     )
+
+
+def refresh_after_import(owner_id: int, batch_id: int) -> Result:
+    """Recompute the days an import touched (timeline-import.md §8 step 6): from its first to
+    its last point or segment, a chunk per transaction. Runs as the owner."""
+    from travel.core.rls import rls_context
+
+    with rls_context(owner_id), connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT least(p.lo, s.lo), greatest(p.hi, s.hi)
+              FROM (SELECT min(ts) AS lo, max(ts) AS hi FROM history_locationpoint
+                     WHERE owner_id = %(o)s AND import_batch_id = %(b)s) p,
+                   (SELECT min(start_utc) AS lo, max(end_utc) AS hi
+                      FROM history_timelinesegment
+                     WHERE owner_id = %(o)s AND import_batch_id = %(b)s) s
+            """,
+            {"o": owner_id, "b": batch_id},
+        )
+        lo, hi = cursor.fetchone()
+    result = Result()
+    if lo is None:
+        return result
+    first = lo.astimezone(dt.UTC).date() - dt.timedelta(days=1)
+    last = hi.astimezone(dt.UTC).date() + dt.timedelta(days=1)
+    for chunk_first, chunk_last in iter_chunks(first, last, CHUNK_DAYS):
+        with rls_context(owner_id):
+            part = compute_days(owner_id, chunk_first, chunk_last)
+        result.days += part.days
+        result.rows += part.rows
+    return result

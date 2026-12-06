@@ -22,6 +22,9 @@ class Result:
     error: str = ""
 
 
+# Imports that add location points or Timeline segments, so daily coverage changes.
+POINT_KINDS = frozenset({ImportBatch.Kind.GOOGLE_TIMELINE, ImportBatch.Kind.GPX})
+
 Importer = Callable[[ImportBatch], "dict | Result"]
 _REGISTRY: dict[str, Importer] = {}
 
@@ -67,4 +70,10 @@ def run(batch_id: int, owner_id: int) -> ImportBatch:
             error=result.error[:2000],
             finished_at=timezone.now(),
         )
-        return ImportBatch.objects.get(pk=batch_id)
+        batch = ImportBatch.objects.get(pk=batch_id)
+    if batch.status == ImportBatch.Status.DONE and batch.kind in POINT_KINDS:
+        # Daily coverage of the days it touched (timeline-import.md §8 step 6, D-140).
+        from .tasks import refresh_coverage
+
+        refresh_coverage.defer(owner_id=owner_id, batch_id=batch_id)
+    return batch

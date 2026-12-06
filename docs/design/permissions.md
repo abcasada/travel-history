@@ -59,6 +59,7 @@ object under §6.2. "Participant" means a Member whose person participates in th
 | Who was on a leg (anyone's overrides) | vis (people they can see) | ✅ (people they can see) | ❌ | ❌ | ❌ | ❌ |
 | Public consent for my name/notes/photos/legs | own | own | own | ❌ | own | ❌ |
 | Raw history (points and their map roll-up, segments, imports and imported flight records, coverage; also the history map's tiles and coverage strip) | own only | own only | own only | own only | ❌ (no imports) | ❌ |
+| Daily coverage and the bake-off page (`/history/bakeoff`, its day detail and Recompute; item 12) | own only | own only | own only | own only | own only (empty: no raw history) | ❌ |
 | Trip spreadsheet imports: parsed tabs, key links, preview / commit / discard (§28.10); a key stands only for the importer's own trip | own only | own only | own only | own only | ❌ (no imports) | ❌ |
 | Flight grouping and trip candidates (`flight_link`, `POST /flights/group`, confirm / split / reject a candidate; candidates are private until confirmed; D-123) | own only | own only | ❌ | ❌ | ❌ (no imports) | ❌ |
 | Home periods | own; family-shared ones read-only | own; shared read-only | — | shared read-only | shared read-only | ❌ |
@@ -100,6 +101,13 @@ Notes:
   filter by owner); `tests/permissions/test_history_tiles.py` checks every actor through the API
   and by calling the builders as `travel_app` under each RLS context, with another user's points
   in the same aggregated cell. A Viewer gets empty tiles (Viewers have no raw history).
+- Daily coverage (item 12, D-140): `history_coveragereport` keeps its own-only policy; the API
+  checks `policy.can_access_raw_history` and filters by owner too. The nightly job and
+  `coverage_backfill` act as each Admin and Member in turn (D-87); a Viewer gets an empty page.
+  `tests/permissions/test_coverage_api.py` checks every actor through the API (list, day detail,
+  Recompute touches only the caller's rows) and as `travel_app` (rows own only; another user's
+  rows can't be inserted, changed or deleted; computing with another user's id writes nothing),
+  and that `travel_public` has no access (never in public snapshots).
   Aggregated cells are summed from `history_pointrollup` (work-order item 5a), which is raw
   history too: owner column, `own_all` policy for every command (`owner = app.user_id()` and the
   family check), written only by triggers on the points as the caller. The same test file checks,

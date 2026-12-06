@@ -120,8 +120,17 @@ app on iOS stops tracking.
 - Run self-hosted tracking in parallel with Google Timeline; merge periodic Timeline exports
   through the diff importer (§8).
 - **Daily coverage report** per user and source: points, hours with ≥ 1 point, list of empty
-  hours (timezone-local), longest gap.
+  hours (timezone-local), longest gap. **Built (item 12, D-140):** `history_coveragereport` rows
+  per local day for each point source and the groups `google` and `tracking`, with the day's
+  zone (home period → points → account `time_zone` → UTC), its UTC start and length (23/25 h on
+  DST days), empty hours indexed from local midnight, the longest gap, and `hours_covered`
+  (hours with a point, in a stationary stretch of ≤ 12 h and ≤ 200 m, or for Google in a
+  current segment), which the comparison uses. Nightly job `coverage_reports` (last 4 days),
+  refresh after each Timeline/GPX import, `./dev manage coverage_backfill`, and the page
+  `/app/history/bakeoff` (both shells) with the ≥ 95 %-of-days summary and empty hours on
+  demand.
 - **Trip comparison:** run detection (§11) per source over the same window; list trips found by
-  one source but not the other, and boundary differences > 30 min.
+  one source but not the other, and boundary differences > 30 min. Waits for trip
+  detection (work-order item 22).
 - Recommendation written into this plan at the end (phase 10): turn Google off only if
   self-hosted coverage ≥ Google's on ≥ 95 % of days and no trip is missed.

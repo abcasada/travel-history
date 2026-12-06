@@ -328,3 +328,26 @@ def test_backfill_of_years_of_history_is_fast():
     print(f"backfill: {count} points, {total} days, {elapsed:.1f} s")
     assert total == (last - first).days + 1
     assert elapsed < 300
+
+
+def test_an_import_refreshes_the_days_it_touched(monkeypatch):
+    from travel.history import importers
+    from travel.history.models import ImportBatch
+    from travel.history.tasks import refresh_coverage
+
+    user = make_user()
+    set_zone(user)
+    day = dt.date(2026, 6, 1)
+    with as_owner():
+        batch = ImportBatch.objects.create(owner=user, kind=ImportBatch.Kind.GOOGLE_TIMELINE)
+        LocationPoint.objects.create(
+            owner=user, ts=local(day, 9), geom=WICHITA, source="google_raw", import_batch=batch
+        )
+    deferred = []
+    monkeypatch.setitem(importers._REGISTRY, ImportBatch.Kind.GOOGLE_TIMELINE, lambda b: {})
+    monkeypatch.setattr(refresh_coverage, "defer", lambda **kw: deferred.append(kw))
+    importers.run(batch.pk, user.pk)
+    assert deferred == [{"owner_id": user.pk, "batch_id": batch.pk}]
+    result = coverage.refresh_after_import(user.pk, batch.pk)
+    assert result.days >= 1
+    assert rows(user, day)["google"].points == 1
