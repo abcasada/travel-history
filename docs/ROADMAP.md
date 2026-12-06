@@ -149,10 +149,10 @@ Tiers: [M] builder-medium, [H] builder-high, [X] builder-xhigh, [R] reviewer-xhi
         - Status: done (2026-11-24)
 15. **[H] T9:** home-period detection. It also builds every home-period endpoint (suggestions; confirm, edit, reject; manual create and edit with the gap/overlap validation), so item 16 is frontend-only and can run beside item 18.
     - Footprint: `history` (home periods, detection), `core.jobs`, `core.policy` (?). Flags: api, migrations (?).
-    - Status: in progress (2026-12-06, lane 1)
+    - Status: done (2026-12-06; D-160; history 0016 tightens Viewer writes; `home_periods` run in dev: 7 home and 1 long-stay suggestions on the real history)
 16. **[M] T9:** the review UI and manual entry, on item 15's endpoints.
     - Footprint: fe:homes (new), fe:map (pin) (?). Flags: none.
-    - Status: todo
+    - Status: in progress (2026-12-06, lane 1)
 17. **[M] T17:** Valhalla with a Kansas extract. Check free disk first.
     - Status: done (2026-11-19)
 18. **[X] T20 core:** trip detection and data integrity, including the locking of confirmed trips.
@@ -629,3 +629,4 @@ Nature: mech = mechanical, mod = moderate, hard. Size is S/M/L/XL with approxima
 - 2026-12-06: item 30 done and verified in lane 2, merged (`./dev test-quick` 2984 + 292 passed in the main checkout; e2e green in the lane after rebasing on 12). D-150. Lane 2 takes 14a-2.
 - 2026-12-06: milestone check (Review pause A's scope: history, flights, coverage; pause not blocking in the autonomous run): full suite `./dev test` 3017 + 292 passed on main 3dca9b5.
 - 2026-12-06: item 14a-2 done and verified in lane 2, merged (`./dev test-quick` 3006 + 293 passed in the main checkout; e2e green in the lane on a rerun: the raw-history map wait failed once, flaky). D-170; trips 0009 applied and `geocode_places` run in dev. Lane 2 takes 28 beside 15. Pairing: 16, 18 and 23 overlap 15 (history or core.policy) and 24 needs 18 (T20), so 28 pairs with 15; their only shared file is the job registration in core/jobs.py, treated like the other one-line registrations (orchestrator resolves).
+- 2026-12-06: item 15 done and verified in lane 1, merged (`./dev test-quick` 3095 + 293 passed in the main checkout; OpenAPI and client unchanged by the rebase onto 14a-2). D-160; history 0016 applied in dev; the detection job's first run on the real dev history made 7 home and 1 long-stay suggestions. Lane 1 takes 16.
