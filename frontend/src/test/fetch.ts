@@ -1,4 +1,5 @@
 import { vi } from "vitest";
+import { RECHECK_DETAIL } from "../auth/recheck";
 
 export type Route = { method?: string; path: string; status?: number; body?: unknown };
 
@@ -31,3 +32,26 @@ export const ME = {
   privacy_notice_ack_at: "2026-10-20T00:00:00Z",
   onboarding_done_at: null,
 };
+
+/**
+ * The hourly re-check fell due (D-122): from now on reads get its 401 and writes still reach
+ * `inner`, or, `pastGrace`, every request gets the 401. Undo with `vi.stubGlobal("fetch", inner)`
+ * (a sign-in in another tab made the session fresh).
+ */
+export function makeRecheckDue(
+  inner: ReturnType<typeof stubFetch>,
+  { pastGrace = false }: { pastGrace?: boolean } = {},
+) {
+  const mock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const method = (init?.method ?? "GET").toUpperCase();
+    if (pastGrace || !["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
+      return new Response(JSON.stringify({ detail: RECHECK_DETAIL }), {
+        status: 401,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    return inner(input, init);
+  });
+  vi.stubGlobal("fetch", mock);
+  return mock;
+}

@@ -2,6 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import { createElement, type ReactNode } from "react";
 import { afterEach, beforeEach, vi } from "vitest";
 import { resetRecheckForTests } from "../auth/recheck";
+import { resetUnsavedForTests } from "../auth/unsaved";
 import { resetInstallForTests } from "../platform/install";
 import { installMatchMedia, setDesktopMedia, setStandaloneMedia } from "./media";
 
@@ -56,6 +57,7 @@ beforeEach(() => {
   window.sessionStorage.clear();
   // jsdom can't navigate; tests that care pass their own spy.
   resetRecheckForTests(() => {});
+  resetUnsavedForTests();
   setDesktopMedia(true);
   setStandaloneMedia(false);
   resetInstallForTests();
