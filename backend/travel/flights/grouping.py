@@ -269,6 +269,16 @@ def leg_matches(leg: Leg, record: FlightRecord) -> bool:
     return leg.trip.start_date <= record.date <= leg.trip.end_date
 
 
+def _detected_guess(trip: Trip) -> bool:
+    """An unreviewed candidate trip detection made (it rebuilds those; nobody edited it)."""
+    return (
+        trip.status == Trip.Status.CANDIDATE
+        and trip.source == Trip.Source.DETECTED
+        and not trip.locked
+        and trip.edited_in_app_at is None
+    )
+
+
 # --- Writing trips and legs ------------------------------------------------------------------
 
 
@@ -387,6 +397,15 @@ class Grouper:
                 rest.append(record)
                 continue
             candidates.remove(leg)
+            if _detected_guess(leg.trip):
+                # A leg trip detection guessed from a FLYING segment: the record knows the
+                # flight's details (§11 step 6, D-200). Any other leg keeps its own values.
+                from .matching import RECORD_FIELDS
+
+                data = _leg_data(record, leg_times(record, self.zones))
+                for name in RECORD_FIELDS:
+                    setattr(leg, name, data[name])
+                leg.save()
             FlightLink.objects.create(
                 owner_id=self.user.pk, record=record, leg=leg, how=FlightLink.How.MATCHED
             )

@@ -407,6 +407,8 @@ class Writer:
                 if new != list(twin.source_segments):
                     Leg.objects.filter(pk=twin.pk).update(source_segments=new)
                 continue
+            if planned.linked:
+                continue  # another trip's flight leg stands for it (it overlaps that trip)
             leg = self.leg(trip, planned, stops, 1_000 + index)
             created[index] = (leg, planned)
             if planned.mode == TravelMode.FLIGHT and len(planned.coords) >= 2:

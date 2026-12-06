@@ -667,10 +667,21 @@ class Evaluator:
         for k in range(0, len(bounds), 2):
             lo, hi = bounds[k], bounds[k + 1]
             part = [x for x in samples if lo <= x.t <= hi]
-            if not part or hi - lo < s.day_trip_min_hours * 3600:
+            if not part:
+                continue
+            # A part ends where the history does, not at an unknown night's window.
+            if k > 0:
+                lo = part[0].t
+            if k + 2 < len(bounds):
+                hi = part[-1].t
+            if hi - lo < s.day_trip_min_hours * 3600:
                 continue
             if self._reach(part)[0] < s.day_trip_min_km * 1000:
                 continue
+            left = start_home if k == 0 else None
+            came = end_home if k + 2 == len(bounds) else None
+            if left is not None and came is not None and left.period_id != came.period_id:
+                continue  # from one home to another without a night away: a transfer
             out.append(
                 self._found(
                     "day",
@@ -778,6 +789,7 @@ class PlannedLeg:
     origin_airport_id: int | None = None
     destination_airport_id: int | None = None
     sources: tuple[str, ...] = ()
+    linked: bool = False
 
 
 @dataclass
@@ -910,8 +922,6 @@ class Planner:
             if hi <= lo:
                 continue
             covered.append((lo, hi))
-            if seg.id in self.linked:
-                continue  # a flight leg already stands for it (D-123)
             if seg.kind == "visit":
                 if hi - lo >= stay_min:
                     pieces.append(
@@ -1063,6 +1073,9 @@ class Planner:
             current.destination_stop = pending[0]
         for leg in legs:
             self._geometry(leg, points, times, stops, segs)
+            # A flight leg already stands for these segments (D-123): the writer keeps that
+            # leg instead of making one (the plan, and so its hash, stays the same either way).
+            leg.linked = any(sid in self.linked for sid in leg.seg_ids)
         plan = Plan(found, legs, stops)
         first = found.samples[0]
         last = found.samples[-1]
