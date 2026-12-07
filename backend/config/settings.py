@@ -71,6 +71,8 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     # First: takes a tracker's `?token=` out of the URL before anything can log or echo it.
     "travel.tracking.middleware.IngestTokenScrubMiddleware",
+    # The same for the companion's upload tokens on the JSON API (D-290).
+    "travel.core.api_auth.UploadTokenScrubMiddleware",
     "django.middleware.security.SecurityMiddleware",
     # HTTPS only (DJANGO_SSL_REDIRECT), except plain HTTP on localhost: the SSH port-forward
     # (G-4). Replaces Django's SECURE_SSL_REDIRECT, which can't exempt by host.

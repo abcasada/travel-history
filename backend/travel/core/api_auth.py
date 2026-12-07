@@ -62,25 +62,56 @@ class OidcBearer(HttpBearer):
         return user
 
 
+API_PATH = "/api/"
+
+
+class UploadTokenScrubMiddleware:
+    """Take the companion's upload token out of API requests before anything can record it
+    (item 7's pattern, tracking/middleware.py): an `Authorization: Bearer upl_…` header leaves
+    `META` and only its SHA-256 stays, as `request.upload_token_hash` ("" for a malformed one;
+    None when the request has none). Every route, not only the upload endpoints: a token sent
+    anywhere else is refused, and its refusal is logged with the request attached."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        request.upload_token_hash = None
+        if request.path_info.startswith(API_PATH):
+            take_token(request)
+        return self.get_response(request)
+
+
+@sensitive_variables()
+def take_token(request) -> None:
+    header = request.META.get("HTTP_AUTHORIZATION", "")
+    scheme, _, value = header.strip().partition(" ")
+    value = value.strip()
+    if scheme.lower() != "bearer" or not value.startswith(upload_tokens.PREFIX):
+        return
+    del request.META["HTTP_AUTHORIZATION"]
+    request.__dict__.pop("headers", None)  # HttpRequest.headers: a cached copy of META
+    request.upload_token_hash = upload_tokens.well_formed_hash(value) or ""
+
+
 class UploadTokenAuth(HttpBearer):
-    """The companion's upload token (D-290), accepted on the photo-upload endpoints only.
+    """The companion's upload token (D-290), accepted on the photo-upload endpoints only. It
+    reads the hash `UploadTokenScrubMiddleware` left; the token itself is gone by then.
 
     A request that presents one is judged by it alone: a refused token answers 401 here rather
     than falling through to the other classes. Limits before the lookup: per address, then per
-    token (by its hash). The token itself goes no further than this method."""
+    token (by its hash)."""
 
-    @sensitive_variables()
-    def authenticate(self, request, token: str):
-        if not token.startswith(upload_tokens.PREFIX):
+    def __call__(self, request):
+        token_hash = getattr(request, "upload_token_hash", None)
+        if token_hash is None:
             return None
-        token_hash = upload_tokens.well_formed_hash(token)
-        del token
         ratelimit.enforce(
             "upload-ip",
             ratelimit.client_ip(request),
             Rate(limit=settings.UPLOAD_TOKEN_RATE_PER_IP, period=WINDOW_SECONDS),
         )
-        if token_hash is None:
+        if not token_hash:
             raise HttpError(401, UPLOAD_TOKEN_REFUSED)
         ratelimit.enforce(
             "upload-token",
@@ -94,6 +125,9 @@ class UploadTokenAuth(HttpBearer):
         request.user = user
         request.upload_token = device
         return user
+
+    def authenticate(self, request, token):  # pragma: no cover (__call__ never asks)
+        return None
 
 
 API_AUTH = [BrowserSession(), OidcBearer()]

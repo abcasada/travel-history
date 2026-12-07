@@ -42,8 +42,11 @@ class LoginWallMiddleware:
         if request.user.is_authenticated or is_public_path(request.path):
             return self.get_response(request)
         if request.path.startswith("/api/"):
-            # Bearer tokens (Android companion) are verified by the API's auth classes.
+            # Bearer tokens (Android companion) are verified by the API's auth classes, and so
+            # is an upload token (D-290), whose header UploadTokenScrubMiddleware took out.
             if request.headers.get("Authorization", "").startswith("Bearer "):
+                return self.get_response(request)
+            if getattr(request, "upload_token_hash", None) is not None:
                 return self.get_response(request)
             if getattr(request, "sign_in_check_due", False):
                 # The session just ended for a fresh provider check (accounts/sessions.py).
