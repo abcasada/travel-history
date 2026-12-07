@@ -246,9 +246,13 @@ No form library. Every editor follows the same shape (see `TripFieldsForm`, `Sto
 - **Lazy chunks in tests** (item 43f): a test file whose tests render a `React.lazy` component
   (the desktop shell, the route editor) calls `preloadDesktopShell()` or `preloadRouteEditor()`
   from `test/lazy.ts` at the top level. Their first import transforms a large module graph,
-  which under a loaded full suite took over half of `findBy`'s 1 s; the preload does it in
+  which under a loaded full suite took over half a second; the preload does it in
   `beforeAll`. A new lazy component exports its loader (`export const loadX = () =>
-  import(…)`) and gets a preload there. Don't raise `findBy` timeouts instead.
+  import(…)`) and gets a preload there.
+- **Timeouts** (D-260): `findBy`/`waitFor` wait up to 3 s (`test/setup.ts`), a test up to 15 s
+  (`vite.config.ts`), for loaded hosts. A fixed delay in the app (a debounce, a status poll) is
+  never left to those margins: wait by the delay (`SAVE_DELAY_MS + 1000`), shorten it
+  (`photoPolling.ms = 0`) or gate the stubbed answer until the test has seen the state before.
 - What to cover per page: renders the data; empty state; 404/403 text; controls hidden without
   access; the exact request body of each mutation; validation messages; navigation after save.
 - Pure modules (`filter.ts`, `geo.ts`, `lib/time.ts`, `errors.ts`) get plain unit tests,

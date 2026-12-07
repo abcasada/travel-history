@@ -1,4 +1,5 @@
 import "@testing-library/jest-dom/vitest";
+import { configure } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { afterEach, beforeEach, vi } from "vitest";
 import { resetRecheckForTests } from "../auth/recheck";
@@ -46,6 +47,13 @@ vi.mock("react-map-gl/maplibre", () => ({
 vi.mock("../map/maplibreWorker", () => ({}));
 
 installMatchMedia();
+
+// findBy/waitFor wait up to 3 s, not Testing Library's 1 s (item 43f, D-260). They return as
+// soon as their condition holds, so this costs nothing when tests pass; it only stops a page's
+// first render in a file (a cold chain of /me, the page's requests and a big component tree,
+// ~0.9 s on an idle host) from failing when a parallel lane loads the machine. Fixed delays
+// in the app are still waited for explicitly (a debounce, a poll), never covered by this.
+configure({ asyncUtilTimeout: 3000 });
 
 // jsdom has no ResizeObserver (used by react-resizable-panels).
 class ResizeObserverStub {

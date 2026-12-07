@@ -4,6 +4,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { DistanceStatsOut, FlightStatsOut, MeOut } from "../api/generated";
+import { SAVE_DELAY_MS } from "../prefs/usePreference";
 import { ME } from "../test/fetch";
 import { renderAt, requests } from "../test/render";
 
@@ -157,8 +158,10 @@ test("a year bar filters the page; units switch and are saved", async () => {
   await user.click(screen.getByRole("button", { name: "Kilometres" }));
   expect(await screen.findByTestId("distance-total")).toHaveTextContent("2,414 km");
   expect(screen.getByTestId("flight-distance")).toHaveTextContent("1,931 km");
-  await waitFor(() =>
-    expect(requests(fetchMock)).toContain("PUT /api/v1/preferences/distance_unit"),
+  // The preference save is debounced: wait the debounce plus waitFor's usual second.
+  await waitFor(
+    () => expect(requests(fetchMock)).toContain("PUT /api/v1/preferences/distance_unit"),
+    { timeout: SAVE_DELAY_MS + 1000 },
   );
 });
 

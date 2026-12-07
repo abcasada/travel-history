@@ -70,5 +70,9 @@ export default defineConfig({
     globals: true,
     include: ["src/**/*.test.{ts,tsx}"],
     setupFiles: ["src/test/setup.ts"],
+    // 15 s, not Vitest's 5 s (item 43f, D-260): a few page tests do heavy jsdom work (the trip
+    // list renders 200 rows twice, ~2.5 s alone) and ran past 5 s on a host busy with a
+    // parallel lane. It only bounds a hung test (findBy/waitFor: 3 s, src/test/setup.ts).
+    testTimeout: 15_000,
   },
 });

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type DeviceClass, setPreference, useListPreferences } from "../api/generated";
 
-const SAVE_DELAY_MS = 400;
+/** Exported so tests wait for the debounced save by this delay, not by luck (item 43f). */
+export const SAVE_DELAY_MS = 400;
 
 function cacheKey(deviceClass: DeviceClass, key: string) {
   return `pref:${deviceClass}:${key}`;

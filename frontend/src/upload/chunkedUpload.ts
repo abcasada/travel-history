@@ -28,6 +28,11 @@ type Session = { id: string; chunk_size: number; received_bytes: number; next_in
 
 const MAX_ATTEMPTS = 5;
 
+/** How often `uploadPhoto` asks whether the worker has finished. Page tests shorten it
+ * (`photoPolling.ms = 0`): a 1 s poll raced findBy's 1 s window and lost on a busy host
+ * (item 43f). */
+export const photoPolling = { ms: 1000 };
+
 async function sleep(ms: number) {
   await new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -122,7 +127,7 @@ export async function uploadPhoto(
     options.retryDelayMs ?? 1000,
   );
   let state = await completePhotoUpload(session.id);
-  const pollMs = options.pollMs ?? 1000;
+  const pollMs = options.pollMs ?? photoPolling.ms;
   for (let polls = 0; state.status === "processing"; polls++) {
     if (polls >= (options.maxPolls ?? 180)) throw new PhotoRefused("processing is taking too long");
     await sleep(pollMs);

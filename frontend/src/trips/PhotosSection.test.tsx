@@ -4,6 +4,7 @@ import type { MediaOut, PhotoUploadOut } from "../api/generated";
 import { hasUnsavedInput } from "../auth/unsaved";
 import { lastBody, renderAt, requests } from "../test/render";
 import { EMPTY_MAP, makeDetail } from "../test/trips";
+import { photoPolling } from "../upload/chunkedUpload";
 import { takenLabel } from "./PhotosSection";
 
 const MAP = { path: "/api/v1/trips/map", body: EMPTY_MAP };
@@ -50,7 +51,14 @@ function photoFile() {
   return new File([new Uint8Array(10)], "synthetic.jpg", { type: "image/jpeg" });
 }
 
-afterEach(() => vi.restoreAllMocks());
+// The upload's status poll runs at once instead of after 1 s, which raced findBy's window.
+beforeEach(() => {
+  photoPolling.ms = 0;
+});
+afterEach(() => {
+  photoPolling.ms = 1000;
+  vi.restoreAllMocks();
+});
 
 test("thumbnails come from the permission-checked endpoint; the cover is marked", async () => {
   renderAt("/trips/10", [
@@ -158,10 +166,23 @@ test("an upload holds the page as unsaved and shows the server's refusal", async
       body: { ...SESSION, status: "failed", error: "this file isn't a photo this app can read" },
     },
   ]);
+  // The status poll's answer waits until the test has seen the "processing" state.
+  let answerPoll = () => {};
+  const polled = new Promise<void>((resolve) => {
+    answerPoll = resolve;
+  });
+  const base = fetchMock.getMockImplementation();
+  fetchMock.mockImplementation(async (input, init) => {
+    const url = new URL(String(input), "http://localhost");
+    const get = (init?.method ?? "GET").toUpperCase() === "GET";
+    if (get && url.pathname === "/api/v1/photos/uploads/p1") await polled;
+    return (base as NonNullable<typeof base>)(input, init);
+  });
   await screen.findByRole("button", { name: "Add photos" });
   await user.upload(screen.getByTestId("photo-input"), photoFile());
   expect(await screen.findByText("processing…")).toBeInTheDocument();
   expect(hasUnsavedInput()).toBe(true);
+  answerPoll();
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "This file isn't a photo this app can read",
   );
