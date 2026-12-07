@@ -66,6 +66,21 @@ test("a trip the caller can't see reads as not found, without retrying", async (
   expect(requests(fetchMock).filter((r) => r === "GET /api/v1/trips/99")).toHaveLength(1);
 });
 
+test("a trip with changes waiting for review links its owner to them (item 43g)", async () => {
+  renderAt("/trips/10", [MAP, { path: "/api/v1/trips/10", body: { ...TRIP, needs_review: true } }]);
+  expect(await screen.findByRole("link", { name: "Review the changes" })).toHaveAttribute(
+    "href",
+    "/review?trip=10",
+  );
+});
+
+test("others don't get the review link (the flags are the owner's)", async () => {
+  const shared = { ...TRIP, needs_review: true, is_owner: false };
+  renderAt("/trips/10", [MAP, { path: "/api/v1/trips/10", body: shared }]);
+  await screen.findByRole("heading", { name: "Synthetic lake weekend" });
+  expect(screen.queryByRole("link", { name: "Review the changes" })).not.toBeInTheDocument();
+});
+
 test("without edit or delete access there are no Edit or Delete controls", async () => {
   const readOnly = makeDetail({
     is_owner: false,

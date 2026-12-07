@@ -138,6 +138,11 @@ function sheetChanges(diff: Facts): string {
   return parts.filter(Boolean).join("; ");
 }
 
+/** A flag raised by re-importing a trip spreadsheet: it can apply the sheet's version. */
+export function isSheetFlag(flag: FlagOut): boolean {
+  return flag.reason === "source_changed" && (flag.details as Facts)?.source === "trip_sheet";
+}
+
 /** A review flag in plain words: the reason, what changed, and what resolving it means. */
 export function flagLines(flag: FlagOut): { reason: string; lines: string[] } {
   const details = (flag.details ?? {}) as Facts;
@@ -148,7 +153,7 @@ export function flagLines(flag: FlagOut): { reason: string; lines: string[] } {
       reason,
       lines: [
         `A trip spreadsheet you imported says something else than this trip${changes ? `: ${changes}` : ""}.`,
-        "You had changed the trip in the app, so the sheet's version wasn't applied. If the sheet is right, change the trip by hand.",
+        "You had changed the trip in the app, so the sheet's version wasn't applied. Review the sheet's changes to apply all, some or none of them.",
       ],
     };
   }

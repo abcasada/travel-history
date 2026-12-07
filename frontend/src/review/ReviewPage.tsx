@@ -32,8 +32,15 @@ import { paths } from "../trips/paths";
 import { Button } from "../ui/form";
 import { MutationError, QueryState } from "../ui/QueryState";
 import { DetectionSettings } from "./DetectionSettings";
-import { evidenceLines, flagLines, legLine } from "./evidence";
-import { listParams, readReview, reviewUrl, SOURCE_LABELS, withCandidate } from "./paths";
+import { evidenceLines, flagLines, isSheetFlag, legLine } from "./evidence";
+import {
+  listParams,
+  openFlags,
+  readReview,
+  reviewUrl,
+  SOURCE_LABELS,
+  withCandidate,
+} from "./paths";
 import {
   afterRemoval,
   current,
@@ -44,6 +51,7 @@ import {
   splitRefusal,
   step,
 } from "./queue";
+import { SheetApplyPanel } from "./SheetApply";
 
 /** What a review action changes: the queue, the flags, the flights page's counts and every
  * trip view (an accepted candidate becomes an ordinary trip). */
@@ -168,27 +176,36 @@ function DetectBar({ onQueued }: { onQueued: () => void }) {
   );
 }
 
-/** Confirmed trips whose source changed (rule 7): listed until marked reviewed. Applying a trip
- * sheet's version isn't built (decisions.md D-230): the owner edits the trip by hand. */
+/** Confirmed trips whose source changed (rule 7): listed until resolved. A trip sheet's flag
+ * opens "apply the sheet version" (item 43g, D-280); others are marked reviewed. `?flag=` or
+ * `?trip=` opens those flags (the trip page links here). */
 function FlagsSection() {
   const flags = useListReviewFlags();
+  const [params] = useSearchParams();
+  const open = openFlags(params);
   if (!flags.data?.length) return <MutationError error={flags.error} what="review flags" />;
   return (
     <section aria-label="Changed since you confirmed" className="mb-5">
       <h3 className="mb-2 font-medium">Changed since you confirmed ({flags.data.length})</h3>
       <ul className="space-y-2">
         {flags.data.map((flag) => (
-          <FlagRow key={flag.id} flag={flag} />
+          <FlagRow
+            key={flag.id}
+            flag={flag}
+            opened={open.flag === flag.id || open.trip === flag.trip_id}
+          />
         ))}
       </ul>
     </section>
   );
 }
 
-function FlagRow({ flag }: { flag: FlagOut }) {
+function FlagRow({ flag, opened }: { flag: FlagOut; opened: boolean }) {
   const client = useQueryClient();
   const resolve = useResolveReviewFlag();
   const { reason, lines } = flagLines(flag);
+  const sheet = isSheetFlag(flag);
+  const [showSheet, setShowSheet] = useState(opened);
   return (
     <li
       className="rounded border border-amber-200 bg-amber-50 p-2 text-sm"
@@ -208,19 +225,32 @@ function FlagRow({ flag }: { flag: FlagOut }) {
         </p>
       ))}
       <div className="mt-2">
-        <Button
-          disabled={resolve.isPending}
-          aria-label={`Mark reviewed: ${flag.trip_title}`}
-          onClick={() =>
-            resolve.mutate(
-              { flagId: flag.id },
-              { onSuccess: () => refreshReview(client, flag.trip_id) },
-            )
-          }
-        >
-          Mark reviewed
-        </Button>
+        {sheet ? (
+          <Button
+            aria-expanded={showSheet}
+            aria-label={`${showSheet ? "Hide" : "Review"} the sheet's changes: ${flag.trip_title}`}
+            onClick={() => setShowSheet(!showSheet)}
+          >
+            {showSheet ? "Hide the sheet's changes" : "Review the sheet's changes"}
+          </Button>
+        ) : (
+          <Button
+            disabled={resolve.isPending}
+            aria-label={`Mark reviewed: ${flag.trip_title}`}
+            onClick={() =>
+              resolve.mutate(
+                { flagId: flag.id },
+                { onSuccess: () => refreshReview(client, flag.trip_id) },
+              )
+            }
+          >
+            Mark reviewed
+          </Button>
+        )}
       </div>
+      {sheet && showSheet && (
+        <SheetApplyPanel flagId={flag.id} onDone={() => refreshReview(client, flag.trip_id)} />
+      )}
       <MutationError error={resolve.error} what="the flag" />
     </li>
   );

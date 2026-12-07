@@ -41,3 +41,21 @@ export function reviewUrl(state: Partial<ReviewState> = {}): string {
 export function listParams(state: ReviewState) {
   return state.source ? { limit: 500, source: [state.source] } : { limit: 500 };
 }
+
+/** A review flag opened on /review (item 43g): `?flag=` one flag, `?trip=` a trip's flags (the
+ * trip page links there). */
+export function flagUrl(flagId: number): string {
+  return `${reviewPath}?flag=${flagId}`;
+}
+
+export function tripFlagsUrl(tripId: number): string {
+  return `${reviewPath}?trip=${tripId}`;
+}
+
+export function openFlags(params: URLSearchParams): { flag: number | null; trip: number | null } {
+  const read = (name: string) => {
+    const value = Number(params.get(name));
+    return Number.isInteger(value) && value > 0 ? value : null;
+  };
+  return { flag: read("flag"), trip: read("trip") };
+}

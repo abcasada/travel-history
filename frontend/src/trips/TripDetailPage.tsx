@@ -12,6 +12,7 @@ import {
 } from "../api/generated";
 import { formatDateRange, formatInZone } from "../lib/time";
 import { useShortcuts } from "../platform/shortcuts";
+import { tripFlagsUrl } from "../review/paths";
 import { Button, Section } from "../ui/form";
 import { MutationError, QueryState } from "../ui/QueryState";
 import { vehiclePaths } from "../vehicles/paths";
@@ -131,6 +132,14 @@ function TripDetail({ trip }: { trip: TripDetailOut }) {
           {!trip.is_owner && ` · by ${trip.owner.display_name}`}
         </p>
         <TripTags trip={trip} />
+        {trip.needs_review && trip.is_owner && (
+          <p className="mt-2 rounded bg-amber-50 p-2 text-sm text-amber-900" role="status">
+            Something this trip was imported from changed since you edited it.{" "}
+            <Link to={tripFlagsUrl(trip.id)} className="font-medium underline">
+              Review the changes
+            </Link>
+          </p>
+        )}
         <MutationError error={remove.error} what="trip" />
       </header>
       {trip.notes && <p className="mb-4 whitespace-pre-wrap text-sm">{trip.notes}</p>}

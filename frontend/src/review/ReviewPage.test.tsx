@@ -2,13 +2,43 @@
  * edges, review flags, "Detect again" and the map preview. Synthetic data only. */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { CandidateOut, FlagOut, MeOut, ReviewLegOut, TripMapOut } from "../api/generated";
+import type {
+  CandidateOut,
+  FlagOut,
+  MeOut,
+  ReviewLegOut,
+  SheetFlagReviewOut,
+  TripMapOut,
+} from "../api/generated";
 import { ME } from "../test/fetch";
 import { setDesktopMedia } from "../test/media";
 import { lastBody, renderAt, requests } from "../test/render";
 import { EMPTY_MAP } from "../test/trips";
 
 const MEMBER = { ...ME, person_id: 3 } as MeOut;
+
+const SHEET_REVIEW: SheetFlagReviewOut = {
+  flag_id: 8,
+  trip_id: 40,
+  trip_title: "Synthetic sheet trip",
+  state: "current",
+  message: "",
+  newer_flag_id: null,
+  tab: "Loop",
+  original_name: "trips.xlsx",
+  imported_at: "2026-12-01T10:00:00Z",
+  trip_updated_at: "2026-12-01T09:00:00Z",
+  trip_changed: false,
+  diff: {
+    trip: [{ field: "title", old: "Old", new: "New" }],
+    people_added: [],
+    tags_added: [],
+    stops: { added: [], changed: [], kept: [] },
+    legs: { added: [], changed: [], kept: [] },
+  },
+  leg_needs: {},
+  unknown_people: [],
+};
 
 function leg(id: number, sequence: number, origin: string, destination: string): ReviewLegOut {
   return {
@@ -404,7 +434,7 @@ test("Enter and o open the suggestion's trip page", async () => {
   expect(screen.getByTestId("location")).toHaveTextContent("/trips/2");
 });
 
-test("flags: what changed in plain words, and Mark reviewed resolves one", async () => {
+test("flags: what changed in plain words; Mark reviewed resolves one, a sheet's opens its changes", async () => {
   const user = userEvent.setup();
   const sheet: FlagOut = {
     id: 8,
@@ -438,9 +468,10 @@ test("flags: what changed in plain words, and Mark reviewed resolves one", async
       ...routes({ flags: [sheet, history] }),
       {
         method: "POST",
-        path: "/api/v1/review/flags/8/resolve",
-        body: { ...sheet, resolved_at: "2026-12-06T00:00:00Z" },
+        path: "/api/v1/review/flags/9/resolve",
+        body: { ...history, resolved_at: "2026-12-06T00:00:00Z" },
       },
+      { path: "/api/v1/review/flags/8/sheet", body: { ...SHEET_REVIEW, flag_id: 8 } },
     ],
     MEMBER,
   );
@@ -453,10 +484,37 @@ test("flags: what changed in plain words, and Mark reviewed resolves one", async
   expect(
     within(flags).getByRole("listitem", { name: "Flag on Synthetic road trip" }),
   ).toHaveTextContent("Your location history during this trip changed");
+  expect(within(first).queryByRole("button", { name: /^Mark reviewed/ })).not.toBeInTheDocument();
   await user.click(
-    within(first).getByRole("button", { name: "Mark reviewed: Synthetic sheet trip" }),
+    within(flags).getByRole("button", { name: "Mark reviewed: Synthetic road trip" }),
   );
-  await waitFor(() => expect(requests(fetchMock)).toContain("POST /api/v1/review/flags/8/resolve"));
+  await waitFor(() => expect(requests(fetchMock)).toContain("POST /api/v1/review/flags/9/resolve"));
+  await user.click(
+    within(first).getByRole("button", { name: "Review the sheet's changes: Synthetic sheet trip" }),
+  );
+  expect(await within(first).findByTestId("sheet-apply")).toHaveTextContent("Title: Old → New");
+});
+
+test("?trip= opens that trip's sheet flag (the trip page links there)", async () => {
+  const sheet: FlagOut = {
+    id: 8,
+    trip_id: 40,
+    trip_title: "Synthetic sheet trip",
+    trip_status: "confirmed",
+    reason: "source_changed",
+    details: { source: "trip_sheet", diff: {} },
+    created_at: "2026-12-01T10:00:00Z",
+    resolved_at: null,
+  };
+  renderAt(
+    "/review?trip=40",
+    [
+      ...routes({ flags: [sheet] }),
+      { path: "/api/v1/review/flags/8/sheet", body: { ...SHEET_REVIEW, flag_id: 8 } },
+    ],
+    MEMBER,
+  );
+  expect(await screen.findByTestId("sheet-apply")).toHaveTextContent("Apply all changes");
 });
 
 test("Detect again queues detection; without a confirmed home it says nothing will be found", async () => {

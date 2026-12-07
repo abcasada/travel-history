@@ -21,7 +21,7 @@ import {
   toggled,
 } from "./sheet";
 
-const FIELD_LABELS: Record<string, string> = {
+export const FIELD_LABELS: Record<string, string> = {
   title: "Title",
   start_date: "Start",
   end_date: "End",
@@ -53,6 +53,7 @@ const FIELD_LABELS: Record<string, string> = {
   seat: "Seat",
   cabin_class: "Cabin",
   vehicle_id: "Vehicle",
+  people: "People",
 };
 
 const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]00:00)$/;
@@ -203,7 +204,7 @@ export function TabCard({ tab, open, batchOpen, choices, onChoices, onShowOnMap 
   );
 }
 
-function rowName(row: SheetRowOut): string {
+export function rowName(row: SheetRowOut): string {
   return row.mode ? `${label(MODE_LABELS, row.mode)} ${row.name}` : row.name;
 }
 
