@@ -114,7 +114,7 @@ class Story:
                 )
         return self
 
-    def save(self, *, batch=None) -> Story:
+    def save(self, *, batch=None, source: str = "google_raw") -> Story:
         from travel.history.models import LocationPoint, TimelineSegment
 
         seen = set()
@@ -129,7 +129,7 @@ class Story:
                     owner=self.user,
                     ts=when,
                     geom=Point(lon, lat, srid=4326),
-                    source="google_raw",
+                    source=source,
                     accuracy_m=10,
                     import_batch=batch,
                 )

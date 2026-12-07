@@ -13,7 +13,7 @@ from ninja.errors import HttpError
 
 from travel.core import policy
 
-from . import coverage, home_api, tiles, uploads
+from . import coverage, home_api, tiles, trip_comparison, uploads
 from .models import CoverageReport, ImportBatch, PointSource, RawFile, UploadSession
 
 router = Router(tags=["imports"])
@@ -330,7 +330,11 @@ class BakeoffSummaryOut(Schema):
     meets_rule: bool
     required_share: float
     required_days: int
-    trip_comparison: str = Field(description="'pending' until trip detection (item 22)")
+    trip_comparison: str = Field(
+        description="whether the trip comparison (GET /history/bakeoff/trips) can say anything: "
+        "'available', 'no_tracking' (no self-hosted points in the range) or "
+        "'no_home_reference' (no confirmed home to detect trips from)"
+    )
 
 
 class BakeoffOut(Schema):
@@ -408,9 +412,124 @@ def history_bakeoff(request, params: Query[BakeoffIn]):
             **summary.__dict__,
             "required_share": coverage.BAKEOFF_SHARE,
             "required_days": coverage.BAKEOFF_MIN_DAYS,
-            "trip_comparison": "pending",
+            "trip_comparison": _trip_comparison_state(request.user, summary),
         },
         "computed_at": max((r.computed_at for r in rows), default=None),
+    }
+
+
+def _trip_comparison_state(user, summary) -> str:
+    """Cheap readiness of the trip comparison for the summary (D-250); the comparison itself
+    runs detection twice, so the page fetches it separately."""
+    from .models import HomePeriod
+
+    if not summary.days_compared:
+        return "no_tracking"
+    homes = HomePeriod.objects.filter(
+        person_id=user.person_id,
+        managed_by_id=user.pk,
+        status=HomePeriod.Status.CONFIRMED,
+        point__isnull=False,
+        kind__in=[HomePeriod.Kind.HOME, HomePeriod.Kind.LONG_STAY],
+    )
+    if user.person_id is None or not homes.exists():
+        return "no_home_reference"
+    return "available"
+
+
+class TripSpanOut(Schema):
+    kind: str = Field(description="overnight or day")
+    start: dt.datetime = Field(description="local time in start_tz, with offset")
+    end: dt.datetime = Field(description="local time in end_tz, with offset")
+    start_tz: str
+    end_tz: str
+    start_known: bool = Field(description="left from home (else after a gap in the data)")
+    end_known: bool = Field(description="came back home (else the data stops)")
+    nights_away: int
+    max_distance_km: float
+
+
+class TripComparisonRowOut(Schema):
+    status: str = Field(
+        description="matched, split (both found it, cut differently), only_google, "
+        "only_tracking (the other source missed it) or outside (reaches beyond the stretch "
+        "both sources cover: not compared)"
+    )
+    google: list[TripSpanOut]
+    tracking: list[TripSpanOut]
+    start_delta_s: int | None = Field(description="tracking's start minus Google's, seconds")
+    end_delta_s: int | None = Field(description="tracking's end minus Google's, seconds")
+    boundary_differs: bool = Field(description="a delta over boundary_minutes")
+
+
+class TripComparisonOut(Schema):
+    status: str = Field(
+        description="ok, no_tracking, no_google, no_overlap (the two never ran at the same "
+        "time) or no_home_reference"
+    )
+    shared_from: dt.datetime | None = Field(description="when both sources have data")
+    shared_to: dt.datetime | None
+    boundary_minutes: int
+    rows: list[TripComparisonRowOut]
+    matched: int = Field(description="rows both found (matched or split)")
+    missed_by_tracking: int
+    missed_by_google: int
+    boundary_differences: int
+    no_trip_missed: bool = Field(description="self-hosted tracking missed no trip Google found")
+
+
+def _trip_span_out(t: trip_comparison.TripSpan) -> dict:
+    return {
+        "kind": t.kind,
+        "start": t.local(t.start, t.start_tz),
+        "end": t.local(t.end, t.end_tz),
+        "start_tz": t.start_tz,
+        "end_tz": t.end_tz,
+        "start_known": t.start_known,
+        "end_known": t.end_known,
+        "nights_away": t.nights_away,
+        "max_distance_km": t.max_distance_km,
+    }
+
+
+@router.get(
+    "/history/bakeoff/trips",
+    response=TripComparisonOut,
+    operation_id="getBakeoffTrips",
+    tags=["history"],
+)
+def history_bakeoff_trips(request, params: Query[BakeoffIn]):
+    """The bake-off's trip comparison (tracking.md §9.3): trip detection run on Google's history
+    and on self-hosted tracking over the same window, with the trips one found and the other
+    missed and boundary differences over 30 minutes, for local days [from, to] (at most 400).
+    Read-only: no candidate is written."""
+    _require_raw_history(request)
+    _bakeoff_range(params.first, params.last)
+    result = trip_comparison.compare(
+        request.user.pk, request.user.person_id, params.first, params.last
+    )
+    missed_by_tracking = result.count("only_google")
+    return {
+        "status": result.status,
+        "shared_from": result.shared_from,
+        "shared_to": result.shared_to,
+        "boundary_minutes": trip_comparison.BOUNDARY_MINUTES,
+        "rows": [
+            {
+                "status": r.status,
+                "google": [_trip_span_out(t) for t in r.google],
+                "tracking": [_trip_span_out(t) for t in r.tracking],
+                "start_delta_s": r.start_delta_s,
+                "end_delta_s": r.end_delta_s,
+                "boundary_differs": r.status in ("matched", "split") and r.boundary_differs,
+            }
+            for r in result.rows
+        ],
+        "matched": result.count("matched", "split"),
+        "missed_by_tracking": missed_by_tracking,
+        "missed_by_google": result.count("only_tracking"),
+        "boundary_differences": result.boundary_differences,
+        "no_trip_missed": result.status == "ok" and missed_by_tracking == 0,
     }
 
 

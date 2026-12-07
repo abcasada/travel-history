@@ -61,7 +61,7 @@ from django.db import connection
 from . import home_detection as nights_mod
 from .home_detection import History, Visit, ZoneFinder, metres, solar_zone
 
-ALGORITHM = "trips-v1"
+ALGORITHM = "trips-v2"  # v2 (D-250): detections overlapping a hand-made trip are offered on it
 PREFERENCE_KEY = "trip_detection"
 
 # Fixed rules (not preferences): see the module docstring.
@@ -144,6 +144,55 @@ BOUNDS = {
 }
 
 
+LABELS = {
+    "home_radius_m": "home radius",
+    "day_trip_min_km": "day-trip minimum distance",
+    "day_trip_min_hours": "day-trip minimum duration",
+    "night_start": "night window start",
+    "night_end": "night window end",
+    "stay_radius_m": "stay radius",
+    "stay_min_minutes": "stay minimum time",
+    "min_mode_minutes": "minimum mode time",
+}
+
+
+def validate_settings(value: dict) -> tuple[Settings, dict[str, str]]:
+    """Strict check of settings sent from the settings form (D-250): every known key must be
+    a number in its range (or an HH:MM time, the night's start before its end); unknown keys
+    are errors too. Returns the settings with defaults for missing keys and the errors by key
+    (empty when valid). `parse_settings` stays lenient for what is already stored."""
+    errors: dict[str, str] = {}
+    for key in value:
+        if key not in LABELS:
+            errors[key] = "unknown setting"
+    for name, (lo, hi) in BOUNDS.items():
+        if name not in value:
+            continue
+        raw = value[name]
+        if not isinstance(raw, int | float) or isinstance(raw, bool) or not math.isfinite(raw):
+            errors[name] = f"{LABELS[name]} must be a number"
+        elif not lo <= raw <= hi:
+            errors[name] = f"{LABELS[name]} must be between {lo:g} and {hi:g}"
+    times: dict[str, dt.time] = {}
+    for name in ("night_start", "night_end"):
+        if name not in value:
+            continue
+        raw = value[name]
+        try:
+            if not isinstance(raw, str) or len(raw) != 5:
+                raise ValueError
+            times[name] = dt.time.fromisoformat(raw)
+        except ValueError:
+            errors[name] = f"{LABELS[name]} must be a time like 01:00"
+    start = times.get("night_start", Settings.night_start)
+    end = times.get("night_end", Settings.night_end)
+    if not ({"night_start", "night_end"} & errors.keys()) and not start < end:
+        errors["night_end"] = "the night window must end after it starts (and not cross midnight)"
+    if errors:
+        return Settings(), errors
+    return parse_settings(value), {}
+
+
 def parse_settings(value: object) -> Settings:
     """Settings from the `trip_detection` preference: unknown keys and invalid values are
     ignored (the default stays)."""
@@ -162,8 +211,10 @@ def parse_settings(value: object) -> Settings:
                 times[name] = dt.time.fromisoformat(raw)
             except ValueError:
                 continue
-    if len(times) == 2 and times["night_start"] < times["night_end"]:
-        kwargs.update(times)
+    start = times.get("night_start", Settings.night_start)
+    end = times.get("night_end", Settings.night_end)
+    if times and start < end:
+        kwargs.update(night_start=start, night_end=end)
     return Settings(**kwargs)
 
 
@@ -332,13 +383,28 @@ def data_span(owner_id: int) -> tuple[float, float] | None:
     return epoch(lo), epoch(hi)
 
 
-def fetch_chunk(owner_id: int, lo: float, hi: float) -> tuple[list[Sample], dict[int, Seg]]:
+@dataclass(frozen=True)
+class Feed:
+    """Which raw history detection reads: every point source and the Timeline segments (the
+    default), or one side of the bake-off's trip comparison (tracking.md §9.3, D-250)."""
+
+    point_sources: frozenset[str] | None = None  # None: every source
+    segments: bool = True
+
+
+ALL_HISTORY = Feed()
+
+
+def fetch_chunk(
+    owner_id: int, lo: float, hi: float, feed: Feed = ALL_HISTORY
+) -> tuple[list[Sample], dict[int, Seg]]:
     """Points and segment ends in [lo, hi), sorted by time, and the segments that overlap it.
     The explicit owner filter matters when this runs as the owner role (management command);
     under `travel_app` row-level security says the same."""
     start, end = instant(lo), instant(hi)
     samples: list[Sample] = []
     segs: dict[int, Seg] = {}
+    sources = sorted(feed.point_sources) if feed.point_sources is not None else None
     with connection.cursor() as cursor:
         cursor.execute(
             """
@@ -346,11 +412,14 @@ def fetch_chunk(owner_id: int, lo: float, hi: float) -> tuple[list[Sample], dict
               FROM history_locationpoint
              WHERE owner_id = %s AND ts >= %s AND ts < %s
                AND (accuracy_m IS NULL OR accuracy_m <= %s)
+               AND (%s::text[] IS NULL OR source = ANY(%s::text[]))
              ORDER BY ts
             """,
-            [owner_id, start, end, MAX_ACCURACY_M],
+            [owner_id, start, end, MAX_ACCURACY_M, sources, sources],
         )
         samples.extend(Sample(t, lon, lat) for t, lon, lat in cursor.fetchall())
+        if not feed.segments:
+            return samples, segs
         cursor.execute(
             """
             SELECT id, kind, extract(epoch FROM start_utc)::float8,
@@ -1231,6 +1300,7 @@ class Detection:
     truncated: list[tuple[float, float]]  # excursions cut by the window's edges
     excursions: int = 0
     no_reference: bool = False
+    found: list[Found] = field(default_factory=list)  # with plan=False: the trips unplanned
 
 
 def _chunks(lo: float, hi: float) -> Iterator[tuple[float, float]]:
@@ -1249,9 +1319,14 @@ def detect(
     span: tuple[float, float],
     linked: Iterable[int] = (),
     zones: Zones | None = None,
+    *,
+    feed: Feed = ALL_HISTORY,
+    plan: bool = True,
 ) -> Detection:
     """Trips whose excursions lie in `window` (UTC epoch seconds); `span` is the owner's
-    data span, which says whether the window's edges are the data's."""
+    data span, which says whether the window's edges are the data's. `feed` limits the history
+    read; without `plan` the trips are only found (`Detection.found`), not planned into legs
+    and stops (the trip comparison needs only their times)."""
     zones = zones or Zones()
     lo, hi = window
     evaluator = Evaluator(owner_id, homes, settings, zones)
@@ -1269,7 +1344,12 @@ def detect(
                 result.truncated.append((exc.start, exc.end))
                 continue
             for found in evaluator.evaluate(exc):
-                result.plans.append(planner.plan(found, segs))
+                if plan:
+                    result.plans.append(planner.plan(found, segs))
+                else:
+                    # Only the ends are kept (for their zones): don't hold every point.
+                    found.samples = found.samples[:1] + found.samples[-1:]
+                    result.found.append(found)
         # Segments no open excursion can still use are dropped as the scan moves on.
         keep = scanner.excursion.seg_ids if scanner.excursion is not None else set()
         horizon = (scanner.last_t or lo) - MAX_GAP
@@ -1277,7 +1357,7 @@ def detect(
             del segs[sid]
 
     for c_lo, c_hi in _chunks(lo, hi):
-        samples, chunk_segs = fetch_chunk(owner_id, c_lo, c_hi)
+        samples, chunk_segs = fetch_chunk(owner_id, c_lo, c_hi, feed)
         segs.update(chunk_segs)
         evaluator.segs = segs
         for s in samples:
