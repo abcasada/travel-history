@@ -36,4 +36,13 @@ e2e browser network).
 - Nothing to run. Lane 2 (24) still uses host-network Chrome until it rebases onto this; its
   e2e can still break while other containers start.
 - One isolated run logged an unexplained `ERR_EMPTY_RESPONSE` console line (not a failure);
-  the new requestfailed log names it next time.
+  the new requestfailed log names it next time (the 5 proof runs logged none).
+
+## Proof (2026-12-07)
+
+- Vitest: shells, App, PhotosSection, TripListBulk, DistanceStats, LegRoutePage and
+  RouteEditorRecheck files, 30 runs under backend-test load and container churn: 30/30.
+- `./dev e2e` (isolated browser): 5/5 while other containers started; historyTilesMs
+  2.1–6.8 s (the old fixed 4 s was too short in 2 of 5). Host-network Chrome under the same
+  churn: 0/3.
+- `./dev test-quick` exit 0 (3869 + 408 passed); `./dev lint` exit 0.
