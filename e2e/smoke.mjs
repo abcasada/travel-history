@@ -453,12 +453,12 @@ const recomputed = page.waitForResponse(
 );
 await page.getByRole("button", { name: "Recompute" }).click();
 if ((await recomputed).status() !== 200) throw new Error("bake-off recompute failed");
-await page.getByRole("region", { name: "Comparison" }).waitFor();
+await page.getByRole("region", { name: "Comparison", exact: true }).waitFor();
 // The trip comparison (item 22) says what it can, whatever this account's history holds.
 await page.getByRole("region", { name: "Trip comparison" }).getByRole("heading", { name: "Trips" }).waitFor();
 await page.screenshot({ path: "out/bakeoff.png" });
 await m.goto(`${base}/app/history/bakeoff`);
-await m.getByRole("region", { name: "Comparison" }).waitFor({ timeout: 20000 });
+await m.getByRole("region", { name: "Comparison", exact: true }).waitFor({ timeout: 20000 });
 await m.screenshot({ path: "out/mobile-bakeoff.png" });
 // Trip spreadsheet import (item 14c-2): upload the SYNTHETIC sheet, check the preview, tick the
 // unticked options it offers, commit, open the trip, then delete it. The first run offers
