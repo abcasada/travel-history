@@ -52,6 +52,21 @@ class Options:
 
 
 @dataclass
+class Selection:
+    """What the user picked from a flagged trip's diff (item 43g, D-280): trip fields by name,
+    people and tags by name, stops and legs (added or changed) by sheet key, and rows the sheet
+    no longer has that they asked to remove, by id. Anything not picked stays as it is."""
+
+    trip_fields: set[str] = field(default_factory=set)
+    people: set[str] = field(default_factory=set)
+    tags: set[str] = field(default_factory=set)
+    stops: set[str] = field(default_factory=set)
+    legs: set[str] = field(default_factory=set)
+    remove_stops: set[int] = field(default_factory=set)
+    remove_legs: set[int] = field(default_factory=set)
+
+
+@dataclass
 class TabResult:
     record_id: int
     tab: str
@@ -270,14 +285,19 @@ class Writer:
             self.leg_people(leg, sheet_leg, new=True)
         return trip
 
-    def update(self, trip: Trip) -> None:
+    def update(self, trip: Trip, only: Selection | None = None) -> None:
+        """The whole tab (a re-import of an untouched trip), or `only` what the user picked
+        from a flagged trip's diff (item 43g): then rows not picked stay as they are, removals
+        are the picked ids, and new legs go in by time without reordering the trip's legs."""
         if not policy.can_edit_trip_core(self.user, trip):
             raise TripError(403, "not allowed")
         changes = p.trip_changes(self.content, trip)
+        if only is not None:
+            changes = {k: v for k, v in changes.items() if k in only.trip_fields}
         if changes:
             services.update_trip(self.user, trip, changes, in_app=False)
-        self.add_people(trip)
-        self.add_tags(trip)
+        self.add_people(trip, None if only is None else only.people)
+        self.add_tags(trip, None if only is None else only.tags)
         existing = {
             s.sheet_key: s
             for s in Stop.objects.filter(trip=trip).select_related("place")
@@ -285,34 +305,62 @@ class Writer:
         }
         stops: dict[str, Stop] = {}
         for sheet_stop in self.content["stops"]:
-            stop = existing.get(sheet_stop["sheet_key"])
+            key = sheet_stop["sheet_key"]
+            stop = existing.get(key)
+            picked = only is None or key in only.stops
             if stop is None:
-                stops[sheet_stop["sheet_key"]] = self.new_stop(trip, sheet_stop)
+                if picked:
+                    stops[key] = self.new_stop(trip, sheet_stop)
             else:
-                stops[sheet_stop["sheet_key"]] = self.update_stop(trip, stop, sheet_stop)
+                stops[key] = self.update_stop(trip, stop, sheet_stop) if picked else stop
         core = {
             leg.sheet_key: leg
             for leg in Leg.objects.filter(trip=trip, is_contribution=False)
             if leg.sheet_key
         }
         sheet_legs: list[Leg] = []
+        added: list[Leg] = []
         for sheet_leg in self.content["legs"]:
             leg = core.get(sheet_leg["sheet_key"])
+            picked = only is None or sheet_leg["sheet_key"] in only.legs
             if leg is None:
+                if not picked:
+                    continue
+                self.need_stops(sheet_leg, stops)
                 leg = self.new_leg(trip, sheet_leg, stops)
                 self.leg_people(leg, sheet_leg, new=True)
-            else:
+                added.append(leg)
+            elif picked:
+                self.need_stops(sheet_leg, stops)
                 self.update_leg(leg, sheet_leg, stops)
                 self.leg_people(leg, sheet_leg, new=False)
             sheet_legs.append(leg)
+        if only is not None:
+            self.remove_rows(trip, only.remove_stops, only.remove_legs)
+            if added:
+                self.place_new_legs(trip, added)
+            return
         if self.remove_missing:
             self.remove_missing_rows(trip, set(stops.values()), sheet_legs)
         self.reorder(trip, sheet_legs)
 
-    def add_people(self, trip: Trip) -> None:
-        """People are only added, never removed (§28.9)."""
+    @staticmethod
+    def need_stops(sheet_leg: dict, stops: dict[str, Stop]) -> None:
+        """A picked leg can't start or end at a new stop that wasn't picked too."""
+        for end in ("origin", "destination"):
+            key = sheet_leg.get(f"{end}_key")
+            if key is not None and key not in stops:
+                name = sheet_leg.get(f"{end}_label") or key
+                raise TripError(
+                    422, f"the leg {p._leg_ref(sheet_leg)['name']} needs the new stop {name}"
+                )
+
+    def add_people(self, trip: Trip, names: set[str] | None = None) -> None:
+        """People are only added, never removed (§28.9); `names`: only these."""
         on_trip = set(TripParticipant.objects.filter(trip=trip).values_list("person_id", flat=True))
         for entry in self.content["trip"].get("people") or []:
+            if names is not None and entry["name"] not in names:
+                continue
             person = self.person(entry)
             if person.pk in on_trip:
                 continue
@@ -341,10 +389,13 @@ class Writer:
         self.people[name.casefold()] = person
         return person
 
-    def add_tags(self, trip: Trip) -> None:
-        """The caller's own tags, created when new; tags already on the trip stay (§28.9)."""
+    def add_tags(self, trip: Trip, names: set[str] | None = None) -> None:
+        """The caller's own tags, created when new; tags already on the trip stay (§28.9).
+        `names`: only these."""
         tagged = set(TripTag.objects.filter(trip=trip).values_list("tag_id", flat=True))
         for name in self.content["trip"].get("tags") or []:
+            if names is not None and name not in names:
+                continue
             tag = services.own_tag(self.user, name=name)
             if tag.pk in tagged:
                 continue
@@ -504,6 +555,32 @@ class Writer:
         keep = {s.pk for s in kept_stops}
         for stop in Stop.objects.filter(trip=trip).exclude(pk__in=keep):
             services.delete_stop(stop, in_app=False)
+
+    def remove_rows(self, trip: Trip, stop_ids: set[int], leg_ids: set[int]) -> None:
+        """Rows the sheet no longer has that the user ticked for removal, one by one (rule 6:
+        absence alone never deletes). Only the trip's own stops and core legs."""
+        for leg in Leg.objects.filter(trip=trip, is_contribution=False, pk__in=leg_ids):
+            services.delete_leg(leg, in_app=False)
+        for stop in Stop.objects.filter(trip=trip, pk__in=stop_ids):
+            services.delete_stop(stop, in_app=False)
+
+    def place_new_legs(self, trip: Trip, added: list[Leg]) -> None:
+        """New legs go in by departure time (before the first leg that departs later, else at
+        the end); the legs already on the trip keep their order, which the user may have set."""
+        current = list(Leg.objects.filter(trip=trip).order_by("sequence"))
+        starts = {leg.pk: leg.start_utc for leg in current}
+        new_ids = [leg.pk for leg in added]
+        order = [leg.pk for leg in current if leg.pk not in new_ids]
+        for pk in new_ids:
+            position = len(order)
+            if starts[pk] is not None:
+                for index, other in enumerate(order):
+                    if starts[other] is not None and starts[other] > starts[pk]:
+                        position = index
+                        break
+            order.insert(position, pk)
+        if order != [leg.pk for leg in current]:
+            services.reorder_legs(trip, order, in_app=False)
 
     def reorder(self, trip: Trip, sheet_legs: list[Leg]) -> None:
         """Sheet legs take the sheet's order; other legs keep their place by time (before the

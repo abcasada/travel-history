@@ -179,6 +179,15 @@ def _trip_sheet_actions():
             lambda f, a: updates(TripSheetRecord, f.alice_sheet_record.pk, content={"x": 1}),
             None,
         ),
+        # Item 43g (D-280): applying a flagged sheet writes the trip's core and moves the
+        # sheet's link, so it takes both; only alice, whose sheet and trip it is.
+        "apply_alice_sheet_version": (
+            lambda f, a: (
+                updates(TripSheetLink, f.alice_sheet_link.pk, applied_hash="d" * 64)
+                and updates(Trip, f.trips["family"].pk, title="edited")
+            ),
+            lambda f, u: policy.can_apply_sheet_version(u, f.trips["family"]),
+        ),
     }
 
 
@@ -988,6 +997,7 @@ MATRIX = {
     "commit_other_users_batch":                 (F, F, F, F, F, F, F),
     "reimport_other_users_trip":                (F, F, F, F, F, F, F),
     "edit_alice_sheet_content":                 (F, F, F, F, F, F, F),
+    "apply_alice_sheet_version":                (F, T, F, F, F, F, F),
 }  # fmt: skip
 
 CASES = [

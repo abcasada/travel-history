@@ -10,7 +10,7 @@ import datetime as dt
 from pathlib import Path
 
 from django.shortcuts import get_object_or_404
-from ninja import Router, Schema, Status
+from ninja import Field, Router, Schema, Status
 from ninja.errors import HttpError
 
 from travel.core import policy
@@ -53,6 +53,7 @@ class SheetFieldChangeOut(Schema):
 class SheetRowOut(Schema):
     row: int | None = None
     name: str
+    sheet_key: str | None = Field(None, description="the row's identity in the sheet (§28.9)")
     mode: str | None = None
     stop_id: int | None = None
     leg_id: int | None = None

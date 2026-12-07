@@ -25,6 +25,9 @@ from travel.core import policy
 from . import candidates
 from .models import Leg, ReviewFlag, Stop, Trip, TripDetection
 from .services import TripError
+from .sheet import apply as sheet_apply
+from .sheet.api import SheetDiffOut
+from .sheet.commit import Selection
 
 router = Router(tags=["review"])
 
@@ -533,3 +536,139 @@ def resolve_review_flag(request, flag_id: int):
         if not ReviewFlag.objects.filter(trip=flag.trip, resolved_at__isnull=True).exists():
             Trip.objects.filter(pk=flag.trip_id).update(needs_review=False)
     return _flag_row(flag)
+
+
+# --- Applying a trip sheet's version (item 43g, trip-sheet.md §28.14, D-280) ------------------
+
+
+class SheetFlagReviewOut(Schema):
+    flag_id: int
+    trip_id: int
+    trip_title: str
+    state: str = Field(
+        description="current (can be applied), newer_sheet (a later import replaced it: see "
+        "newer_flag_id), resolved, or gone (the sheet no longer stands for this trip)"
+    )
+    message: str
+    newer_flag_id: int | None
+    tab: str = Field(description="the spreadsheet tab")
+    original_name: str | None = Field(description="the uploaded file's name")
+    imported_at: dt.datetime | None
+    trip_updated_at: dt.datetime = Field(description="send back as `seen` when applying")
+    trip_changed: bool = Field(description="the trip was saved again after the flag was raised")
+    diff: SheetDiffOut | None = Field(
+        description="the sheet against the trip as it is now (null unless current); rows "
+        "carry sheet_key, kept rows stop_id / leg_id"
+    )
+    leg_needs: dict[str, list[str]] = Field(
+        description="leg sheet key -> new stops (sheet keys) it starts or ends at: apply them too"
+    )
+    unknown_people: list[str] = Field(
+        description="names no person matches: applying them needs create_people"
+    )
+
+
+class SheetApplyIn(Schema):
+    seen: dt.datetime | None = Field(description="trip_updated_at from the review")
+    trip_fields: list[str] = Field([], description="trip fields to take from the sheet")
+    people: list[str] = Field([], description="people to add to the trip, by name")
+    tags: list[str] = Field([], description="tags to add, by name")
+    stops: list[str] = Field([], description="added or changed stops to apply, by sheet_key")
+    legs: list[str] = Field([], description="added or changed legs to apply, by sheet_key")
+    remove_stops: list[int] = Field(
+        [], description="stops the sheet no longer has to delete (ids of the kept rows)"
+    )
+    remove_legs: list[int] = Field([], description="core legs the sheet no longer has to delete")
+    create_people: bool = Field(False, description="create the unknown people picked (Q-20)")
+
+
+class SheetApplyOut(Schema):
+    flag: FlagOut
+    applied: dict = Field(description="what was applied, as sent")
+    declined: dict = Field(description="what the sheet offered and was kept as in the app")
+    resolved_flag_ids: list[int] = Field(description="this flag and older ones it replaced")
+
+
+class SheetApplyConflictOut(Schema):
+    detail: str
+    state: str | None = Field(
+        None, description="409: newer_sheet, resolved, gone or trip_changed (look again)"
+    )
+    newer_flag_id: int | None = None
+    stops: list[str] = Field([], description="422: new stops the picked legs need")
+    unknown: dict | None = Field(None, description="422: picks the current diff doesn't offer")
+
+
+@router.get(
+    "/review/flags/{flag_id}/sheet",
+    response=SheetFlagReviewOut,
+    operation_id="getSheetFlagReview",
+)
+def get_sheet_flag_review(request, flag_id: int):
+    """A trip-sheet flag's sheet against the trip as it is now (recomputed on every look), and
+    whether it can still be applied. Only the trip's owner, whose sheet it is (else 404)."""
+    _require_reviewer(request)
+    try:
+        flag = sheet_apply.sheet_flag(request.user, flag_id)
+        rev = sheet_apply.review(request.user, flag)
+    except sheet_apply.ApplyError as error:
+        raise HttpError(error.status, error.message) from None
+    record = rev.record
+    batch = record.import_batch if record is not None else None
+    raw = getattr(batch, "raw_file", None) if batch is not None else None
+    return {
+        "flag_id": flag.pk,
+        "trip_id": rev.trip.pk,
+        "trip_title": rev.trip.title,
+        "state": rev.state,
+        "message": rev.message,
+        "newer_flag_id": rev.newer_flag_id,
+        "tab": record.tab_name if record else "",
+        "original_name": raw.original_name if raw is not None else None,
+        "imported_at": record.committed_at if record else None,
+        "trip_updated_at": rev.trip.updated_at,
+        "trip_changed": rev.trip_changed,
+        "diff": rev.diff or None,
+        "leg_needs": rev.leg_needs,
+        "unknown_people": rev.unknown_people,
+    }
+
+
+@router.post(
+    "/review/flags/{flag_id}/apply-sheet",
+    response={200: SheetApplyOut, 409: SheetApplyConflictOut, 422: SheetApplyConflictOut},
+    operation_id="applySheetVersion",
+)
+def apply_sheet_version(request, flag_id: int, payload: SheetApplyIn):
+    """Apply the picked part of a flagged trip's sheet (nothing picked = keep the app's
+    version) through the importer's own path: rows not picked stay, rows the sheet no longer
+    has are deleted only when listed in remove_stops / remove_legs, saved routes are never
+    recomputed. The flag (and older sheet flags it replaces) resolves, the sheet's link moves to
+    this version and the audit log records the choice. 409 when the flag can't be applied any
+    more or the trip changed since `seen`: look again."""
+    _require_reviewer(request)
+    choice = Selection(
+        trip_fields=set(payload.trip_fields),
+        people=set(payload.people),
+        tags=set(payload.tags),
+        stops=set(payload.stops),
+        legs=set(payload.legs),
+        remove_stops=set(payload.remove_stops),
+        remove_legs=set(payload.remove_legs),
+    )
+    try:
+        flag = sheet_apply.sheet_flag(request.user, flag_id)
+        done = sheet_apply.apply(
+            request.user, flag, choice, seen=payload.seen, create_people=payload.create_people
+        )
+    except sheet_apply.ApplyError as error:
+        if error.status in (409, 422):
+            return Status(error.status, {"detail": error.message, **error.details})
+        raise HttpError(error.status, error.message) from None
+    done.flag.trip = done.trip
+    return {
+        "flag": _flag_row(done.flag),
+        "applied": done.applied,
+        "declined": done.declined,
+        "resolved_flag_ids": done.resolved_flag_ids,
+    }

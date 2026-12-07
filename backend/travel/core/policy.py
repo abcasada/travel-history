@@ -495,6 +495,15 @@ def can_resolve_review_flag(user, trip: Trip) -> bool:
     return can_import(user) and trip.owner_id == user.pk
 
 
+def can_apply_sheet_version(user, trip: Trip) -> bool:
+    """Apply a re-imported trip sheet's version to a flagged trip (item 43g, D-280): someone
+    who may edit the trip's core fields *and* whose sheet it is. The sheet's parsed tabs and
+    its link to the trip are their owner's raw history (own-only), and a key only ever stands
+    for the importer's own trip (§28.10), so in practice this is the trip's owner; the Admin,
+    who may edit others' trips, can't read their sheets."""
+    return can_edit_trip_core(user, trip) and can_resolve_review_flag(user, trip)
+
+
 # --- Device tokens and tracker ingestion (PLAN.md §9.1) ------------------------------------
 
 

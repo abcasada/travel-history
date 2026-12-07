@@ -245,6 +245,35 @@ def leg_changes(leg: Leg, sheet: dict, stop_keys: dict[int, str]) -> dict:
     return changes
 
 
+def leg_people_now(trip: Trip, legs: list[Leg]) -> dict[int, dict[int, str]]:
+    """Leg id -> the people effectively on it (id -> name), for the diff's leg people."""
+    from travel.accounts.models import Person
+
+    from .. import services
+
+    on_legs = services.participation(trip, legs).legs
+    ids = {pk for people in on_legs.values() for pk in people}
+    names = dict(Person.objects.filter(pk__in=ids).values_list("pk", "display_name"))
+    return {
+        leg_id: {pk: names.get(pk, "someone") for pk in people}
+        for leg_id, people in on_legs.items()
+    }
+
+
+def leg_people_change(sheet: dict, current: dict[int, str]) -> tuple[str, str] | None:
+    """A leg's people are only added on a re-import (§28.9): (who is on it now, who would be)
+    when the sheet names someone who isn't, else None. Shown in the diff so applying a leg never
+    adds anyone unseen."""
+    entries = sheet.get("people")
+    if not entries:
+        return None
+    added = [e["name"] for e in entries if e.get("person_id") not in current]
+    if not added:
+        return None
+    now = sorted(current.values(), key=str.casefold)
+    return ", ".join(now), ", ".join([*now, *added])
+
+
 def _changes_out(changes: dict) -> list[dict]:
     return [
         {"field": name, "old": json_value(old), "new": json_value(new)}
@@ -279,6 +308,7 @@ def diff(content: dict, trip: Trip) -> dict:
     legs_by_key = {leg.sheet_key: leg for leg in core if leg.sheet_key}
     out_legs: dict = {"added": [], "changed": [], "kept": []}
     matched = set()
+    on_legs = leg_people_now(trip, core)
     for sheet in content["legs"]:
         leg = legs_by_key.get(sheet["sheet_key"])
         if leg is None:
@@ -286,6 +316,9 @@ def diff(content: dict, trip: Trip) -> dict:
             continue
         matched.add(leg.pk)
         changes = leg_changes(leg, sheet, stop_keys)
+        people = leg_people_change(sheet, on_legs.get(leg.pk, {}))
+        if people is not None:
+            changes["people"] = people
         if changes:
             out_legs["changed"].append(
                 {**_leg_ref(sheet), "leg_id": leg.pk, "changes": _changes_out(changes)}
