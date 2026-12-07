@@ -9,6 +9,7 @@ const browser = await chromium.connectOverCDP(`http://127.0.0.1:${cdpPort}`);
 const context = await browser.newContext({ viewport: { width: 1400, height: 850 } });
 const page = await context.newPage();
 const log = [];
+let historyTilesMs; // reported in the final line, to spot slow runs (item 43f)
 // Poll a condition the page can't signal with a locator (responses seen, counts), up to `ms`.
 const until = async (condition, ms, describe) => {
   const deadline = Date.now() + ms;
@@ -393,7 +394,7 @@ await page.locator("canvas.maplibregl-canvas").waitFor({ timeout: 20000 });
 // internet), so on a slow link or a busy host the old sleep could end before any tile request.
 // The limit is generous because the wait ends at the first tile.
 await until(() => sawTiles() && sawCoverage(), 60000, () => `history tiles and coverage: ${JSON.stringify(historyRequests.slice(0, 12))}`);
-const historyTilesMs = Date.now() - historyStart; // reported at the end, to spot slow runs
+historyTilesMs = Date.now() - historyStart;
 await page.waitForTimeout(1500); // let the tiles draw for the screenshot
 await page.screenshot({ path: "out/history-map.png" });
 const failed = historyRequests.filter(([, status]) => status >= 400);
