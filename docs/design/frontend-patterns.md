@@ -28,6 +28,9 @@ frontend/src/
   homes/                home history (item 16): HomesPage (/homes), HomeEditor (/homes/new,
                         /homes/:id/edit), HomeLayers (pins; the editor's draggable Marker),
                         periods.ts (dates with precision, evidence, timeline), store.ts (pin)
+  review/               the review queue (item 19, D-230): ReviewPage (/review, both shells),
+                        ReviewLayers (map preview, desktop), queue.ts (cursor, merge, split
+                        rules), evidence.ts (candidate and flag words), paths.ts (?id=, ?source=)
   upload/               chunkedUpload: the resumable upload every importer uses
   ui/                   form.tsx (Field, Button, Section, inputClass), QueryState.tsx
   lib/time.ts           wall-clock time in an IANA zone <-> UTC, display helpers
@@ -56,8 +59,9 @@ A new feature gets its own folder like `trips/` (pages, editors, `paths.ts`, `la
   `trips/filter.test.ts`).
 - **Route ids** come from `useParams`; an id that isn't a positive integer renders "doesn't
   exist" without a request (`useTripId()`).
-- Desktop-only heavy pages (route editor, review queue, stats) must be lazy chunks reached only
-  from the desktop shell (`React.lazy`), so phones never download them (§18.1).
+- Desktop-only heavy pages (route editor, stats) must be lazy chunks reached only from the
+  desktop shell (`React.lazy`), so phones never download them (§18.1). The review queue isn't
+  one: it is small and phones use the same page as a list (D-230).
 
 ### How to add a page
 
@@ -213,7 +217,9 @@ No form library. Every editor follows the same shape (see `TripFieldsForm`, `Sto
   Don't hide a control behind hover; anything a hover reveals must also show on tap.
 - Platform APIs (keyboard, file pickers, notifications) only through `src/platform/`. Shortcuts:
   `useShortcuts({ e: … }, enabled)`; single keys or "g m" sequences, never Ctrl/Alt/Meta;
-  ignored while typing except Esc. Add each to `ShortcutHelp`.
+  ignored while typing except Esc. Add each to `ShortcutHelp`. All bindings share one listener
+  (D-230): a key that completes another binding's sequence ("g r") isn't also a single key
+  elsewhere; a key bound in several places fires each, in binding order.
 - `window.confirm` is acceptable for destructive actions until a dialog component exists.
 - Files the app makes (the spreadsheet problem report) are saved with `saveFile` from
   `platform/files.ts`, never with a hand-made link in a page.

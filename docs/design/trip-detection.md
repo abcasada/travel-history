@@ -43,7 +43,8 @@ Algorithm:
 9. Detection re-runs only touch unlocked candidates in affected ranges.
 
 **Review queue** (desktop, keyboard-driven): accept / merge with neighbor / split at a point /
-reject, then bulk tag and set purpose. Accepting confirms and locks the trip.
+reject, then bulk tag and set purpose. Accepting confirms and locks the trip. Built in item 19
+(§11.11).
 
 ### 11.10 As built (work-order item 18, D-200)
 
@@ -122,3 +123,35 @@ homes and a long stay, 101 overnight trips and 171 day trips seeded). Every seed
 (places reverse geocoded once), takes 153 s; a second run changes nothing in 15.4 s; a 30-day
 range run (what an import or a home change triggers) 0.9 s. Peak Python allocations 19 MiB
 (points are fetched 60 days at a time); the process's peak RSS didn't grow (237 MiB).
+
+### 11.11 The review queue as built (work-order item 19, D-230)
+
+Code: `frontend/src/review/` (`ReviewPage` at `/review`, `ReviewLayers` the map preview, `queue.ts`
+the cursor/merge/split rules, `evidence.ts` the words, `paths.ts` the URL state). It uses item 18's
+API unchanged (`/review/*`, api.md §17); no backend change except `e2e_cleanup` (below).
+
+- **The queue:** every candidate of the caller (detected, grouped from flights, merged), oldest
+  first, up to 500; `?source=flight_import` narrows it (the flights page links there: its own
+  suggestion list was folded in). The candidate under the cursor (`?id=`) is expanded: source,
+  evidence in plain words (nights away and how they were known, farthest distance in the user's
+  unit, departure and return or why they're guesses, a move, legs from Timeline or points,
+  flights matched or absorbed, split or merged by the user), legs with split points, stops. The
+  desktop map draws it in mode colours with its queue neighbours in grey and fits it.
+- **Actions** (keys in ui.md §18.4, each also a button): accept = confirm + lock; reject asks
+  first (a second `r`, Enter or the button); merge with the previous or next candidate (the
+  server's neighbours, earlier one first), refused at either end; split after a leg (refused in
+  the client for one leg, the server's refusals shown as it words them: notes, photos, tracks or
+  contributed legs). Trips accepted on a visit collect in "Accepted here", where the trip list's
+  bulk bar tags them or sets their purpose (`t`, `u`, `1`-`7`). No undo (`z`): nothing in the
+  API reverses an action; reject asks, merge and split undo each other.
+- **Flags** (rule 7) are listed above the queue ("Changed since you confirmed") with what
+  changed: a trip sheet's diff, re-imported flight records, changed history. "Mark reviewed"
+  resolves one. Applying a trip sheet's version is not built: the owner edits the trip by hand.
+- **Detect again** queues a run over all history and polls the queue for two minutes. Without a
+  confirmed home or long stay with a pin the page says nothing will be found and links to Homes.
+- **Phones:** the same page under the History tab (linked from the History page), map hidden.
+- **e2e:** `e2e/fixtures/timeline-trips-synthetic.json` (two road trips in June 2019 around an
+  invented home) plus a home made through the API; the run accepts one with `a`, rejects the
+  other with `r r`, and resolves a flag made by importing a changed copy of the e2e trip sheet
+  after an in-app edit. `e2e_cleanup <sha256>` forgets rejections inside that fixture's time span
+  for the account that imported it, so every run sees both candidates.

@@ -94,7 +94,10 @@ Built in item 30 (D-150):
 
 No Ctrl/Cmd combinations are used (they collide with browser and OS shortcuts such as Ctrl+T/W/N/L/R/S/P/F, Ctrl+Tab, Alt+←).
 Shortcuts are ignored while typing in a text field, except `Esc`. Implemented behind the
-`shortcuts` adapter so a desktop wrapper can add global shortcuts later.
+`shortcuts` adapter so a desktop wrapper can add global shortcuts later. The adapter reads a
+sequence once for every binding (D-230): `g r` goes to Review and is never also the queue's `r`.
+The review queue keys are built (item 19, D-230); the planned `z` undo isn't (no review action
+is reversible through the API: reject asks first, merge and split undo each other).
 The list keys are built (item 21a, 2026-11-24): with nothing selected, `t`/`p`/`u`/`1`-`7`
 act on the cursor's trip; `Esc` first closes the bulk panel, then clears the selection; `/`
 focuses the header search, which searches trip titles (details in frontend-patterns.md §8).
@@ -114,11 +117,13 @@ focuses the header search, which searches trip titles (details in frontend-patte
 | | `p` | participants for selected |
 | | `u` | purpose for selected; `1`–`7` set purpose directly |
 | | `f` | fit map to selection |
-| Review queue | `a` | accept (confirm + lock) |
-| | `r` | reject |
-| | `m` | merge with next candidate |
-| | `s` | split at the selected point |
-| | `z` | undo last action |
+| Review queue | `j` / `k` | next / previous candidate (while choosing a split: move the split point) |
+| | `a` | accept (confirm + lock) |
+| | `r` then `r` or `Enter` | reject (`Esc` cancels) |
+| | `m` / `Shift+M` | merge with the next / previous candidate |
+| | `s` then `Enter` or `s` | split after a leg (`j` / `k` choose it, `Esc` cancels) |
+| | `o` / `Enter` | open the candidate's trip page |
+| | `t` / `u` / `1`–`7` | tag / purpose for the trips accepted on this visit |
 | Route editor | `Enter` | save as new route version |
 | | `Esc` | discard changes |
 | | `Backspace` / `Delete` | remove selected anchor |
