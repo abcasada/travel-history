@@ -2,6 +2,7 @@
 (thinning, windows, stitching, discontinuities, coverage) with a fake trace_route. Synthetic
 points only: a straight eastward line in Kansas."""
 
+import itertools
 import math
 
 import pytest
@@ -64,7 +65,7 @@ def test_thinning_keeps_at_least_25_m_and_the_last_point():
     dense = line_points(101, step=0.00005)  # about 4.4 m apart
     thinned = matching.thin(dense)
     assert thinned[0] == dense[0] and thinned[-1] == dense[-1]
-    gaps = [matching.metres(a, b) for a, b in zip(thinned, thinned[1:], strict=False)]
+    gaps = [matching.metres(a, b) for a, b in itertools.pairwise(thinned)]
     assert all(g >= 25 for g in gaps[:-1])
     assert len(thinned) < 20
 
@@ -94,7 +95,7 @@ def test_a_long_trace_is_chunked_with_overlap_and_stitched_without_backtracking(
     assert result.windows > 8
     assert all(n <= 120 for _, _, n, _ in fake.calls)
     # Consecutive windows overlap by the requested points.
-    for (_, end_a, _, _), (start_b, _, _, _) in zip(fake.calls, fake.calls[1:], strict=False):
+    for (_, end_a, _, _), (start_b, _, _, _) in itertools.pairwise(fake.calls):
         assert start_b == end_a - 10
     xs = lons(result.line)
     assert xs == sorted(xs) and len(set(xs)) == len(xs)  # monotonic: the seams don't double back
@@ -105,8 +106,10 @@ def test_a_long_trace_is_chunked_with_overlap_and_stitched_without_backtracking(
 def test_windows_are_also_capped_by_distance():
     fake = FakeTrace()
     matching.match(line_points(300), fake, max_metres=2_000)
-    assert all(matching.metres((-98.0, 38.5), (-98.0 + (n - 1) * STEP_DEG, 38.5)) <= 2_100
-               for _, _, n, _ in fake.calls)
+    assert all(
+        matching.metres((-98.0, 38.5), (-98.0 + (n - 1) * STEP_DEG, 38.5)) <= 2_100
+        for _, _, n, _ in fake.calls
+    )
 
 
 def test_a_discontinuity_is_kept_as_gps_and_flagged():
@@ -155,7 +158,9 @@ def test_unmatched_points_between_pieces_stay_gps():
 
 def test_points_outside_coverage_stay_gps_and_are_flagged():
     fake = FakeTrace()
-    result = matching.match(line_points(60), fake, inside=lambda lon, lat: lon < -98.0 + 30 * STEP_DEG)
+    result = matching.match(
+        line_points(60), fake, inside=lambda lon, lat: lon < -98.0 + 30 * STEP_DEG
+    )
     [gap] = result.gaps
     assert gap.reason == "outside_coverage" and gap.after == 29 and gap.before == 60
     assert result.matched_points == 30

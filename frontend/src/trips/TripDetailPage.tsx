@@ -20,6 +20,7 @@ import { airlineLabel } from "./inputs";
 import { MyLegToggle } from "./LegPeople";
 import { LegForm } from "./LegsEditor";
 import { CABIN_LABELS, label, MODE_LABELS, STOP_KIND_LABELS, VISIBILITY_LABELS } from "./labels";
+import { MapMatchButton } from "./MapMatchButton";
 import { NotesSection } from "./NotesSection";
 import { ParticipantsEditor } from "./ParticipantsEditor";
 import { PhotosSection } from "./PhotosSection";
@@ -342,6 +343,7 @@ function LegRow({ leg, trip, onEdit }: { leg: LegOut; trip: TripDetailOut; onEdi
       )}
       {people.length > 0 && <p className="text-xs text-slate-500">{people.join(", ")}</p>}
       {leg.notes && <p className="mt-1 whitespace-pre-wrap text-xs">{leg.notes}</p>}
+      <MapMatchButton leg={leg} tripId={trip.id} name={name} />
       <MyLegToggle trip={trip} leg={leg} name={name} />
       <MutationError error={remove.error} what="leg" />
     </li>

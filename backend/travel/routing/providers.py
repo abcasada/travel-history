@@ -226,7 +226,9 @@ def valhalla_trace(
     piece covers weren't matched. Raw points go only to the self-hosted Valhalla, never to a
     hosted provider (rule 13)."""
     body = {
-        "shape": [{"lon": _coord(lon), "lat": _coord(lat), "time": int(t)} for lon, lat, t in shape],
+        "shape": [
+            {"lon": _coord(lon), "lat": _coord(lat), "time": int(t)} for lon, lat, t in shape
+        ],
         "costing": "auto",
         "shape_match": "map_snap",
         "use_timestamps": True,
@@ -246,7 +248,9 @@ def valhalla_trace(
     if response.status_code >= 400:
         # 4xx with a Valhalla error code (443 no path, 171 no edges near a point, …).
         raise NoMatch(str(data.get("error_code", response.status_code)))
-    trips = [data.get("trip")] + [a.get("trip") for a in data.get("alternates") or [] if isinstance(a, dict)]
+    trips = [data.get("trip")] + [
+        a.get("trip") for a in data.get("alternates") or [] if isinstance(a, dict)
+    ]
     pieces: list[TracePiece] = []
     try:
         for trip in trips:

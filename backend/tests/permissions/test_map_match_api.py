@@ -54,7 +54,9 @@ def test_who_may_match_a_leg_to_roads(client, scenario, actor, core, bobs):
         ("victor", False, False),
     ],
 )
-def test_the_state_shows_only_the_points_owner_their_attempts(client, scenario, actor, can, sees_attempt):
+def test_the_state_shows_only_the_points_owner_their_attempts(
+    client, scenario, actor, can, sees_attempt
+):
     f = scenario
     login(client, getattr(f, actor))
     body = match(client, f.core_leg.pk, "GET").json()

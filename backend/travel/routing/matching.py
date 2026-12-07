@@ -83,7 +83,7 @@ def thin(points: list[Point], spacing: float = THIN_M) -> list[Point]:
 
 def search_radius(points: list[Point]) -> tuple[float, float]:
     """(search radius, gps accuracy) for a window: the 75th percentile of the points' accuracy
-    within 15–100 m, and the median within 5–100 m; Valhalla's defaults when none is known."""
+    within 15 to 100 m, and the median within 5 to 100 m; Valhalla's defaults when none is known."""
     known = sorted(p[3] for p in points if p[3] is not None and p[3] > 0)
     if not known:
         return DEFAULT_RADIUS_M, 5.0
@@ -211,9 +211,7 @@ class _Builder:
         for gap in self.gaps:
             lo = max(gap.after, 0)
             hi = min(gap.before, len(self.points) - 1)
-            gap.length_m = sum(
-                metres(self.points[i], self.points[i + 1]) for i in range(lo, hi)
-            )
+            gap.length_m = sum(metres(self.points[i], self.points[i + 1]) for i in range(lo, hi))
         # A first or last fix the matcher left out, a few metres off the road, isn't worth a
         # flag (it stays in the line).
         end = len(self.points)
@@ -255,14 +253,16 @@ def match(
         run_end = i
         while run_end < len(pts) and flags[run_end]:
             run_end += 1
-        i = _match_run(pts, i, run_end, trace, builder, result, max_shape, max_metres, overlap,
-                       max_requests)
+        i = _match_run(
+            pts, i, run_end, trace, builder, result, max_shape, max_metres, overlap, max_requests
+        )
     result.line, result.gaps = builder.finish()
     return result
 
 
-def _match_run(pts, start, end, trace, builder, result, max_shape, max_metres, overlap,
-               max_requests) -> int:
+def _match_run(
+    pts, start, end, trace, builder, result, max_shape, max_metres, overlap, max_requests
+) -> int:
     """Match points [start, end) (all inside coverage); returns `end`."""
     pos = start
     covered = start - 1  # points up to here are in the line (matched or kept as GPS)

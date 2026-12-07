@@ -3,6 +3,7 @@ D-270). Slow, and skipped cleanly when the service isn't reachable. The syntheti
 Valhalla's own route between two Kansas towns, densified to ~12 m, timed at 25 m/s and
 jittered by up to ~8 m (deterministically): no real history is involved."""
 
+import itertools
 import math
 import random
 import time
@@ -37,9 +38,9 @@ def valhalla():
 def synthetic_drive(a, b, *, spacing=12.0, speed=25.0, jitter_m=8.0, seed=24):
     answer, _ = providers.valhalla([a, b])
     line = answer["routes"][0]["geometry"]["coordinates"]
-    rng = random.Random(seed)
+    rng = random.Random(seed)  # noqa: S311 (synthetic jitter, not security)
     points, t = [], float(T0)
-    for p, q in zip(line, line[1:], strict=False):
+    for p, q in itertools.pairwise(line):
         d = matching.metres(p, q)
         steps = max(1, int(d // spacing))
         for k in range(steps):
@@ -64,9 +65,9 @@ def test_a_synthetic_kansas_drive_matches_to_the_road(valhalla):
     assert result.windows >= 2  # chunked (800-point windows) and stitched
     assert result.gaps == []
     assert result.matched_points == result.points
-    length = sum(matching.metres(p, q) for p, q in zip(result.line, result.line[1:], strict=False))
+    length = sum(matching.metres(p, q) for p, q in itertools.pairwise(result.line))
     assert length == pytest.approx(road_m, rel=0.03)
-    raw = sum(matching.metres(p, q) for p, q in zip(points, points[1:], strict=False))
+    raw = sum(matching.metres(p, q) for p, q in itertools.pairwise(points))
     assert raw > length  # the jitter zigzags; the match doesn't
     assert elapsed < 60
 

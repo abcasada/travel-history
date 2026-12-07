@@ -94,7 +94,9 @@ def fake_trace(**kw):
 
 def queue(owner, leg, trigger=MapMatch.Trigger.MANUAL):
     with rls_context(owner.pk):
-        return map_matching.request(owner, Leg.objects.select_related("trip").get(pk=leg.pk), trigger)
+        return map_matching.request(
+            owner, Leg.objects.select_related("trip").get(pk=leg.pk), trigger
+        )
 
 
 def attempt_of(owner, pk):
@@ -108,18 +110,18 @@ def queued_jobs():
             "SELECT args, lock FROM procrastinate_jobs WHERE task_name = 'trips.map_match_leg' "
             "ORDER BY id"
         )
-        return [
-            (json.loads(a) if isinstance(a, str) else a, lock) for a, lock in cursor.fetchall()
-        ]
+        return [(json.loads(a) if isinstance(a, str) else a, lock) for a, lock in cursor.fetchall()]
 
 
 def test_a_match_inserts_a_new_version_and_leaves_the_gps_version_untouched(owner):
-    trip, leg, gps = drive(owner)
+    _trip, leg, gps = drive(owner)
     with as_owner():
         before = Route.objects.values().get(pk=gps.pk)
     attempt = queue(owner, leg)
     assert queued_jobs() == [({"attempt_id": attempt.pk, "owner_id": owner.pk}, "map-matching")]
-    result = map_matching.run(attempt.pk, owner.pk, trace=fake_trace(breaks={29}, unmatchable={30, 31}))
+    result = map_matching.run(
+        attempt.pk, owner.pk, trace=fake_trace(breaks={29}, unmatchable={30, 31})
+    )
     assert result["status"] == "matched"
     with as_owner():
         assert Route.objects.values().get(pk=gps.pk) == before  # frozen (rule 5)
@@ -133,7 +135,11 @@ def test_a_match_inserts_a_new_version_and_leaves_the_gps_version_untouched(owne
     [source] = new.sources
     assert source["source"] == "history" and source["points"] == 60
     [gap] = source["gaps"]
-    assert (gap["after_point"], gap["before_point"], gap["reason"]) == (29, 33, "no_match")  # 32 skipped by the 1, 2, 4 … steps
+    assert (gap["after_point"], gap["before_point"], gap["reason"]) == (
+        29,
+        33,
+        "no_match",
+    )  # 32 skipped by the 1, 2, 4 … steps
     with as_owner():
         assert Route.objects.filter(leg=leg).count() == 2
         assert new.simplified.count() == 4
@@ -161,9 +167,11 @@ def test_an_automatic_match_is_not_an_edit_of_the_trip(owner):
 )
 def test_failures_leave_the_gps_version_and_record_why(owner, setup, reason):
     lon0 = -105.0 if setup == "outside" else LON0  # Colorado: outside the Kansas coverage
-    trip, leg, gps = drive(owner, lon0=lon0, points=setup != "no_points")
+    _trip, leg, gps = drive(owner, lon0=lon0, points=setup != "no_points")
     attempt = queue(owner, leg)
-    trace = fake_trace(fail=setup == "unavailable", unmatchable=set(range(60)) if setup == "no_match" else ())
+    trace = fake_trace(
+        fail=setup == "unavailable", unmatchable=set(range(60)) if setup == "no_match" else ()
+    )
     assert map_matching.run(attempt.pk, owner.pk, trace=trace)["reason"] == reason
     if setup == "outside":
         assert trace.calls == []  # no request at all, to any provider
@@ -175,12 +183,17 @@ def test_failures_leave_the_gps_version_and_record_why(owner, setup, reason):
 
 
 def test_a_route_changed_meanwhile_supersedes_the_match(owner):
-    trip, leg, gps = drive(owner)
+    _trip, leg, gps = drive(owner)
     attempt = queue(owner, leg)
     with as_owner():
         edited = Route.objects.create(
-            leg=leg, version=2, geom=gps.geom, kind=Route.Kind.HAND_EDITED,
-            produced_at=timezone.now(), created_by=owner, length_m=1.0,
+            leg=leg,
+            version=2,
+            geom=gps.geom,
+            kind=Route.Kind.HAND_EDITED,
+            produced_at=timezone.now(),
+            created_by=owner,
+            length_m=1.0,
         )
         Leg.objects.filter(pk=leg.pk).update(current_route=edited)
     assert map_matching.run(attempt.pk, owner.pk, trace=fake_trace())["reason"] == "superseded"
@@ -200,8 +213,13 @@ def test_confirming_a_candidate_queues_its_gps_drive_legs(owner):
     with as_owner():
         walk = LegFactory(trip=trip, author=owner, mode="walk")
         Route.objects.create(
-            leg=walk, version=1, geom=MultiLineString(LineString((LON0, LAT), (LON0 + 0.01, LAT), srid=4326), srid=4326),
-            kind=Route.Kind.GPS, produced_at=timezone.now(), created_by=owner, length_m=1.0,
+            leg=walk,
+            version=1,
+            geom=MultiLineString(LineString((LON0, LAT), (LON0 + 0.01, LAT), srid=4326), srid=4326),
+            kind=Route.Kind.GPS,
+            produced_at=timezone.now(),
+            created_by=owner,
+            length_m=1.0,
         )
     with rls_context(owner.pk):
         candidates.confirm(Trip.objects.get(pk=trip.pk))
@@ -234,7 +252,7 @@ def test_the_backfill_job_is_registered_at_a_free_minute():
 
 
 def test_stats_follow_the_new_current_version(owner):
-    trip, leg, gps = drive(owner)
+    trip, leg, _gps = drive(owner)
     with as_owner():
         trip.participants.create(person=owner.person, added_by=owner)
     with rls_context(owner.pk):

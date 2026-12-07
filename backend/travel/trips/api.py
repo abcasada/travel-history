@@ -1514,9 +1514,7 @@ def _map_match_state(request, leg: Leg) -> dict:
     }
 
 
-@router.get(
-    "/legs/{leg_id}/routes/match", response=MapMatchStateOut, operation_id="getLegMapMatch"
-)
+@router.get("/legs/{leg_id}/routes/match", response=MapMatchStateOut, operation_id="getLegMapMatch")
 def get_leg_map_match(request, leg_id: int):
     """Whether the caller may match this leg to roads, and their newest attempt."""
     return _map_match_state(request, _leg(request, leg_id))

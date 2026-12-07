@@ -224,9 +224,7 @@ def run(attempt_id: int, owner_id: int, trace=None) -> dict:
         return _finish(attempt_id, owner_id, failed, MapMatch.Reason.NO_POINTS, stats=stats)
     inside = _inside()
     if not any(inside(p[0], p[1]) for p in points):
-        return _finish(
-            attempt_id, owner_id, failed, MapMatch.Reason.OUTSIDE_COVERAGE, stats=stats
-        )
+        return _finish(attempt_id, owner_id, failed, MapMatch.Reason.OUTSIDE_COVERAGE, stats=stats)
     try:
         result = matching.match(points, trace, inside=inside)
     except providers.Unavailable:
