@@ -214,7 +214,16 @@ class _Builder:
             gap.length_m = sum(
                 metres(self.points[i], self.points[i + 1]) for i in range(lo, hi)
             )
-        return self.line, self.gaps
+        # A first or last fix the matcher left out, a few metres off the road, isn't worth a
+        # flag (it stays in the line).
+        end = len(self.points)
+        gaps = [
+            g
+            for g in self.gaps
+            if not ((g.after < 0 or g.before >= end) and g.length_m < JUMP_M)
+            or g.reason != "no_match"
+        ]
+        return self.line, gaps
 
 
 def match(
