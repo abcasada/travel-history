@@ -243,6 +243,12 @@ No form library. Every editor follows the same shape (see `TripFieldsForm`, `Sto
 - Find elements by role and label (`getByRole("form", { name: "New stop" })`,
   `getByLabelText("Title")`); wait for async options before selecting them
   (`findByRole("option", …)`).
+- **Lazy chunks in tests** (item 43f): a test file whose tests render a `React.lazy` component
+  (the desktop shell, the route editor) calls `preloadDesktopShell()` or `preloadRouteEditor()`
+  from `test/lazy.ts` at the top level. Their first import transforms a large module graph,
+  which under a loaded full suite took over half of `findBy`'s 1 s; the preload does it in
+  `beforeAll`. A new lazy component exports its loader (`export const loadX = () =>
+  import(…)`) and gets a preload there. Don't raise `findBy` timeouts instead.
 - What to cover per page: renders the data; empty state; 404/403 text; controls hidden without
   access; the exact request body of each mutation; validation messages; navigation after save.
 - Pure modules (`filter.ts`, `geo.ts`, `lib/time.ts`, `errors.ts`) get plain unit tests,
@@ -256,6 +262,10 @@ No form library. Every editor follows the same shape (see `TripFieldsForm`, `Sto
   whichever unticked option the preview offers (create people on a fresh DB, re-create on later
   runs, since the step deletes the trip it made), commits, opens the trip, checks the mobile
   shell's preview and deletes the trip.
+  Wait for what a step needs (a locator, a response seen, `until(condition, ms, describe)`),
+  not a fixed sleep; sleeps only let the map settle before a screenshot. The history map's
+  tiles arrive only after MapLibre has fetched the hosted basemap style, so the step waits for
+  the first tile answer (up to 60 s; the run's `historyTilesMs` is in the final line).
 - Any new endpoint needs backend permission tests per actor (`tests/permissions/`), a matrix
   row if it's a new action, and a regenerated client (`./dev manage export_openapi >
   frontend/src/api/openapi.json && ./dev npm run gen:api`; commit both files). Ninja names
