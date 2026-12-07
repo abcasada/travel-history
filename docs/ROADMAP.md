@@ -211,7 +211,7 @@ Tiers: [M] builder-medium, [H] builder-high, [X] builder-xhigh, [R] reviewer-xhi
       - Status: done (2026-12-06; D-130; real-device install test for Adam after a production deploy, docs/pwa.md)
     - **32b [H] T32 upload docs and bearer-token photo upload** (after item 31). [H]: auth surface, reusing item 7's hashed, revocable token pattern.
       - Footprint: `history` (uploads), `media`, `accounts` (tokens) (?), docs. Flags: api, migrations (?).
-      - Status: in progress (2026-12-07, lane 1)
+      - Status: in progress (2026-12-07, lane 2)
 33. **[H] T34:** roles and contributions.
     - Footprint: fe:trips, `trips`, `core.policy`. Flags: api (?), migrations (?).
     - Status: todo
@@ -430,7 +430,7 @@ P1. **[H] Parallel readiness (Adam, 2026-11-23; D-98).** Runs alone, in the main
    - Status: done (2026-12-07; D-260; lane e2e Chrome runs on the stack network)
 43g. **[H] Apply the sheet version to a flagged confirmed trip** (added 2026-12-07; pulled forward because Adam is about to enter many historical trips by spreadsheet). A re-imported trip sheet that changed a confirmed trip only flags it (rule 7, D-101/D-102); the review flag needs an explicit "apply the sheet version" action (per field or whole trip, with a diff, never silent), audited; in-app edits since the import still win unless the user picks the sheet's value. Runs after 24 (both change `trips`).
    - Footprint: `trips` (services, review flags), `history` (trip-sheet parsed tabs, read), fe:review (flag panel), fe:imports (?). Flags: api.
-   - Status: in progress (2026-12-07, lane 2)
+   - Status: in progress (2026-12-07, lane 1)
 
 42a. **[X] Go-live hardening from 41a** (re-scoped 2026-11-24: 41a found no blockers, but these are cheap and should land before 40c-2 deploys; docs/review/2026-11-24-go-live.md).
    - F-1 CSP for the installed PWA (WhiteNoise serves before the CSP middleware); F-2 no 40 MB anonymous bodies (per-endpoint limits); F-3 removing travel-users ends sessions at next request or refresh, plus an owner-role deactivate command; F-6 refresh pinned base digests and re-run the CPU smoke test (no AVX); F-7 Ninja docs/schema off in production, `requests` errors in `OidcBearer` → no user; F-8 tunnel requests with a non-public Host → 404; F-9 scope `all` requires an https issuer and client credentials; F-10 `public` visibility refused (422) until T37; F-11 dev-copy pruning and `e2e_cleanup` cover e2e persons, the `e2e` tag and trip-sheet batches. Smoke checks for each where possible.
