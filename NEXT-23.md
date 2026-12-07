@@ -27,3 +27,6 @@ Status: done (D-240). Fold into NEXT.md at merge, then delete this file.
 - **Open / later:** no undo button for a merge (manual from the audit row); vehicle photos (the
   `photo` column) have no upload UI yet (item 31's pipeline is trip-only); the vehicles page isn't
   on the mobile tabs (D-150), reachable by link (trip page, stats).
+- **Verified in the lane (2026-12-07):** `./dev test-quick` exit 0 (backend 3826 passed, Vitest
+  368 passed, type check), `./dev lint` exit 0, `./dev e2e` exit 0 (adds a vehicle, picks it on the
+  routed leg, opens it from the stats' By vehicle row, deletes it after the trip).
