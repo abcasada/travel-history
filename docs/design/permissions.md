@@ -71,6 +71,7 @@ object under §6.2. "Participant" means a Member whose person participates in th
 | Trip detection evidence (`trip_detection`: counts and distances from the owner's history; kept after confirmation) | own only | own only | ❌ | ❌ | ❌ | ❌ |
 | Trip detection settings (`GET`/`PUT /review/settings`, the `trip_detection` preference; saving queues detection) and adding a detected candidate to the confirmed trip it was suggested for (`POST /review/candidates/{id}/attach`: the candidate is the caller's own, the trip one of their own listed in its `suggested_for` that they may edit; item 22, D-250) | own only | own only | ❌ | ❌ | ❌ (403: no raw history; attach 404) | ❌ |
 | Review flags ("source changed", rule 7): list and resolve (`/review/flags`; D-200) | own trips only (RLS would allow trips they may edit; the policy keeps them the owner's) | own trips | ❌ | ❌ | ❌ (403) | ❌ |
+| Apply a flagged trip sheet's version (`GET /review/flags/{id}/sheet`, `POST …/apply-sheet`; item 43g, D-280): may edit the trip's core *and* the sheet is theirs (`policy.can_apply_sheet_version`) | own trips only (others' sheets are hidden by RLS: 404) | own trips | ❌ (404) | ❌ (404) | ❌ (403) | ❌ |
 | Home periods (list, suggestions, validation, create for a person they manage, edit, confirm, reject, delete, run detection; item 15, D-160). Others' family-shared periods: read-only, listed with `include_shared`, without `evidence` | own; family-shared ones read-only | own; shared read-only | — | own; shared read-only | shared read-only (no writes, no detection) | ❌ |
 | Territory statistics (`GET /stats/territories`, `/shapes`; item 28, D-180): a person's rows | vis (rows of trips they can see; the person visible to them) | ✅ | vis | vis | vis | ❌ (never public until T37) |
 | Territory statistics: write the cache (only the refresh, as the trip's owner) | ❌ (refreshed as the owner) | ✅ own trips | ❌ | ❌ | ❌ | ❌ |
@@ -368,6 +369,16 @@ Notes:
     trip as `travel_app`) and the matrix rows `view_alice_trip_sheet`, `import_trip_sheet`,
     `commit_own_trip_sheet`, `commit_other_users_batch` (never), `reimport_other_users_trip`
     (never), `edit_alice_sheet_content` (never) (now 108 actions × 7 actors).
+  - Applying a flagged sheet (item 43g, D-280) needs `can_edit_trip_core` and
+    `can_resolve_review_flag`, which means the trip's owner. It reads the owner's parsed tab
+    and moves their link, which RLS allows to no one else. It writes the trip only through the
+    importer's `Writer`, with the same checks as above. The audit row is a plain INSERT as the
+    caller (`actor = app.user_id()`), because travel_app reads audit rows back only in their own
+    top-level transaction.
+  - Tests: `tests/permissions/test_sheet_apply_api.py` (look and apply for every actor; as
+    `travel_app`, the Admin and bob can't read alice's tab, can't move her link, and can't write
+    an audit row in her name) and the matrix row `apply_alice_sheet_version` (now 122 actions × 7
+    actors).
 
 ### 6.4 Row-level security policies
 

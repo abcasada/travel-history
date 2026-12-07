@@ -146,7 +146,9 @@ API unchanged (`/review/*`, api.md §17); no backend change except `e2e_cleanup`
   API reverses an action; reject asks, merge and split undo each other.
 - **Flags** (rule 7) are listed above the queue ("Changed since you confirmed") with what
   changed: a trip sheet's diff, re-imported flight records, changed history. "Mark reviewed"
-  resolves one. Applying a trip sheet's version is not built: the owner edits the trip by hand.
+  resolves one. A trip sheet's flag has "Review the sheet's changes" instead, which applies all,
+  some or none of the sheet's version (item 43g, trip-sheet.md §28.14, D-280). `?flag=` and
+  `?trip=` open flags, and the trip page links its owner there.
 - **Detect again** queues a run over all history and polls the queue for two minutes. Without a
   confirmed home or long stay with a pin the page says nothing will be found and links to Homes.
 - **Phones:** the same page under the History tab (linked from the History page), map hidden.

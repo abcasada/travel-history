@@ -240,7 +240,7 @@ Controls follow API flags (`can_commit`), never role checks. The template is ser
 | No link for the key | New trip and link. |
 | Link; content hash equals `applied_hash` | Identical: nothing written. |
 | Link; trip not edited in the app since `applied_at` | Update: matched stops and legs updated field by field, new ones inserted, ones missing from the sheet **kept** and listed. Sheet legs take the sheet's order; kept legs keep their place by time. A blank cell means "not given" and never clears a value. People and tags are only added. |
-| Link; trip edited in the app since `applied_at` (`edited_in_app_at`, or a saved route version on one of its legs) | Nothing changes (rule 7): a `review_flag(source_changed)` holds the batch, record and diff; one open flag per trip and content hash. Resolving it later may apply the sheet version explicitly. |
+| Link; trip edited in the app since `applied_at` (`edited_in_app_at`, or a saved route version on one of its legs) | Nothing changes (rule 7): a `review_flag(source_changed)` holds the batch, record and diff; one open flag per trip and content hash. Resolving it later may apply the sheet version explicitly (§28.14). |
 | Link; trip deleted in the app | Skipped; the preview says when. Re-creating it is an explicit per-tab choice in the preview, off by default. |
 | Link; the trip now belongs to someone else (transfer) | Skipped with an info line. |
 
@@ -309,7 +309,7 @@ data-model.md §5.3 and §5.5 get the rows when the item lands.
   inserting rows or adding a person in the app doesn't make an unchanged tab look changed.
 - **Not yet:** unknown-airline and aircraft resolution use the flight reference data as is;
   GeoNames alternate names aren't loaded (exact matching uses `name` and `asciiname`); a
-  review flag's "apply the sheet version" action comes with the review queue (item 19); new
+  review flag's "apply the sheet version" action came with item 43g (§28.14); new
   flight legs get no great-circle route until item 11.
 
 ### 28.13 As built (item 14c-2, the preview UI)
@@ -338,3 +338,65 @@ data-model.md §5.3 and §5.5 get the rows when the item lands.
 - **Report:** "Download report (CSV)" builds the CLI's CSV (`tab,row,column,severity,reason,
   message,hint`, column as "C (Place)") in the client and saves it through
   `platform/files.ts` `saveFile`.
+
+### 28.14 As built (item 43g, applying a flagged sheet)
+
+A re-import of a trip edited in the app only flags it (§28.9, rule 7). The flag's owner can now
+apply the sheet's version, all of it, part of it or none of it (D-280).
+
+- **Where:** `/review`'s "Changed since you confirmed" list (both shells). A trip-sheet flag has
+  "Review the sheet's changes" instead of "Mark reviewed", which opens the panel in place. The
+  trip page tells its owner when the trip has an open flag and links to `/review?trip=<id>`,
+  which opens that trip's flags. `?flag=<id>` opens one flag.
+- **The diff is computed again on every look** (`GET /review/flags/{id}/sheet`): the flag's
+  parsed tab against the trip as it is now, in the preview's shape. Rows carry their
+  `sheet_key`, and kept rows carry `stop_id` / `leg_id`. `leg_needs` lists the new stops each
+  new or changed leg starts or ends at, and `unknown_people` lists names that match no person.
+  A changed leg also shows the people the sheet would add to it (field `people`, now in the
+  preview too), because a re-import only ever adds a leg's people. If the trip was saved after
+  the flag was raised, `trip_changed` says so and the page says the list compares the sheet with
+  the trip as it is now.
+- **Picks:** trip fields one by one; people and tags to add, by name; new and changed stops and
+  legs row by row (a changed row applies as a whole, because a row's times and zone go together);
+  rows the sheet no longer has, ticked for removal one by one. Every change starts ticked and
+  removals never do. Ticking a leg ticks the new stops it needs, and unticking such a stop unticks
+  the leg. The server refuses a leg without its new stop (422 `stops`) and any pick the current
+  diff doesn't offer (422 `unknown`). Unknown people are created only when "Create these people"
+  is ticked (Q-20). Removal asks for confirmation first.
+- **Apply** (`POST /review/flags/{id}/apply-sheet`): one savepoint under the sheet commit's
+  per-user lock. It writes through the importer's own `Writer` (`travel.trips.services`,
+  `in_app=False`, the API's policy checks, RLS as the caller) with only the picked rows. New legs
+  are placed by departure time and the trip's existing leg order is kept, because the user may
+  have set it. Saved routes are never recomputed (rule 5): only a flight leg whose airports
+  change gets a new great-circle version, as in any leg edit. Contributed legs are never touched,
+  and nothing is deleted unless ticked (rule 6).
+- **Nothing picked** is "Keep the app's version", or "Done" when the trip already matches the
+  sheet. It changes nothing on the trip.
+- **Afterwards:**
+  - The link's `last_record`, `applied_hash` and `applied_at` move to this sheet version, so
+    importing the same sheet again is *identical*.
+  - The trip's `edited_in_app_at` is set just after `applied_at`, so it still counts as edited in
+    the app. A later *changed* sheet comes back to review instead of overwriting what the user
+    kept.
+  - The flag resolves, and so do older open flags from earlier imports of the same tab, which
+    this sheet replaces. `needs_review` clears with the last open flag.
+  - The flag's `details.applied` and an `accounts_auditlog` row (`trip_sheet_apply`, as the
+    caller) record what was applied, what was declined and which flags were resolved.
+- **Stale looks:** the apply sends the look's `trip_updated_at` as `seen`. Any save of the trip
+  since then gets a 409 (`state: trip_changed`), and the panel says so and loads the new diff.
+  These flags refuse with 409 instead of applying an outdated diff:
+  - `newer_sheet`: a later committed import of the same key says something else, even if it is
+    the version already applied. The flag points at the newer flag (`newer_flag_id`) and can be
+    marked reviewed.
+  - `resolved`: the flag is already resolved.
+  - `gone`: the link no longer stands for this trip.
+- **Who:** `policy.can_apply_sheet_version`, which means whoever may edit the trip's core fields
+  *and* whose sheet it is. The parsed tab and link are their owner's raw history (own-only RLS),
+  so in practice this is the trip's owner. The Admin, bob and carol get 404 and Viewers 403
+  (permissions.md §6.3).
+- **Code:** `travel/trips/sheet/apply.py` (`review`, `apply`, `newer_record`, `leg_needs`),
+  `Selection` and `Writer.update(trip, only=…)` in `sheet/commit.py`, the endpoints in
+  `trips/review_api.py`; frontend `review/SheetApply.tsx` and `review/sheetApply.ts`. e2e: the
+  changed e2e sheet also adds a stop. The run follows the trip page's link to the flag, unticks
+  the stop, applies the notes and checks the trip.
+
