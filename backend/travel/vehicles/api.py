@@ -115,7 +115,7 @@ class OwnershipReplaceIn(Schema):
     periods: list[OwnershipIn] = Field(min_length=1, max_length=50)
 
 
-class MergeIn(Schema):
+class VehicleMergeIn(Schema):
     source_id: int = Field(description="the duplicate; it keeps `merged_into`")
     target_id: int = Field(description="the vehicle that stays")
     use_source_ownership: bool = Field(
@@ -285,7 +285,7 @@ def create_rental(request, payload: RentalIn):
 
 
 @router.post("/vehicles/merge", response=VehicleDetailOut, operation_id="mergeVehicles")
-def merge_vehicles(request, payload: MergeIn):
+def merge_vehicles(request, payload: VehicleMergeIn):
     """Fold a duplicate into the vehicle that stays: every leg naming it moves (whoever's trip
     it is), it keeps `merged_into`, and the audit log records the merge. Both vehicles must be
     the caller's to manage."""

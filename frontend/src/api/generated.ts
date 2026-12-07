@@ -1207,12 +1207,12 @@ export interface MediaPatchIn {
 }
 
 export interface MergeIn {
-  /** the duplicate; it keeps `merged_into` */
-  source_id: number;
-  /** the vehicle that stays */
-  target_id: number;
-  /** replace the target's ownership history with the source's */
-  use_source_ownership?: boolean;
+  /**
+     * two candidates to merge
+     * @minItems 2
+     * @maxItems 2
+     */
+  ids: number[];
 }
 
 /**
@@ -2444,6 +2444,15 @@ export interface VehicleMatchOut {
   /** null: no plate given; false also when no plate is on record */
   plate_matches: boolean | null;
   vehicle: VehicleOut;
+}
+
+export interface VehicleMergeIn {
+  /** the duplicate; it keeps `merged_into` */
+  source_id: number;
+  /** the vehicle that stays */
+  target_id: number;
+  /** replace the target's ownership history with the source's */
+  use_source_ownership?: boolean;
 }
 
 /**
@@ -14427,7 +14436,7 @@ export const getMergeVehiclesUrl = () => {
  * the caller's to manage.
  * @summary Merge Vehicles
  */
-export const mergeVehicles = async (mergeIn: MergeIn, options?: Parameters<typeof apiFetch>[1]): Promise<VehicleDetailOut> => {
+export const mergeVehicles = async (vehicleMergeIn: VehicleMergeIn, options?: Parameters<typeof apiFetch>[1]): Promise<VehicleDetailOut> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
     if (!h) return {};
@@ -14448,7 +14457,7 @@ return apiFetch<VehicleDetailOut>(getMergeVehiclesUrl(),
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(mergeIn)
+    body: JSON.stringify(vehicleMergeIn)
   }
 );}
 
@@ -14486,9 +14495,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type MergeVehiclesMutationResult = NonNullable<Awaited<ReturnType<typeof mergeVehicles>>>
-    export type MergeVehiclesMutationBody = MergeIn
+    export type MergeVehiclesMutationBody = VehicleMergeIn
     export type MergeVehiclesMutationError = unknown
-    export type MergeVehiclesMutationVariables = {data: MergeIn}
+    export type MergeVehiclesMutationVariables = {data: VehicleMergeIn}
 
     /**
  * @summary Merge Vehicles

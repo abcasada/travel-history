@@ -4329,26 +4329,19 @@
       },
       "MergeIn": {
         "properties": {
-          "source_id": {
-            "description": "the duplicate; it keeps `merged_into`",
-            "title": "Source Id",
-            "type": "integer"
-          },
-          "target_id": {
-            "description": "the vehicle that stays",
-            "title": "Target Id",
-            "type": "integer"
-          },
-          "use_source_ownership": {
-            "default": false,
-            "description": "replace the target's ownership history with the source's",
-            "title": "Use Source Ownership",
-            "type": "boolean"
+          "ids": {
+            "description": "two candidates to merge",
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Ids",
+            "type": "array"
           }
         },
         "required": [
-          "source_id",
-          "target_id"
+          "ids"
         ],
         "title": "MergeIn",
         "type": "object"
@@ -9968,6 +9961,32 @@
           "plate_matches"
         ],
         "title": "VehicleMatchOut",
+        "type": "object"
+      },
+      "VehicleMergeIn": {
+        "properties": {
+          "source_id": {
+            "description": "the duplicate; it keeps `merged_into`",
+            "title": "Source Id",
+            "type": "integer"
+          },
+          "target_id": {
+            "description": "the vehicle that stays",
+            "title": "Target Id",
+            "type": "integer"
+          },
+          "use_source_ownership": {
+            "default": false,
+            "description": "replace the target's ownership history with the source's",
+            "title": "Use Source Ownership",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "source_id",
+          "target_id"
+        ],
+        "title": "VehicleMergeIn",
         "type": "object"
       },
       "VehicleOut": {
@@ -16544,7 +16563,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/MergeIn"
+                "$ref": "#/components/schemas/VehicleMergeIn"
               }
             }
           },

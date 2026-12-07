@@ -67,7 +67,13 @@ function AirportsLayer() {
         id="stats-airports-labels"
         type="symbol"
         minzoom={4}
-        layout={{ "text-field": ["get", "code"], "text-size": 11, "text-offset": [0, 1.2] }}
+        layout={{
+          "text-field": ["get", "code"],
+          // A font the basemap's glyph server has (MapLibre's default isn't served there).
+          "text-font": ["Noto Sans Regular"],
+          "text-size": 11,
+          "text-offset": [0, 1.2],
+        }}
         paint={{ "text-color": "#4c1d95", "text-halo-color": "#ffffff", "text-halo-width": 1 }}
       />
     </Source>
