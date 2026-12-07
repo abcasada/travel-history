@@ -29,6 +29,16 @@ keep going. Never wait for Adam on anything the orchestrator can decide.
 - **Tests:** quick suite at each merge; full suite (`./dev test`) at each milestone. Commit and push
   after every merge.
 
+## Run window and usage limits (Adam, 2026-12-07)
+
+- Keep working non-stop until 22:00 on Tuesday 2026-12-08 (local time). Adam may be unreachable
+  for a couple of days.
+- After every usage-limit stop, resume as soon as the limit resets: resume stopped builders where
+  they left off (or re-dispatch with the interruption rule) and keep both lanes busy. The
+  orchestrator schedules a recurring check-in (every 20 minutes) to do this without Adam.
+- Use the recommended answer to every question; ask Adam only when his input is critical (the
+  stop-and-ask list below), and keep building around it.
+
 ## Still stop and ask (skip past these to other work)
 
 - Exposing anything to the internet (40e).
