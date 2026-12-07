@@ -46,6 +46,7 @@ from travel.routing.models import RouteRequestCache
 from travel.trips.models import (
     Leg,
     LegParticipantOverride,
+    MapMatch,
     Place,
     Purpose,
     Route,
@@ -109,6 +110,9 @@ def build_family() -> SimpleNamespace:
 
         f.core_leg = LegFactory(trip=fam, author=f.alice, sequence=1)
         f.route = RouteFactory(leg=f.core_leg, created_by=f.alice)
+        f.alice_map_match = MapMatch.objects.create(
+            leg=f.core_leg, owner=f.alice, trigger="manual", status="failed", reason="no_match"
+        )
         f.bob_leg = LegFactory(
             trip=fam,
             author=f.bob,

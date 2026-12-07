@@ -32,6 +32,7 @@ from travel.routing.models import RouteRequestCache
 from travel.trips.models import (
     Leg,
     LegParticipantOverride,
+    MapMatch,
     Place,
     Purpose,
     Route,
@@ -550,6 +551,28 @@ ACTIONS = {
         ),
         lambda f, u: policy.can_save_route_version(u, f.bob_leg),
     ),
+    # Map matching (work-order item 24, D-270): only the leg's points owner (the trip owner for
+    # a core leg, the author for a contributed one) records an attempt and sees it.
+    "request_map_match_core": (
+        lambda f, a: inserts(
+            lambda: MapMatch.objects.create(leg=f.core_leg, owner_id=uid(f, a), trigger="manual")
+        ),
+        lambda f, u: policy.can_request_map_match(u, f.core_leg),
+    ),
+    "request_map_match_bobs_leg": (
+        lambda f, a: inserts(
+            lambda: MapMatch.objects.create(leg=f.bob_leg, owner_id=uid(f, a), trigger="manual")
+        ),
+        lambda f, u: policy.can_request_map_match(u, f.bob_leg),
+    ),
+    "view_alice_map_match": (
+        lambda f, a: sees(MapMatch, f.alice_map_match.pk),
+        lambda f, u: policy.can_access_raw_history(u, f.alice.pk),
+    ),
+    "update_alice_map_match": (
+        lambda f, a: updates(MapMatch, f.alice_map_match.pk, status="queued"),
+        lambda f, u: policy.can_access_raw_history(u, f.alice.pk),
+    ),
     # Routing proposals (work-order item 25): a per-user cache of drawn waypoints.
     "propose_route": (
         lambda f, a: inserts(
@@ -865,6 +888,10 @@ MATRIX = {
     "update_route":                (F, F, F, F, F, F, F),
     "save_route_version_on_bobs_leg": (F, F, T, F, F, F, F),
     "propose_route":               (T, T, T, T, F, F, F),
+    "request_map_match_core":      (F, T, F, F, F, F, F),
+    "request_map_match_bobs_leg":  (F, F, T, F, F, F, F),
+    "view_alice_map_match":        (F, T, F, F, F, F, F),
+    "update_alice_map_match":      (F, T, F, F, F, F, F),
     "view_alice_route_cache":      (F, T, F, F, F, F, F),
     "delete_alice_route_cache":    (F, T, F, F, F, F, F),
     "set_own_leg_participation":   (T, T, T, F, F, F, F),
