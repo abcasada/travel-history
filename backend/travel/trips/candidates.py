@@ -68,6 +68,7 @@ _WHY = {
     "split": "when its trip was split",
     "merged": "when its trip was merged into another",
     "absorbed": "when trip detection took its flight into a detected trip",
+    "added": "when its detected trip was added to a trip of yours",
 }
 
 
@@ -112,12 +113,18 @@ def remember_rejected(user, fingerprint: str, time_range: DateTimeTZRange) -> No
 def reject(user, trip: Trip) -> None:
     """Delete the candidate and remember its fingerprint so the same guess doesn't come back.
     Importers' links to its legs become empty (DB set-null), which keeps their records out of
-    later groupings (rule 7)."""
+    later groupings (rule 7). Places detection made for its stops go too once nothing else
+    uses them (D-250)."""
+    from .detected import drop_unused_places
+
+    places = list(Stop.objects.filter(trip=trip).values_list("place_id", flat=True))
     with guarded_write():
         remember_rejected(user, trip.detection_fingerprint, _time_range(trip))
         deleted, _ = Trip.objects.filter(pk=trip.pk).delete()
     if not deleted:
         raise TripError(403, "not allowed")
+    if places:
+        drop_unused_places(user.pk, sorted(set(places)))
 
 
 def _local_date(when: dt.datetime | None, zone: str) -> dt.date | None:
@@ -395,3 +402,57 @@ def merge(user, first: Trip, second: Trip) -> Trip:
     touch(first)
     first.refresh_from_db()
     return first
+
+
+def suggested_hosts(trip: Trip) -> list[int]:
+    """The confirmed trips a detected candidate is offered to (it overlaps them, D-250)."""
+    detection = TripDetection.objects.filter(trip=trip).first()
+    if detection is None:
+        return []
+    return [int(pk) for pk in detection.evidence.get("suggested_for", [])]
+
+
+def attach(user, candidate: Trip, target: Trip) -> Trip:
+    """Add a detected candidate's legs and stops to the confirmed trip it was suggested for
+    (D-250): the owner's explicit choice, never automatic (rule 7). The target's own legs,
+    stops and details stay as they are; the new legs follow its last one, and its dates only
+    widen. The candidate is deleted and its fingerprint remembered, so it isn't offered
+    again."""
+    if target.pk not in suggested_hosts(candidate):
+        raise invalid("this candidate isn't suggested for that trip")
+    _check_movable(candidate)
+    with guarded_write():
+        offset = (
+            Leg.objects.filter(trip=target).order_by("-sequence").values_list("sequence", flat=True)
+        ).first() or 0
+        stops = list(Stop.objects.filter(trip=candidate).order_by("arrive_utc", "pk"))
+        stop_map = {stop.pk: _copy_stop(stop, target).pk for stop in stops}
+        moved: dict[int, int] = {}
+        legs = list(Leg.objects.filter(trip=candidate).order_by("sequence", "pk"))
+        for k, leg in enumerate(legs, start=1):
+            moved[leg.pk] = _copy_leg(user, leg, target, offset + k, why="added", stops=stop_map).pk
+        for stop in stops:
+            if stop.leg_id in moved:
+                Stop.objects.filter(pk=stop_map[stop.pk]).update(leg_id=moved[stop.leg_id])
+        people = set(
+            TripParticipant.objects.filter(trip=target).values_list("person_id", flat=True)
+        )
+        for participant in TripParticipant.objects.filter(trip=candidate):
+            if participant.person_id not in people:
+                TripParticipant.objects.create(
+                    trip=target, person_id=participant.person_id, added_by_id=user.pk
+                )
+        move_flight_links(user.pk, moved)
+        remember_rejected(user, candidate.detection_fingerprint, _time_range(candidate))
+        deleted, _ = Trip.objects.filter(pk=candidate.pk).delete()
+        if not deleted:
+            raise TripError(403, "not allowed")
+        span = leg_dates(legs, stops)
+        if span is not None:
+            first, last = min(span[0], target.start_date), max(span[1], target.end_date)
+            if (first, last) != (target.start_date, target.end_date):
+                target.start_date, target.end_date = first, last
+                target.save(update_fields=["start_date", "end_date", "updated_at"])
+    touch(target)
+    target.refresh_from_db()
+    return target

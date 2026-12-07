@@ -15,6 +15,7 @@ from travel.core.rls import rls_context
 from travel.trips.models import (
     Leg,
     Place,
+    RejectedCandidate,
     ReviewFlag,
     Stop,
     Trip,
@@ -299,3 +300,139 @@ def test_the_admin_cannot_confirm_a_shared_candidate_in_sql(scenario, review):
     with rls_context(scenario.admin.pk), connection.cursor() as cursor:
         cursor.execute("UPDATE trips_trip SET status = 'confirmed' WHERE id = %s", [first.pk])
         assert cursor.rowcount == 0
+
+
+# --- Suggestions on a confirmed trip (D-250) ---------------------------------------------------
+
+
+@pytest.fixture
+def suggestion(scenario):
+    """Alice's detected candidate overlapping her confirmed trip "participants" (which has no
+    timed legs there): offered to it."""
+    with as_owner():
+        candidate = _candidate(scenario, 20)
+        target = scenario.trips["participants"]
+        Trip.objects.filter(pk=target.pk).update(status="confirmed")
+        det = TripDetection.objects.get(trip=candidate)
+        det.evidence = {**det.evidence, "suggested_for": [target.pk]}
+        det.save()
+    return candidate, target
+
+
+def test_the_queue_lists_what_a_candidate_is_suggested_for(client, scenario, suggestion):
+    candidate, target = suggestion
+    rows = client_for(client, scenario, "alice").get(f"{API}/review/candidates").json()
+    row = next(r for r in rows if r["id"] == candidate.pk)
+    assert [h["id"] for h in row["suggested_for"]] == [target.pk]
+
+
+@pytest.mark.parametrize("actor", ACTORS)
+def test_attach(client, scenario, suggestion, actor):
+    candidate, target = suggestion
+    with as_owner():
+        before = Leg.objects.filter(trip=target).count()
+    response = client_for(client, scenario, actor).post(
+        f"{API}/review/candidates/{candidate.pk}/attach", {"trip_id": target.pk}, "application/json"
+    )
+    with as_owner():
+        exists = Trip.objects.filter(pk=candidate.pk).exists()
+        after = Leg.objects.filter(trip=target).count()
+        stops = Stop.objects.filter(trip=target).count()
+        rejected = RejectedCandidate.objects.filter(owner=scenario.alice).count()
+    if actor in ("ivan", "anon"):
+        assert response.status_code == 401
+    elif actor == "alice":
+        assert response.status_code == 200, response.content
+        assert response.json() == {"trip_id": target.pk, "legs_added": 2, "stops_added": 1}
+        assert not exists and after == before + 2 and stops == 1 and rejected == 1
+        return
+    else:
+        assert response.status_code == 404
+    assert exists and after == before and rejected == 0
+
+
+def test_attach_only_to_a_suggested_trip(client, scenario, suggestion):
+    candidate, _ = suggestion
+    c = client_for(client, scenario, "alice")
+    url = f"{API}/review/candidates/{candidate.pk}/attach"
+    other = c.post(url, {"trip_id": scenario.trips["private"].pk}, "application/json")
+    assert other.status_code == 422
+    hidden = c.post(url, {"trip_id": scenario.admin_private_trip.pk}, "application/json")
+    assert hidden.status_code == 404
+    with as_owner():
+        assert Trip.objects.filter(pk=candidate.pk).exists()
+
+
+def test_detection_places_of_another_user_are_never_cleaned_up(scenario):
+    """drop_unused_places runs as the caller: another user's detection places are invisible
+    to it, whatever owner id it is given."""
+    from travel.trips.detected import drop_unused_places
+
+    with as_owner():
+        place = Place.objects.create(
+            owner=scenario.alice, name="", point=Point(-94.6, 39.2), made_by_detection=True
+        )
+    with rls_context(scenario.bob.pk):
+        assert drop_unused_places(scenario.alice.pk) == 0
+    with as_owner():
+        assert Place.objects.filter(pk=place.pk).exists()
+    with rls_context(scenario.alice.pk):
+        assert drop_unused_places(scenario.alice.pk) == 1
+
+
+# --- Detection settings (D-250) ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("actor", ACTORS)
+def test_detection_settings(client, scenario, actor, monkeypatch):
+    from travel.accounts.models import UserPreference
+    from travel.history import tasks
+
+    queued = []
+    monkeypatch.setattr(tasks, "queue_trip_detection", lambda pk: queued.append(pk))
+    c = client_for(client, scenario, actor)
+    got = c.get(f"{API}/review/settings")
+    put = c.put(
+        f"{API}/review/settings",
+        {"values": {"home_radius_m": 1200, "night_start": "00:30"}},
+        "application/json",
+    )
+    if actor in ("ivan", "anon"):
+        assert got.status_code == put.status_code == 401
+        return
+    if actor == "victor":
+        assert got.status_code == put.status_code == 403
+        assert queued == []
+        return
+    assert got.status_code == 200
+    body = got.json()
+    assert body["values"] == body["defaults"] and not body["customized"]
+    assert body["bounds"]["home_radius_m"] == {"min": 100.0, "max": 10000.0}
+    assert put.status_code == 200, put.content
+    saved = put.json()
+    assert saved["values"]["home_radius_m"] == 1200 and saved["values"]["night_start"] == "00:30"
+    assert saved["customized"] and saved["queued"]
+    user = getattr(scenario, actor)
+    assert queued == [user.pk]
+    with as_owner():
+        # Only the caller's own preference.
+        owners = set(
+            UserPreference.objects.filter(key="trip_detection").values_list("user_id", flat=True)
+        )
+    assert owners == {user.pk}
+
+
+def test_invalid_detection_settings_are_refused_whole(client, scenario):
+    from travel.accounts.models import UserPreference
+
+    c = client_for(client, scenario, "alice")
+    response = c.put(
+        f"{API}/review/settings",
+        {"values": {"home_radius_m": 5, "night_start": "06:00", "bogus": 1}, "detect": False},
+        "application/json",
+    )
+    assert response.status_code == 422
+    message = response.json()["detail"]
+    assert "home_radius_m" in message and "night_end" in message and "bogus" in message
+    with as_owner():
+        assert not UserPreference.objects.filter(user=scenario.alice, key="trip_detection").exists()

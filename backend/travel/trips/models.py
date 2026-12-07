@@ -325,6 +325,10 @@ class Place(models.Model):
     near_geonames_id = models.BigIntegerField(null=True, blank=True)
     geocoded_at = models.DateTimeField(null=True, blank=True)
     source = models.CharField(max_length=16, choices=Source.choices, default=Source.MANUAL)
+    # Made by trip detection for a detected stop (D-250): such a place, once no stop uses it
+    # (its candidate was rejected or rebuilt), is deleted. `source` can't say this: an unnamed
+    # place the user adds is `geocoded` too.
+    made_by_detection = models.BooleanField(default=False, db_default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self) -> str:

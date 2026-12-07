@@ -70,6 +70,13 @@ class DetectionOut(Schema):
     )
 
 
+class SuggestedTripOut(Schema):
+    id: int
+    title: str
+    start_date: dt.date
+    end_date: dt.date
+
+
 class CandidateOut(Schema):
     id: int
     title: str
@@ -85,6 +92,10 @@ class CandidateOut(Schema):
     stops: list[ReviewStopOut]
     previous_id: int | None = Field(description="the candidate before it (merge target)")
     next_id: int | None = Field(description="the candidate after it")
+    suggested_for: list[SuggestedTripOut] = Field(
+        description="confirmed trips of the caller's it overlaps: its legs and stops can be "
+        "added to one (POST …/attach) instead of confirming it as a trip of its own"
+    )
 
 
 class CandidateListParams(Schema):
@@ -101,6 +112,16 @@ class ReviewSplitIn(Schema):
 
 class MergeIn(Schema):
     ids: list[int] = Field(min_length=2, max_length=2, description="two candidates to merge")
+
+
+class AttachIn(Schema):
+    trip_id: int = Field(description="one of the candidate's suggested_for trips")
+
+
+class AttachOut(Schema):
+    trip_id: int
+    legs_added: int
+    stops_added: int
 
 
 class QueuedOut(Schema):
@@ -175,6 +196,17 @@ def rows(trips: list[Trip], owner_id: int) -> list[dict]:
         .values_list("pk", flat=True)
     )
     position = {pk: k for k, pk in enumerate(neighbours)}
+    host_ids = {
+        int(pk)
+        for det in detections.values()
+        for pk in (det.evidence or {}).get("suggested_for", [])
+    }
+    hosts = {
+        t.pk: t
+        for t in Trip.objects.filter(
+            pk__in=host_ids, owner_id=owner_id, status=Trip.Status.CONFIRMED
+        )
+    }
     by_trip_legs: dict[int, list[dict]] = {pk: [] for pk in ids}
     for leg in legs:
         by_trip_legs[leg.trip_id].append(
@@ -241,6 +273,16 @@ def rows(trips: list[Trip], owner_id: int) -> list[dict]:
                 "stops": by_trip_stops[t.pk],
                 "previous_id": neighbours[k - 1] if k is not None and k > 0 else None,
                 "next_id": neighbours[k + 1] if k is not None and k + 1 < len(neighbours) else None,
+                "suggested_for": [
+                    {
+                        "id": h.pk,
+                        "title": h.title,
+                        "start_date": h.start_date,
+                        "end_date": h.end_date,
+                    }
+                    for pk in ((det.evidence or {}).get("suggested_for", []) if det else [])
+                    if (h := hosts.get(int(pk))) is not None
+                ],
             }
         )
     return out
@@ -311,6 +353,32 @@ def split_candidate(request, trip_id: int, payload: ReviewSplitIn):
     return rows([first, second], request.user.pk)
 
 
+@router.post(
+    "/review/candidates/{trip_id}/attach",
+    response=AttachOut,
+    operation_id="attachCandidate",
+)
+def attach_candidate(request, trip_id: int, payload: AttachIn):
+    """Add the candidate's legs and stops to a confirmed trip it was suggested for (it overlaps
+    that trip, which has no timed legs there): the trip keeps everything it had; the candidate
+    is deleted and not proposed again."""
+    trip = _candidate(request, trip_id)
+    target = Trip.objects.filter(pk=payload.trip_id).first()
+    if (
+        target is None
+        or not policy.can_edit_trip_core(request.user, target)
+        or not policy.can_edit_stops(request.user, target)
+    ):
+        raise HttpError(404, "trip not found")
+    legs = Leg.objects.filter(trip=trip).count()
+    stops = Stop.objects.filter(trip=trip).count()
+    try:
+        candidates.attach(request.user, trip, target)
+    except TripError as error:
+        _fail(error)
+    return {"trip_id": target.pk, "legs_added": legs, "stops_added": stops}
+
+
 @router.post("/review/merge", response=CandidateOut, operation_id="mergeCandidates")
 def merge_candidates(request, payload: MergeIn):
     """Merge two of the caller's candidates (the queue offers a candidate's neighbour) into
@@ -336,6 +404,96 @@ def detect_trips(request):
 
     queue_trip_detection(request.user.pk)
     return Status(202, {"queued": True})
+
+
+# --- Detection settings (trip-detection.md §11's table; D-250) ---------------------------------
+
+
+class DetectionSettingsValues(Schema):
+    home_radius_m: float
+    day_trip_min_km: float
+    day_trip_min_hours: float
+    night_start: str = Field(description="HH:MM local, before night_end (no crossing midnight)")
+    night_end: str
+    stay_radius_m: float
+    stay_min_minutes: float
+    min_mode_minutes: float
+
+
+class SettingBounds(Schema):
+    min: float
+    max: float
+
+
+class DetectionSettingsOut(Schema):
+    values: DetectionSettingsValues = Field(description="what detection uses now")
+    defaults: DetectionSettingsValues
+    bounds: dict[str, SettingBounds] = Field(description="accepted range of each number")
+    customized: bool = Field(description="the caller saved settings of their own")
+    queued: bool = Field(False, description="a detection run was queued with the save")
+
+
+class DetectionSettingsIn(Schema):
+    values: dict = Field(
+        description="the settings to save (missing ones take the default); every value is "
+        "checked and any error refuses the whole save (422)"
+    )
+    detect: bool = Field(True, description="queue a detection run over all history after saving")
+
+
+def _require_detector(request) -> None:
+    if not policy.can_detect_trips(request.user):
+        raise HttpError(403, "your role has no raw history")
+
+
+def _settings_out(user, *, queued: bool = False) -> dict:
+    from travel.accounts.models import UserPreference
+    from travel.core.choices import DeviceClass
+    from travel.history import trip_detection as detection
+
+    customized = UserPreference.objects.filter(
+        user_id=user.pk, key=detection.PREFERENCE_KEY, device_class=DeviceClass.ANY
+    ).exists()
+    return {
+        "values": detection.load_settings(user.pk).as_dict(),
+        "defaults": detection.Settings().as_dict(),
+        "bounds": {k: {"min": lo, "max": hi} for k, (lo, hi) in detection.BOUNDS.items()},
+        "customized": customized,
+        "queued": queued,
+    }
+
+
+@router.get("/review/settings", response=DetectionSettingsOut, operation_id="getDetectionSettings")
+def get_detection_settings(request):
+    """The caller's trip detection settings, the defaults and each number's accepted range."""
+    _require_detector(request)
+    return _settings_out(request.user)
+
+
+@router.put("/review/settings", response=DetectionSettingsOut, operation_id="setDetectionSettings")
+def set_detection_settings(request, payload: DetectionSettingsIn):
+    """Save the caller's detection settings (the `trip_detection` preference) and, by default,
+    queue detection over all their history: unreviewed candidates are rebuilt under the new
+    settings; confirmed, locked and edited trips never change (rule 7)."""
+    from travel.accounts.models import UserPreference
+    from travel.core.choices import DeviceClass
+    from travel.history import trip_detection as detection
+
+    _require_detector(request)
+    settings, errors = detection.validate_settings(payload.values)
+    if errors:
+        raise HttpError(422, "; ".join(f"{k}: {v}" for k, v in sorted(errors.items())))
+    UserPreference.objects.update_or_create(
+        user=request.user,
+        key=detection.PREFERENCE_KEY,
+        device_class=DeviceClass.ANY,
+        defaults={"value": settings.as_dict()},
+    )
+    if payload.detect:
+        from travel.history.tasks import queue_trip_detection
+
+        queue_trip_detection(request.user.pk)
+    return _settings_out(request.user, queued=payload.detect)
 
 
 def _flag_row(flag: ReviewFlag) -> dict:

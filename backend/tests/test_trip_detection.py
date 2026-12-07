@@ -476,16 +476,170 @@ def test_confirming_locks_and_new_history_only_flags_the_trip(user):
     assert run(user)["flagged"] == 0  # one change, one flag
 
 
-def test_detections_overlapping_a_confirmed_trip_are_dropped(user):
-    week_with_trip(user)
+def typed_trip(user, *, timed_leg=False):
     with rls_context(user.pk):
         typed = services.create_trip(
             user,
             {"title": "Typed", "start_date": dt.date(2025, 3, 4), "end_date": dt.date(2025, 3, 4)},
         )
+        if timed_leg:
+            Leg.objects.create(
+                trip=typed,
+                sequence=1,
+                mode="drive",
+                author=user,
+                start_utc=at(4, 9),
+                end_utc=at(4, 12),
+                time_precision="exact",
+            )
+    return typed
+
+
+def test_detections_overlapping_a_trip_with_timed_legs_are_dropped(user):
+    week_with_trip(user)
+    typed = typed_trip(user, timed_leg=True)
     summary = run(user)
     assert summary["skipped_overlap"] == 1 and summary["created"] == 0
     assert [t.pk for t in trips(user)] == [typed.pk]
+
+
+def test_a_detection_overlapping_a_typed_trip_is_offered_to_it(user):
+    """D-250: a hand-typed trip without timed legs gets the detection as a suggestion (a
+    candidate that says so), never applied to it by itself (rule 7)."""
+    week_with_trip(user)
+    typed = typed_trip(user)
+    summary = run(user)
+    assert summary["suggested"] == 1 and summary["created"] == 1, summary
+    candidate = trips(user, status="candidate")[0]
+    assert detection_of(user, candidate).evidence["suggested_for"] == [typed.pk]
+    assert legs_of(user, typed) == [] and stops_of(user, typed) == []
+    assert run(user)["unchanged"] == 1  # stable across runs
+    with rls_context(user.pk):
+        target = candidates.attach(
+            user, Trip.objects.get(pk=candidate.pk), Trip.objects.get(pk=typed.pk)
+        )
+    assert [g.mode for g in legs_of(user, target)] == ["drive", "walk", "drive"]
+    assert [s.kind for s in stops_of(user, target)] == ["visit", "lodging"]
+    assert (target.start_date, target.end_date) == (dt.date(2025, 3, 3), dt.date(2025, 3, 4))
+    assert target.edited_in_app_at is not None and target.status == "confirmed"
+    assert trips(user, status="candidate") == []
+    # Not offered again: the guess is remembered as rejected (and the trip now has timed legs).
+    summary = run(user)
+    assert summary["created"] == 0 and summary["suggested"] == 0
+    assert len(legs_of(user, target)) == 3
+
+
+def test_a_detection_overlapping_a_detected_trip_is_not_a_suggestion(user):
+    week_with_trip(user)
+    run(user)
+    (trip,) = trips(user)
+    with rls_context(user.pk):
+        candidates.confirm(Trip.objects.get(pk=trip.pk))
+        Leg.objects.filter(trip=trip).update(time_precision="day")
+    summary = run(user)
+    assert summary["suggested"] == 0 and summary["created"] == 0
+
+
+def test_a_suggestion_can_only_go_to_its_trip(user):
+    from travel.trips.services import TripError
+
+    week_with_trip(user)
+    typed = typed_trip(user)
+    with rls_context(user.pk):
+        other = services.create_trip(
+            user,
+            {"title": "Other", "start_date": dt.date(2025, 5, 1), "end_date": dt.date(2025, 5, 1)},
+        )
+    run(user)
+    candidate = trips(user, status="candidate")[0]
+    with rls_context(user.pk), pytest.raises(TripError):
+        candidates.attach(user, Trip.objects.get(pk=candidate.pk), Trip.objects.get(pk=other.pk))
+    assert typed.pk != other.pk
+
+
+# --- Unused places (D-250) -------------------------------------------------------------------------
+
+
+def places_of(user):
+    from travel.trips.models import Place
+
+    with as_owner():
+        return {p.pk: p for p in Place.objects.filter(owner=user)}
+
+
+def test_rejecting_drops_the_places_detection_made_for_it_only(user):
+    from django.contrib.gis.geos import Point
+
+    from travel.trips.models import Place
+
+    week_with_trip(user)
+    run(user)
+    made = places_of(user)
+    assert made and all(p.made_by_detection for p in made.values())
+    (trip,) = trips(user)
+    with rls_context(user.pk):
+        # The user's own unnamed place (source `geocoded`, like detection's) and a detection
+        # place the user reused on a trip of their own.
+        mine = Place.objects.create(
+            owner=user, point=Point(*offset(KANSAS_CITY, 900, 0), srid=4326), source="geocoded"
+        )
+        reused_id = stops_of(user, trip)[0].place_id
+        own = services.create_trip(
+            user,
+            {"title": "Mine", "start_date": dt.date(2025, 6, 1), "end_date": dt.date(2025, 6, 1)},
+        )
+        Stop.objects.create(trip=own, place_id=reused_id, kind="visit", author=user)
+        candidates.reject(user, Trip.objects.get(pk=trip.pk))
+    left = places_of(user)
+    assert mine.pk in left and reused_id in left
+    assert set(left) == {mine.pk, reused_id}
+
+
+def test_a_run_drops_places_left_by_removed_candidates(user):
+    week_with_trip(user)
+    run(user)
+    assert places_of(user)
+    with as_owner():
+        TimelineSegment.objects.filter(owner=user).update(is_current=False)
+        LocationPoint.objects.filter(owner=user, ts__gte=at(3, 9), ts__lte=at(4, 11)).delete()
+    summary = run(user)
+    assert summary["removed"] == 1 and summary["places_removed"] >= 1
+    assert all(not p.made_by_detection for p in places_of(user).values())
+
+
+# --- Settings validation (D-250) -----------------------------------------------------------------
+
+
+def test_settings_validation_is_strict():
+    ok, errors = detection.validate_settings({"home_radius_m": 1200, "night_end": "06:00"})
+    assert errors == {} and ok.home_radius_m == 1200 and ok.night_end == dt.time(6)
+    assert ok.night_start == dt.time(1)  # the other bound keeps its default
+    _, errors = detection.validate_settings(
+        {
+            "home_radius_m": 50,
+            "day_trip_min_km": "far",
+            "stay_min_minutes": True,
+            "min_mode_minutes": float("nan"),
+            "night_start": "1:00",
+            "colour": "red",
+        }
+    )
+    assert set(errors) == {
+        "home_radius_m",
+        "day_trip_min_km",
+        "stay_min_minutes",
+        "min_mode_minutes",
+        "night_start",
+        "colour",
+    }
+    assert "between 100 and 10000" in errors["home_radius_m"]
+    _, errors = detection.validate_settings({"night_start": "05:00", "night_end": "01:00"})
+    assert set(errors) == {"night_end"}
+    _, errors = detection.validate_settings({"night_start": "06:00"})  # after the default end
+    assert set(errors) == {"night_end"}
+    for name, (lo, hi) in detection.BOUNDS.items():
+        assert detection.validate_settings({name: lo})[1] == {}
+        assert detection.validate_settings({name: hi})[1] == {}
 
 
 def test_an_edited_candidate_is_never_rebuilt_or_removed(user):

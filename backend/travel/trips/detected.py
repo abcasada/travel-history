@@ -87,6 +87,8 @@ class Summary:
     removed: int = 0
     skipped_rejected: int = 0
     skipped_overlap: int = 0
+    suggested: int = 0
+    places_removed: int = 0
     flagged: int = 0
     flight_legs_absorbed: int = 0
     flight_candidates_removed: int = 0
@@ -246,6 +248,7 @@ class Writer:
         self.summary.detected = len(plans)
         self.reconcile(plans, a, b)
         self.check_sources(a, b)
+        self.summary.places_removed = drop_unused_places(self.owner_id)
 
     def _linked(self, replaceable: set[int]) -> set[int]:
         from travel.flights import dedupe
@@ -279,11 +282,18 @@ class Writer:
             if plan.fingerprint in rejected:
                 self.summary.skipped_rejected += 1
                 continue
-            if any(
-                plan.start_date <= t.end_date and t.start_date <= plan.end_date for t in protected
-            ):
-                self.summary.skipped_overlap += 1
-                continue
+            overlapping = [
+                t
+                for t in protected
+                if plan.start_date <= t.end_date and t.start_date <= plan.end_date
+            ]
+            hosts: list[int] = []
+            if overlapping:
+                hosts = self._suggestion_hosts(plan, overlapping, dets)
+                if not hosts:
+                    self.summary.skipped_overlap += 1
+                    continue
+                self.summary.suggested += 1
             existing = by_fp.get(plan.fingerprint)
             if existing is not None and existing.pk not in kept:
                 kept.add(existing.pk)
@@ -292,11 +302,14 @@ class Writer:
                 if det.content_hash == plan.content_hash and not absorbed:
                     self.summary.unchanged += 1
                     self._refresh_source(det)
+                    if det.evidence.get("suggested_for", []) != hosts:
+                        evidence = {**det.evidence, "suggested_for": hosts}
+                        TripDetection.objects.filter(pk=det.pk).update(evidence=evidence)
                     continue
-                self.build(plan, existing, det, absorbed)
+                self.build(plan, existing, det, absorbed, hosts)
                 self.summary.rebuilt += 1
                 continue
-            trip = self.build(plan, None, None, self._absorbable_legs(plan, absorbable))
+            trip = self.build(plan, None, None, self._absorbable_legs(plan, absorbable), hosts)
             kept.add(trip.pk)
             self.summary.created += 1
         for pk, trip in replaceable.items():
@@ -307,6 +320,25 @@ class Writer:
                 continue
             self._remove(trip)
         self._tidy_flight_candidates(absorbable)
+
+    def _suggestion_hosts(
+        self, plan: detection.Plan, overlapping: list[Trip], dets: dict[int, TripDetection]
+    ) -> list[int]:
+        """The confirmed trips a detection overlapping them is offered to as a suggestion
+        (D-250): only trips the owner made by hand or imported (none of them detected, so the
+        detection isn't the trip itself) and with no timed leg in the detection's time (their
+        legs are already as good as the history's). Empty: the detection is dropped (§11
+        step 8)."""
+        if any(t.pk in dets or t.status != Trip.Status.CONFIRMED for t in overlapping):
+            return []
+        ids = [t.pk for t in overlapping]
+        timed = Leg.objects.filter(
+            trip_id__in=ids,
+            time_precision=DatePrecision.EXACT,
+            start_utc__lte=detection.instant(plan.found.end),
+            end_utc__gte=detection.instant(plan.found.start),
+        ).exists()
+        return [] if timed else sorted(ids)
 
     def _remove(self, trip: Trip) -> None:
         """A replaceable candidate nothing detects any more. Flight records linked to its legs
@@ -360,6 +392,7 @@ class Writer:
         trip: Trip | None,
         det: TripDetection | None,
         absorbed: list[Leg],
+        hosts: list[int] = (),
     ) -> Trip:
         from travel.flights.models import FlightLink
 
@@ -439,6 +472,8 @@ class Writer:
             updated_at=timezone.now(),
         )
         evidence = self.evidence(plan, len(absorbed), matched)
+        if hosts:
+            evidence["suggested_for"] = list(hosts)
         values = {
             "owner_id": self.owner_id,
             "kind": plan.found.kind,
@@ -534,6 +569,7 @@ class Writer:
                 point=Point(round(planned.lon, 6), round(planned.lat, 6), srid=4326),
                 google_place_id=planned.place_id[:255],
                 source=Place.Source.TIMELINE if planned.place_id else Place.Source.GEOCODED,
+                made_by_detection=True,
             )
             geocode.apply_reverse(place)
             if planned.place_id:
@@ -679,6 +715,53 @@ class Writer:
                 Trip.objects.filter(pk=trip.pk).update(needs_review=True)
                 self.summary.flagged += 1
             TripDetection.objects.filter(pk=det.pk).update(flagged_source_hash=new)
+
+
+def drop_unused_places(owner_id: int, ids: list[int] | None = None) -> int:
+    """Delete the owner's places that trip detection made and no stop uses any more (a
+    rejected, removed or rebuilt candidate's), D-250. Places the user or an import made are
+    never touched. A place a stop the caller can't see still uses (row-level security hides
+    it from the check) is kept: the foreign key refuses its delete, inside a savepoint."""
+    from django.db import IntegrityError, transaction
+
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT p.id FROM trips_place p
+             WHERE p.owner_id = %s AND p.made_by_detection
+               AND (%s::bigint[] IS NULL OR p.id = ANY(%s::bigint[]))
+               AND NOT EXISTS (SELECT 1 FROM trips_stop s WHERE s.place_id = p.id)
+            """,
+            [owner_id, ids, ids],
+        )
+        unused = [row[0] for row in cursor.fetchall()]
+    if not unused:
+        return 0
+    with connection.cursor() as cursor:
+        # Django's foreign keys are checked at commit; checking the stop's now, inside the
+        # savepoint, lets one refused delete roll back alone.
+        cursor.execute(
+            """
+            SELECT quote_ident(conname) FROM pg_constraint
+             WHERE conrelid = 'trips_stop'::regclass AND confrelid = 'trips_place'::regclass
+               AND contype = 'f'
+            """
+        )
+        names = ", ".join(row[0] for row in cursor.fetchall())
+    removed = 0
+    for pk in unused:
+        try:
+            with transaction.atomic(), connection.cursor() as cursor:
+                cursor.execute(f"SET CONSTRAINTS {names} IMMEDIATE")
+                removed += Place.objects.filter(
+                    pk=pk, owner_id=owner_id, made_by_detection=True
+                ).delete()[0]
+        except IntegrityError:
+            continue
+        finally:
+            with connection.cursor() as cursor:
+                cursor.execute(f"SET CONSTRAINTS {names} DEFERRED")
+    return removed
 
 
 def _leg_inside(plan: detection.Plan, leg: Leg) -> bool:

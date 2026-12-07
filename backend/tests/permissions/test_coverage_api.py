@@ -60,7 +60,35 @@ def test_api_bakeoff_shows_only_own_coverage(client, history, actor):
     )
     assert points == POINTS.get(actor, 0)
     assert body["summary"]["days_compared"] == (1 if actor in POINTS else 0)
-    assert body["summary"]["trip_comparison"] == "pending"
+    # Alice and Bob track but have no confirmed home; nobody else tracks (D-250).
+    expected = "no_home_reference" if actor in POINTS else "no_tracking"
+    assert body["summary"]["trip_comparison"] == expected
+
+
+@pytest.mark.parametrize("actor", [*ACTORS, "anon"])
+def test_api_trip_comparison_reads_only_own_history(client, history, actor):
+    if actor != "anon":
+        login(client, getattr(history, actor))
+    response = client.get(URL.replace("/bakeoff?", "/bakeoff/trips?"))
+    if actor == "anon":
+        assert response.status_code == 401
+        return
+    assert response.status_code == 200
+    body = response.json()
+    # Only Alice and Bob have self-hosted points (and no confirmed home, or no Google history):
+    # everyone else sees none of theirs.
+    if actor in POINTS:
+        assert body["status"] in ("no_google", "no_home_reference")
+    else:
+        assert body["status"] == "no_tracking"
+    assert body["rows"] == [] and body["boundary_minutes"] == 30
+    assert body["no_trip_missed"] is False
+
+
+def test_api_trip_comparison_range_is_checked(client, history):
+    login(client, history.alice)
+    response = client.get("/api/v1/history/bakeoff/trips?from=2026-01-01&to=2027-06-01")
+    assert response.status_code == 422
 
 
 @pytest.mark.parametrize("actor", ACTORS)
