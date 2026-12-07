@@ -25,6 +25,11 @@ const glyphGap = "https://tiles.openfreemap.org/fonts/Noto%20Sans%20Regular/6656
 page.on("console", (m) => { if (m.type() === "error" && m.location().url !== glyphGap) log.push(m.text()); });
 // Name the URL of any 404, since the console line alone doesn't say which request failed.
 page.on("response", (r) => { if (r.status() === 404 && r.url() !== glyphGap) log.push(`404 ${new URL(r.url()).pathname}`); });
+// And of a request that got no answer at all (the console line doesn't name it either).
+page.on("requestfailed", (r) => {
+  const reason = r.failure()?.errorText ?? "";
+  if (reason !== "net::ERR_ABORTED") log.push(`${reason} ${r.url().slice(0, 120)}`);
+});
 try {
 await page.goto(`${base}/app/`);
 // Production redirects straight to the provider (login wall); the dev server shows the SPA's link.
