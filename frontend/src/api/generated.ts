@@ -541,7 +541,8 @@ export interface VehicleDistanceOut {
   legs: number;
   /** the vehicle's nickname, else year make model */
   name: string;
-  vehicle_id: number;
+  /** null: vehicles the caller can't see, together; merged ones count as the vehicle they were merged into */
+  vehicle_id: number | null;
 }
 
 export interface YearDistanceOut {
@@ -1147,6 +1148,21 @@ export interface MapTripOut {
   title: string;
 }
 
+export interface MatchIn {
+  /** @maxLength 64 */
+  make?: string;
+  /** @maxLength 64 */
+  model?: string;
+  /** @maxLength 100 */
+  nickname?: string;
+  /**
+     * tested against each candidate
+     * @maxLength 8
+     */
+  plate_last4?: string;
+  year?: number | null;
+}
+
 export interface MeOut {
   display_name: string;
   email: string;
@@ -1191,12 +1207,12 @@ export interface MediaPatchIn {
 }
 
 export interface MergeIn {
-  /**
-     * two candidates to merge
-     * @minItems 2
-     * @maxItems 2
-     */
-  ids: number[];
+  /** the duplicate; it keeps `merged_into` */
+  source_id: number;
+  /** the vehicle that stays */
+  target_id: number;
+  /** replace the target's ownership history with the source's */
+  use_source_ownership?: boolean;
 }
 
 /**
@@ -1275,11 +1291,58 @@ export interface NotePatchIn {
   public_consent?: boolean | null;
 }
 
+export type OutsideOwnerKind = typeof OutsideOwnerKind[keyof typeof OutsideOwnerKind];
+
+
+export const OutsideOwnerKind = {
+  rental: 'rental',
+  friend: 'friend',
+  employer: 'employer',
+  dealer: 'dealer',
+  other: 'other',
+} as const;
+
 export interface OverlapOut {
   end: string | null;
   first_id: number;
   second_id: number;
   start: string | null;
+}
+
+export interface OwnerPersonRef {
+  display_name: string;
+  id: number;
+}
+
+export interface OwnershipIn {
+  outside_owner_kind?: OutsideOwnerKind | null;
+  /** @maxLength 150 */
+  outside_owner_name?: string;
+  /** a person the caller can see */
+  owner_person_id?: number | null;
+  valid_from?: string | null;
+  /** exclusive: the next owner's first day */
+  valid_to?: string | null;
+}
+
+export interface OwnershipOut {
+  outside_owner_kind: string;
+  /** a rental company, friend, dealer…; else '' */
+  outside_owner_name: string;
+  /** a family person, else null */
+  owner_person: OwnerPersonRef | null;
+  /** null: since before the records */
+  valid_from: string | null;
+  /** the day it changed hands (exclusive); null: still owned */
+  valid_to: string | null;
+}
+
+export interface OwnershipReplaceIn {
+  /**
+     * @minItems 1
+     * @maxItems 50
+     */
+  periods: OwnershipIn[];
 }
 
 export interface ParticipantIn {
@@ -1476,6 +1539,27 @@ export interface QueuedOut {
 export interface RefreshOut {
   days: number;
   rows: number;
+}
+
+export interface RentalIn {
+  /** @maxLength 32 */
+  color?: string;
+  /**
+     * @minLength 1
+     * @maxLength 150
+     */
+  company: string;
+  /** @maxLength 64 */
+  make?: string;
+  /** @maxLength 64 */
+  model?: string;
+  /** @maxLength 100 */
+  nickname?: string;
+  /** pick-up day */
+  valid_from?: string | null;
+  /** return day (exclusive) */
+  valid_to?: string | null;
+  year?: number | null;
 }
 
 export interface ReverseIn {
@@ -2276,6 +2360,109 @@ export interface ValidationOut {
   person_id: number | null;
 }
 
+export interface VehicleDetailOut {
+  /** the managing user; refused while legs use it */
+  can_delete: boolean;
+  /** the caller may edit, change owners and merge */
+  can_edit: boolean;
+  color: string;
+  /** who owns it today (or last), by name */
+  current_owner: string;
+  /** only its managing user and creator see it */
+  hidden: boolean;
+  id: number;
+  is_rental: boolean;
+  /** nickname, else year make model */
+  label: string;
+  make: string;
+  /** the caller is its managing user (sees plate and VIN) */
+  manages: boolean;
+  /** merged into this vehicle; open that one */
+  merged_into: number | null;
+  model: string;
+  nickname: string;
+  ownership: OwnershipOut[];
+  /** only for the managing user */
+  plate: string | null;
+  /** only for the managing user */
+  plate_last4: string | null;
+  trim: string;
+  /** only for the managing user */
+  vin: string | null;
+  year: number | null;
+}
+
+export interface VehicleIn {
+  /** @maxLength 32 */
+  color?: string;
+  hidden?: boolean;
+  is_rental?: boolean;
+  /** @maxLength 64 */
+  make?: string;
+  /** @maxLength 64 */
+  model?: string;
+  /** @maxLength 100 */
+  nickname?: string;
+  /** default: the caller's own person, open-ended */
+  ownership?: OwnershipIn[] | null;
+  /** @maxLength 16 */
+  plate?: string;
+  /**
+     * when only the end is known
+     * @maxLength 4
+     */
+  plate_last4?: string;
+  /** @maxLength 64 */
+  trim?: string;
+  /** @maxLength 17 */
+  vin?: string;
+  year?: number | null;
+}
+
+export interface VehicleOut {
+  /** the caller may edit, change owners and merge */
+  can_edit: boolean;
+  color: string;
+  /** who owns it today (or last), by name */
+  current_owner: string;
+  /** only its managing user and creator see it */
+  hidden: boolean;
+  id: number;
+  is_rental: boolean;
+  /** nickname, else year make model */
+  label: string;
+  make: string;
+  /** the caller is its managing user (sees plate and VIN) */
+  manages: boolean;
+  model: string;
+  nickname: string;
+  trim: string;
+  year: number | null;
+}
+
+export interface VehicleMatchOut {
+  /** null: no plate given; false also when no plate is on record */
+  plate_matches: boolean | null;
+  vehicle: VehicleOut;
+}
+
+/**
+ * Only the fields sent are changed. Plate and VIN only by the managing user.
+ */
+export interface VehiclePatchIn {
+  color?: string | null;
+  hidden?: boolean | null;
+  is_rental?: boolean | null;
+  make?: string | null;
+  model?: string | null;
+  nickname?: string | null;
+  plate?: string | null;
+  plate_last4?: string | null;
+  trim?: string | null;
+  vin?: string | null;
+  year?: number | null;
+}
+
 export type ListFlightRecordsParams = {
 status?: Status | null;
 import_batch?: number | null;
@@ -2610,6 +2797,27 @@ mode?: TravelMode[] | null;
  * minLon,minLat,maxLon,maxLat (WGS84; minLon > maxLon crosses the antimeridian): a current route, airport or stop inside
  */
 bbox?: string | null;
+};
+
+export type MatchVehiclesParams = {
+year?: number | null;
+/**
+ * @maxLength 64
+ */
+make?: string;
+/**
+ * @maxLength 64
+ */
+model?: string;
+/**
+ * @maxLength 100
+ */
+nickname?: string;
+/**
+ * tested against each candidate
+ * @maxLength 8
+ */
+plate_last4?: string;
 };
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
@@ -13900,4 +14108,844 @@ export const useCompleteUpload = <TError = unknown,
         TContext
       > => {
       return useMutation(getCompleteUploadMutationOptions(options), queryClient);
+    }
+
+export const getListVehiclesUrl = () => {
+
+
+
+
+  return `/api/v1/vehicles`
+}
+
+/**
+ * Vehicles the caller can see (hidden ones only by their managing user and creator),
+ * without merged duplicates.
+ * @summary List Vehicles
+ */
+export const listVehicles = async ( options?: Parameters<typeof apiFetch>[1]): Promise<VehicleOut[]> => {
+
+  return apiFetch<VehicleOut[]>(getListVehiclesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListVehiclesQueryKey = () => {
+    return [
+    `/api/v1/vehicles`
+    ] as const;
+    }
+
+
+export const getListVehiclesQueryOptions = <TData = Awaited<ReturnType<typeof listVehicles>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVehicles>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListVehiclesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listVehicles>>> = ({ signal }) => listVehicles({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listVehicles>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListVehiclesQueryResult = NonNullable<Awaited<ReturnType<typeof listVehicles>>>
+export type ListVehiclesQueryError = unknown
+
+
+export function useListVehicles<TData = Awaited<ReturnType<typeof listVehicles>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVehicles>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listVehicles>>,
+          TError,
+          Awaited<ReturnType<typeof listVehicles>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListVehicles<TData = Awaited<ReturnType<typeof listVehicles>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVehicles>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listVehicles>>,
+          TError,
+          Awaited<ReturnType<typeof listVehicles>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListVehicles<TData = Awaited<ReturnType<typeof listVehicles>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVehicles>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Vehicles
+ */
+
+export function useListVehicles<TData = Awaited<ReturnType<typeof listVehicles>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVehicles>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListVehiclesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateVehicleUrl = () => {
+
+
+
+
+  return `/api/v1/vehicles`
+}
+
+/**
+ * Admins and Members. A family member recorded as the current owner manages it.
+ * @summary Create Vehicle
+ */
+export const createVehicle = async (vehicleIn: VehicleIn, options?: Parameters<typeof apiFetch>[1]): Promise<VehicleDetailOut> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<VehicleDetailOut>(getCreateVehicleUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(vehicleIn)
+  }
+);}
+
+
+
+
+
+export const getCreateVehicleMutationKey = () => ['createVehicle'] as const;
+
+export const getCreateVehicleMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createVehicle>>, TError,CreateVehicleMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createVehicle>>, TError,CreateVehicleMutationVariables, TContext> => {
+
+const mutationKey = getCreateVehicleMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createVehicle>>, CreateVehicleMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createVehicle(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateVehicleMutationResult = NonNullable<Awaited<ReturnType<typeof createVehicle>>>
+    export type CreateVehicleMutationBody = VehicleIn
+    export type CreateVehicleMutationError = unknown
+    export type CreateVehicleMutationVariables = {data: VehicleIn}
+
+    /**
+ * @summary Create Vehicle
+ */
+export const useCreateVehicle = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createVehicle>>, TError,CreateVehicleMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createVehicle>>,
+        TError,
+        CreateVehicleMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateVehicleMutationOptions(options), queryClient);
+    }
+
+export const getMatchVehiclesUrl = (params?: MatchVehiclesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/vehicles/match?${stringifiedParams}` : `/api/v1/vehicles/match`
+}
+
+/**
+ * "Is it this one?": visible vehicles like the one described (make, model or nickname
+ * needed), best first. With `plate_last4`, each answers only whether its plate ends that
+ * way; a guess is tested against these candidates only, 20 guesses a day (429 after).
+ * @summary Match Vehicles
+ */
+export const matchVehicles = async (params?: MatchVehiclesParams, options?: Parameters<typeof apiFetch>[1]): Promise<VehicleMatchOut[]> => {
+
+  return apiFetch<VehicleMatchOut[]>(getMatchVehiclesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getMatchVehiclesQueryKey = (params?: MatchVehiclesParams,) => {
+    return [
+    `/api/v1/vehicles/match`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getMatchVehiclesQueryOptions = <TData = Awaited<ReturnType<typeof matchVehicles>>, TError = unknown>(params?: MatchVehiclesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof matchVehicles>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getMatchVehiclesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof matchVehicles>>> = ({ signal }) => matchVehicles(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof matchVehicles>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type MatchVehiclesQueryResult = NonNullable<Awaited<ReturnType<typeof matchVehicles>>>
+export type MatchVehiclesQueryError = unknown
+
+
+export function useMatchVehicles<TData = Awaited<ReturnType<typeof matchVehicles>>, TError = unknown>(
+ params: undefined |  MatchVehiclesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof matchVehicles>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof matchVehicles>>,
+          TError,
+          Awaited<ReturnType<typeof matchVehicles>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useMatchVehicles<TData = Awaited<ReturnType<typeof matchVehicles>>, TError = unknown>(
+ params?: MatchVehiclesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof matchVehicles>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof matchVehicles>>,
+          TError,
+          Awaited<ReturnType<typeof matchVehicles>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useMatchVehicles<TData = Awaited<ReturnType<typeof matchVehicles>>, TError = unknown>(
+ params?: MatchVehiclesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof matchVehicles>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Match Vehicles
+ */
+
+export function useMatchVehicles<TData = Awaited<ReturnType<typeof matchVehicles>>, TError = unknown>(
+ params?: MatchVehiclesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof matchVehicles>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getMatchVehiclesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getMergeVehiclesUrl = () => {
+
+
+
+
+  return `/api/v1/vehicles/merge`
+}
+
+/**
+ * Fold a duplicate into the vehicle that stays: every leg naming it moves (whoever's trip
+ * it is), it keeps `merged_into`, and the audit log records the merge. Both vehicles must be
+ * the caller's to manage.
+ * @summary Merge Vehicles
+ */
+export const mergeVehicles = async (mergeIn: MergeIn, options?: Parameters<typeof apiFetch>[1]): Promise<VehicleDetailOut> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<VehicleDetailOut>(getMergeVehiclesUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(mergeIn)
+  }
+);}
+
+
+
+
+
+export const getMergeVehiclesMutationKey = () => ['mergeVehicles'] as const;
+
+export const getMergeVehiclesMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof mergeVehicles>>, TError,MergeVehiclesMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof mergeVehicles>>, TError,MergeVehiclesMutationVariables, TContext> => {
+
+const mutationKey = getMergeVehiclesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof mergeVehicles>>, MergeVehiclesMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  mergeVehicles(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MergeVehiclesMutationResult = NonNullable<Awaited<ReturnType<typeof mergeVehicles>>>
+    export type MergeVehiclesMutationBody = MergeIn
+    export type MergeVehiclesMutationError = unknown
+    export type MergeVehiclesMutationVariables = {data: MergeIn}
+
+    /**
+ * @summary Merge Vehicles
+ */
+export const useMergeVehicles = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof mergeVehicles>>, TError,MergeVehiclesMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof mergeVehicles>>,
+        TError,
+        MergeVehiclesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getMergeVehiclesMutationOptions(options), queryClient);
+    }
+
+export const getCreateRentalUrl = () => {
+
+
+
+
+  return `/api/v1/vehicles/quick-rental`
+}
+
+/**
+ * A rental in one step: owned by the company for the dates given.
+ * @summary Create Rental
+ */
+export const createRental = async (rentalIn: RentalIn, options?: Parameters<typeof apiFetch>[1]): Promise<VehicleDetailOut> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<VehicleDetailOut>(getCreateRentalUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(rentalIn)
+  }
+);}
+
+
+
+
+
+export const getCreateRentalMutationKey = () => ['createRental'] as const;
+
+export const getCreateRentalMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createRental>>, TError,CreateRentalMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createRental>>, TError,CreateRentalMutationVariables, TContext> => {
+
+const mutationKey = getCreateRentalMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createRental>>, CreateRentalMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createRental(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateRentalMutationResult = NonNullable<Awaited<ReturnType<typeof createRental>>>
+    export type CreateRentalMutationBody = RentalIn
+    export type CreateRentalMutationError = unknown
+    export type CreateRentalMutationVariables = {data: RentalIn}
+
+    /**
+ * @summary Create Rental
+ */
+export const useCreateRental = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createRental>>, TError,CreateRentalMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createRental>>,
+        TError,
+        CreateRentalMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateRentalMutationOptions(options), queryClient);
+    }
+
+export const getDeleteVehicleUrl = (vehicleId: number,) => {
+
+
+
+
+  return `/api/v1/vehicles/${vehicleId}`
+}
+
+/**
+ * Only while no leg names it (409: merge or hide it instead).
+ * @summary Delete Vehicle
+ */
+export const deleteVehicle = async (vehicleId: number, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteVehicleUrl(vehicleId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteVehicleMutationKey = () => ['deleteVehicle'] as const;
+
+export const getDeleteVehicleMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteVehicle>>, TError,DeleteVehicleMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteVehicle>>, TError,DeleteVehicleMutationVariables, TContext> => {
+
+const mutationKey = getDeleteVehicleMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteVehicle>>, DeleteVehicleMutationVariables> = (props) => {
+          const {vehicleId} = props ?? {};
+
+          return  deleteVehicle(vehicleId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteVehicleMutationResult = NonNullable<Awaited<ReturnType<typeof deleteVehicle>>>
+
+    export type DeleteVehicleMutationError = unknown
+    export type DeleteVehicleMutationVariables = {vehicleId: number}
+
+    /**
+ * @summary Delete Vehicle
+ */
+export const useDeleteVehicle = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteVehicle>>, TError,DeleteVehicleMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteVehicle>>,
+        TError,
+        DeleteVehicleMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteVehicleMutationOptions(options), queryClient);
+    }
+
+export const getGetVehicleUrl = (vehicleId: number,) => {
+
+
+
+
+  return `/api/v1/vehicles/${vehicleId}`
+}
+
+/**
+ * @summary Get Vehicle
+ */
+export const getVehicle = async (vehicleId: number, options?: Parameters<typeof apiFetch>[1]): Promise<VehicleDetailOut> => {
+
+  return apiFetch<VehicleDetailOut>(getGetVehicleUrl(vehicleId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetVehicleQueryKey = (vehicleId: number,) => {
+    return [
+    `/api/v1/vehicles/${vehicleId}`
+    ] as const;
+    }
+
+
+export const getGetVehicleQueryOptions = <TData = Awaited<ReturnType<typeof getVehicle>>, TError = unknown>(vehicleId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVehicle>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetVehicleQueryKey(vehicleId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getVehicle>>> = ({ signal }) => getVehicle(vehicleId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: vehicleId !== null && vehicleId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getVehicle>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetVehicleQueryResult = NonNullable<Awaited<ReturnType<typeof getVehicle>>>
+export type GetVehicleQueryError = unknown
+
+
+export function useGetVehicle<TData = Awaited<ReturnType<typeof getVehicle>>, TError = unknown>(
+ vehicleId: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVehicle>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getVehicle>>,
+          TError,
+          Awaited<ReturnType<typeof getVehicle>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetVehicle<TData = Awaited<ReturnType<typeof getVehicle>>, TError = unknown>(
+ vehicleId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVehicle>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getVehicle>>,
+          TError,
+          Awaited<ReturnType<typeof getVehicle>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetVehicle<TData = Awaited<ReturnType<typeof getVehicle>>, TError = unknown>(
+ vehicleId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVehicle>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Vehicle
+ */
+
+export function useGetVehicle<TData = Awaited<ReturnType<typeof getVehicle>>, TError = unknown>(
+ vehicleId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVehicle>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetVehicleQueryOptions(vehicleId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateVehicleUrl = (vehicleId: number,) => {
+
+
+
+
+  return `/api/v1/vehicles/${vehicleId}`
+}
+
+/**
+ * @summary Update Vehicle
+ */
+export const updateVehicle = async (vehicleId: number,
+    vehiclePatchIn: VehiclePatchIn, options?: Parameters<typeof apiFetch>[1]): Promise<VehicleDetailOut> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<VehicleDetailOut>(getUpdateVehicleUrl(vehicleId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(vehiclePatchIn)
+  }
+);}
+
+
+
+
+
+export const getUpdateVehicleMutationKey = () => ['updateVehicle'] as const;
+
+export const getUpdateVehicleMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateVehicle>>, TError,UpdateVehicleMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateVehicle>>, TError,UpdateVehicleMutationVariables, TContext> => {
+
+const mutationKey = getUpdateVehicleMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateVehicle>>, UpdateVehicleMutationVariables> = (props) => {
+          const {vehicleId,data} = props ?? {};
+
+          return  updateVehicle(vehicleId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateVehicleMutationResult = NonNullable<Awaited<ReturnType<typeof updateVehicle>>>
+    export type UpdateVehicleMutationBody = VehiclePatchIn
+    export type UpdateVehicleMutationError = unknown
+    export type UpdateVehicleMutationVariables = {vehicleId: number;data: VehiclePatchIn}
+
+    /**
+ * @summary Update Vehicle
+ */
+export const useUpdateVehicle = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateVehicle>>, TError,UpdateVehicleMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateVehicle>>,
+        TError,
+        UpdateVehicleMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateVehicleMutationOptions(options), queryClient);
+    }
+
+export const getReplaceVehicleOwnershipUrl = (vehicleId: number,) => {
+
+
+
+
+  return `/api/v1/vehicles/${vehicleId}/ownership`
+}
+
+/**
+ * The whole history at once: exactly one owner at any time from the first period on (no
+ * overlap, no gap; the database checks it too). Recording a family member as today's owner
+ * hands the vehicle to them: from then on they manage it.
+ * @summary Replace Ownership
+ */
+export const replaceVehicleOwnership = async (vehicleId: number,
+    ownershipReplaceIn: OwnershipReplaceIn, options?: Parameters<typeof apiFetch>[1]): Promise<VehicleDetailOut> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<VehicleDetailOut>(getReplaceVehicleOwnershipUrl(vehicleId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(ownershipReplaceIn)
+  }
+);}
+
+
+
+
+
+export const getReplaceVehicleOwnershipMutationKey = () => ['replaceVehicleOwnership'] as const;
+
+export const getReplaceVehicleOwnershipMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof replaceVehicleOwnership>>, TError,ReplaceVehicleOwnershipMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof replaceVehicleOwnership>>, TError,ReplaceVehicleOwnershipMutationVariables, TContext> => {
+
+const mutationKey = getReplaceVehicleOwnershipMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof replaceVehicleOwnership>>, ReplaceVehicleOwnershipMutationVariables> = (props) => {
+          const {vehicleId,data} = props ?? {};
+
+          return  replaceVehicleOwnership(vehicleId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReplaceVehicleOwnershipMutationResult = NonNullable<Awaited<ReturnType<typeof replaceVehicleOwnership>>>
+    export type ReplaceVehicleOwnershipMutationBody = OwnershipReplaceIn
+    export type ReplaceVehicleOwnershipMutationError = unknown
+    export type ReplaceVehicleOwnershipMutationVariables = {vehicleId: number;data: OwnershipReplaceIn}
+
+    /**
+ * @summary Replace Ownership
+ */
+export const useReplaceVehicleOwnership = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof replaceVehicleOwnership>>, TError,ReplaceVehicleOwnershipMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof replaceVehicleOwnership>>,
+        TError,
+        ReplaceVehicleOwnershipMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReplaceVehicleOwnershipMutationOptions(options), queryClient);
     }

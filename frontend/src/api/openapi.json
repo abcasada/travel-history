@@ -4039,6 +4039,48 @@
         "title": "MapTripOut",
         "type": "object"
       },
+      "MatchIn": {
+        "properties": {
+          "make": {
+            "default": "",
+            "maxLength": 64,
+            "title": "Make",
+            "type": "string"
+          },
+          "model": {
+            "default": "",
+            "maxLength": 64,
+            "title": "Model",
+            "type": "string"
+          },
+          "nickname": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Nickname",
+            "type": "string"
+          },
+          "plate_last4": {
+            "default": "",
+            "description": "tested against each candidate",
+            "maxLength": 8,
+            "title": "Plate Last4",
+            "type": "string"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "title": "MatchIn",
+        "type": "object"
+      },
       "MeOut": {
         "properties": {
           "display_name": {
@@ -4287,19 +4329,26 @@
       },
       "MergeIn": {
         "properties": {
-          "ids": {
-            "description": "two candidates to merge",
-            "items": {
-              "type": "integer"
-            },
-            "maxItems": 2,
-            "minItems": 2,
-            "title": "Ids",
-            "type": "array"
+          "source_id": {
+            "description": "the duplicate; it keeps `merged_into`",
+            "title": "Source Id",
+            "type": "integer"
+          },
+          "target_id": {
+            "description": "the vehicle that stays",
+            "title": "Target Id",
+            "type": "integer"
+          },
+          "use_source_ownership": {
+            "default": false,
+            "description": "replace the target's ownership history with the source's",
+            "title": "Use Source Ownership",
+            "type": "boolean"
           }
         },
         "required": [
-          "ids"
+          "source_id",
+          "target_id"
         ],
         "title": "MergeIn",
         "type": "object"
@@ -4645,6 +4694,17 @@
         "title": "NotePatchIn",
         "type": "object"
       },
+      "OutsideOwnerKind": {
+        "enum": [
+          "rental",
+          "friend",
+          "employer",
+          "dealer",
+          "other"
+        ],
+        "title": "OutsideOwnerKind",
+        "type": "string"
+      },
       "OverlapOut": {
         "properties": {
           "end": {
@@ -4687,6 +4747,160 @@
           "end"
         ],
         "title": "OverlapOut",
+        "type": "object"
+      },
+      "OwnerPersonRef": {
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "display_name"
+        ],
+        "title": "OwnerPersonRef",
+        "type": "object"
+      },
+      "OwnershipIn": {
+        "properties": {
+          "outside_owner_kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OutsideOwnerKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outside_owner_name": {
+            "default": "",
+            "maxLength": 150,
+            "title": "Outside Owner Name",
+            "type": "string"
+          },
+          "owner_person_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "a person the caller can see",
+            "title": "Owner Person Id"
+          },
+          "valid_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid From"
+          },
+          "valid_to": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "exclusive: the next owner's first day",
+            "title": "Valid To"
+          }
+        },
+        "title": "OwnershipIn",
+        "type": "object"
+      },
+      "OwnershipOut": {
+        "properties": {
+          "outside_owner_kind": {
+            "title": "Outside Owner Kind",
+            "type": "string"
+          },
+          "outside_owner_name": {
+            "description": "a rental company, friend, dealer\u2026; else ''",
+            "title": "Outside Owner Name",
+            "type": "string"
+          },
+          "owner_person": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OwnerPersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "a family person, else null"
+          },
+          "valid_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: since before the records",
+            "title": "Valid From"
+          },
+          "valid_to": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the day it changed hands (exclusive); null: still owned",
+            "title": "Valid To"
+          }
+        },
+        "required": [
+          "owner_person",
+          "outside_owner_name",
+          "outside_owner_kind",
+          "valid_from",
+          "valid_to"
+        ],
+        "title": "OwnershipOut",
+        "type": "object"
+      },
+      "OwnershipReplaceIn": {
+        "properties": {
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/OwnershipIn"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Periods",
+            "type": "array"
+          }
+        },
+        "required": [
+          "periods"
+        ],
+        "title": "OwnershipReplaceIn",
         "type": "object"
       },
       "ParticipantIn": {
@@ -5402,6 +5616,82 @@
           "rows"
         ],
         "title": "RefreshOut",
+        "type": "object"
+      },
+      "RentalIn": {
+        "properties": {
+          "color": {
+            "default": "",
+            "maxLength": 32,
+            "title": "Color",
+            "type": "string"
+          },
+          "company": {
+            "maxLength": 150,
+            "minLength": 1,
+            "title": "Company",
+            "type": "string"
+          },
+          "make": {
+            "default": "",
+            "maxLength": 64,
+            "title": "Make",
+            "type": "string"
+          },
+          "model": {
+            "default": "",
+            "maxLength": 64,
+            "title": "Model",
+            "type": "string"
+          },
+          "nickname": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Nickname",
+            "type": "string"
+          },
+          "valid_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "pick-up day",
+            "title": "Valid From"
+          },
+          "valid_to": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "return day (exclusive)",
+            "title": "Valid To"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "company"
+        ],
+        "title": "RentalIn",
         "type": "object"
       },
       "ReverseIn": {
@@ -9375,6 +9665,157 @@
         "title": "ValidationOut",
         "type": "object"
       },
+      "VehicleDetailOut": {
+        "properties": {
+          "can_delete": {
+            "description": "the managing user; refused while legs use it",
+            "title": "Can Delete",
+            "type": "boolean"
+          },
+          "can_edit": {
+            "description": "the caller may edit, change owners and merge",
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "color": {
+            "title": "Color",
+            "type": "string"
+          },
+          "current_owner": {
+            "description": "who owns it today (or last), by name",
+            "title": "Current Owner",
+            "type": "string"
+          },
+          "hidden": {
+            "description": "only its managing user and creator see it",
+            "title": "Hidden",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_rental": {
+            "title": "Is Rental",
+            "type": "boolean"
+          },
+          "label": {
+            "description": "nickname, else year make model",
+            "title": "Label",
+            "type": "string"
+          },
+          "make": {
+            "title": "Make",
+            "type": "string"
+          },
+          "manages": {
+            "description": "the caller is its managing user (sees plate and VIN)",
+            "title": "Manages",
+            "type": "boolean"
+          },
+          "merged_into": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "merged into this vehicle; open that one",
+            "title": "Merged Into"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "nickname": {
+            "title": "Nickname",
+            "type": "string"
+          },
+          "ownership": {
+            "items": {
+              "$ref": "#/components/schemas/OwnershipOut"
+            },
+            "title": "Ownership",
+            "type": "array"
+          },
+          "plate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "only for the managing user",
+            "title": "Plate"
+          },
+          "plate_last4": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "only for the managing user",
+            "title": "Plate Last4"
+          },
+          "trim": {
+            "title": "Trim",
+            "type": "string"
+          },
+          "vin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "only for the managing user",
+            "title": "Vin"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "nickname",
+          "year",
+          "make",
+          "model",
+          "trim",
+          "color",
+          "hidden",
+          "is_rental",
+          "current_owner",
+          "can_edit",
+          "manages",
+          "can_delete",
+          "merged_into",
+          "ownership",
+          "plate",
+          "plate_last4",
+          "vin"
+        ],
+        "title": "VehicleDetailOut",
+        "type": "object"
+      },
       "VehicleDistanceOut": {
         "properties": {
           "distance_m": {
@@ -9391,8 +9832,16 @@
             "type": "string"
           },
           "vehicle_id": {
-            "title": "Vehicle Id",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: vehicles the caller can't see, together; merged ones count as the vehicle they were merged into",
+            "title": "Vehicle Id"
           }
         },
         "required": [
@@ -9402,6 +9851,344 @@
           "legs"
         ],
         "title": "VehicleDistanceOut",
+        "type": "object"
+      },
+      "VehicleIn": {
+        "properties": {
+          "color": {
+            "default": "",
+            "maxLength": 32,
+            "title": "Color",
+            "type": "string"
+          },
+          "hidden": {
+            "default": false,
+            "title": "Hidden",
+            "type": "boolean"
+          },
+          "is_rental": {
+            "default": false,
+            "title": "Is Rental",
+            "type": "boolean"
+          },
+          "make": {
+            "default": "",
+            "maxLength": 64,
+            "title": "Make",
+            "type": "string"
+          },
+          "model": {
+            "default": "",
+            "maxLength": 64,
+            "title": "Model",
+            "type": "string"
+          },
+          "nickname": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Nickname",
+            "type": "string"
+          },
+          "ownership": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/OwnershipIn"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "default: the caller's own person, open-ended",
+            "title": "Ownership"
+          },
+          "plate": {
+            "default": "",
+            "maxLength": 16,
+            "title": "Plate",
+            "type": "string"
+          },
+          "plate_last4": {
+            "default": "",
+            "description": "when only the end is known",
+            "maxLength": 4,
+            "title": "Plate Last4",
+            "type": "string"
+          },
+          "trim": {
+            "default": "",
+            "maxLength": 64,
+            "title": "Trim",
+            "type": "string"
+          },
+          "vin": {
+            "default": "",
+            "maxLength": 17,
+            "title": "Vin",
+            "type": "string"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "title": "VehicleIn",
+        "type": "object"
+      },
+      "VehicleMatchOut": {
+        "properties": {
+          "plate_matches": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: no plate given; false also when no plate is on record",
+            "title": "Plate Matches"
+          },
+          "vehicle": {
+            "$ref": "#/components/schemas/VehicleOut"
+          }
+        },
+        "required": [
+          "vehicle",
+          "plate_matches"
+        ],
+        "title": "VehicleMatchOut",
+        "type": "object"
+      },
+      "VehicleOut": {
+        "properties": {
+          "can_edit": {
+            "description": "the caller may edit, change owners and merge",
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "color": {
+            "title": "Color",
+            "type": "string"
+          },
+          "current_owner": {
+            "description": "who owns it today (or last), by name",
+            "title": "Current Owner",
+            "type": "string"
+          },
+          "hidden": {
+            "description": "only its managing user and creator see it",
+            "title": "Hidden",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_rental": {
+            "title": "Is Rental",
+            "type": "boolean"
+          },
+          "label": {
+            "description": "nickname, else year make model",
+            "title": "Label",
+            "type": "string"
+          },
+          "make": {
+            "title": "Make",
+            "type": "string"
+          },
+          "manages": {
+            "description": "the caller is its managing user (sees plate and VIN)",
+            "title": "Manages",
+            "type": "boolean"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "nickname": {
+            "title": "Nickname",
+            "type": "string"
+          },
+          "trim": {
+            "title": "Trim",
+            "type": "string"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "nickname",
+          "year",
+          "make",
+          "model",
+          "trim",
+          "color",
+          "hidden",
+          "is_rental",
+          "current_owner",
+          "can_edit",
+          "manages"
+        ],
+        "title": "VehicleOut",
+        "type": "object"
+      },
+      "VehiclePatchIn": {
+        "description": "Only the fields sent are changed. Plate and VIN only by the managing user.",
+        "properties": {
+          "color": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color"
+          },
+          "hidden": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hidden"
+          },
+          "is_rental": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Rental"
+          },
+          "make": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Make"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "nickname": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nickname"
+          },
+          "plate": {
+            "anyOf": [
+              {
+                "maxLength": 16,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate"
+          },
+          "plate_last4": {
+            "anyOf": [
+              {
+                "maxLength": 4,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate Last4"
+          },
+          "trim": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trim"
+          },
+          "vin": {
+            "anyOf": [
+              {
+                "maxLength": 17,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vin"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "title": "VehiclePatchIn",
         "type": "object"
       },
       "VehicleRef": {
@@ -15573,6 +16360,431 @@
         "summary": "Complete Upload",
         "tags": [
           "imports"
+        ]
+      }
+    },
+    "/api/v1/vehicles": {
+      "get": {
+        "description": "Vehicles the caller can see (hidden ones only by their managing user and creator),\nwithout merged duplicates.",
+        "operationId": "listVehicles",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/VehicleOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "List Vehicles",
+        "tags": [
+          "vehicles"
+        ]
+      },
+      "post": {
+        "description": "Admins and Members. A family member recorded as the current owner manages it.",
+        "operationId": "createVehicle",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VehicleIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleDetailOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Create Vehicle",
+        "tags": [
+          "vehicles"
+        ]
+      }
+    },
+    "/api/v1/vehicles/match": {
+      "get": {
+        "description": "\"Is it this one?\": visible vehicles like the one described (make, model or nickname\nneeded), best first. With `plate_last4`, each answers only whether its plate ends that\nway; a guess is tested against these candidates only, 20 guesses a day (429 after).",
+        "operationId": "matchVehicles",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "year",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Year"
+            }
+          },
+          {
+            "in": "query",
+            "name": "make",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 64,
+              "title": "Make",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "model",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 64,
+              "title": "Model",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "nickname",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 100,
+              "title": "Nickname",
+              "type": "string"
+            }
+          },
+          {
+            "description": "tested against each candidate",
+            "in": "query",
+            "name": "plate_last4",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "tested against each candidate",
+              "maxLength": 8,
+              "title": "Plate Last4",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/VehicleMatchOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Match Vehicles",
+        "tags": [
+          "vehicles"
+        ]
+      }
+    },
+    "/api/v1/vehicles/merge": {
+      "post": {
+        "description": "Fold a duplicate into the vehicle that stays: every leg naming it moves (whoever's trip\nit is), it keeps `merged_into`, and the audit log records the merge. Both vehicles must be\nthe caller's to manage.",
+        "operationId": "mergeVehicles",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleDetailOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Merge Vehicles",
+        "tags": [
+          "vehicles"
+        ]
+      }
+    },
+    "/api/v1/vehicles/quick-rental": {
+      "post": {
+        "description": "A rental in one step: owned by the company for the dates given.",
+        "operationId": "createRental",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RentalIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleDetailOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Create Rental",
+        "tags": [
+          "vehicles"
+        ]
+      }
+    },
+    "/api/v1/vehicles/{vehicle_id}": {
+      "delete": {
+        "description": "Only while no leg names it (409: merge or hide it instead).",
+        "operationId": "deleteVehicle",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "vehicle_id",
+            "required": true,
+            "schema": {
+              "title": "Vehicle Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Delete Vehicle",
+        "tags": [
+          "vehicles"
+        ]
+      },
+      "get": {
+        "operationId": "getVehicle",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "vehicle_id",
+            "required": true,
+            "schema": {
+              "title": "Vehicle Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleDetailOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Get Vehicle",
+        "tags": [
+          "vehicles"
+        ]
+      },
+      "patch": {
+        "operationId": "updateVehicle",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "vehicle_id",
+            "required": true,
+            "schema": {
+              "title": "Vehicle Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VehiclePatchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleDetailOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Update Vehicle",
+        "tags": [
+          "vehicles"
+        ]
+      }
+    },
+    "/api/v1/vehicles/{vehicle_id}/ownership": {
+      "put": {
+        "description": "The whole history at once: exactly one owner at any time from the first period on (no\noverlap, no gap; the database checks it too). Recording a family member as today's owner\nhands the vehicle to them: from then on they manage it.",
+        "operationId": "replaceVehicleOwnership",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "vehicle_id",
+            "required": true,
+            "schema": {
+              "title": "Vehicle Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnershipReplaceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleDetailOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Replace Ownership",
+        "tags": [
+          "vehicles"
         ]
       }
     }

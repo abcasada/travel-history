@@ -67,10 +67,10 @@ BEGIN
   INSERT INTO vehicles_vehicleownership
     (vehicle_id, owner_person_id, outside_owner_name, outside_owner_kind, valid_from, valid_to,
      created_by_id, created_at)
-  SELECT v, nullif(e->>'owner_person_id', '')::bigint, coalesce(e->>'outside_owner_name', ''),
-         coalesce(e->>'outside_owner_kind', ''), nullif(e->>'valid_from', '')::date,
-         nullif(e->>'valid_to', '')::date, app.user_id(), now()
-    FROM jsonb_array_elements(periods) AS e;
+  SELECT v, nullif(x->>'owner_person_id', '')::bigint, coalesce(x->>'outside_owner_name', ''),
+         coalesce(x->>'outside_owner_kind', ''), nullif(x->>'valid_from', '')::date,
+         nullif(x->>'valid_to', '')::date, app.user_id(), now()
+    FROM jsonb_array_elements(periods) AS p(x);
 END $$;
 
 CREATE FUNCTION app.merge_vehicle(source bigint, target bigint, use_source_ownership boolean)
