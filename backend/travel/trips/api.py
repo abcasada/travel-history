@@ -29,7 +29,7 @@ from travel.media.models import Media
 from travel.routing import services as routing
 from travel.vehicles.models import Vehicle
 
-from . import review_api, route_edits, route_versions, services
+from . import map_matching, review_api, route_edits, route_versions, services
 from .models import (
     CabinClass,
     Leg,
@@ -312,7 +312,9 @@ class RouteOut(Schema):
     is_current: bool
     sources: list[dict[str, Any]] = Field(
         description="hand-edited versions: per source {source: proposal|version|drawn, engine, "
-        "points, verified}"
+        "points, verified}; map-matched: one {source: history, engine, points, thinned, "
+        "matched_points, windows, verified, gaps: [{after_point, before_point, reason, "
+        "length_m}]} (gaps: stretches kept as GPS straight segments)"
     )
 
 
@@ -376,6 +378,32 @@ class EditedRouteIn(Schema):
 class ExpiredPiecesOut(Schema):
     detail: str
     expired: list[int] = Field(description="positions in `pieces` whose proposal expired")
+
+
+class MapMatchOut(Schema):
+    """One attempt to match the leg to roads (routing.md §13.3, D-270)."""
+
+    id: int
+    status: str = Field(description="queued | matched | failed")
+    reason: str = Field(
+        description="when failed: no_points | outside_coverage | no_match | unavailable | "
+        "superseded | not_eligible"
+    )
+    trigger: str = Field(description="confirm | manual | backfill")
+    route_id: int | None = Field(description="the map_matched version it made")
+    stats: dict[str, Any] = Field(
+        description="counts: points, thinned, matched_points, requests, windows, gaps, seconds"
+    )
+    created_at: dt.datetime
+    finished_at: dt.datetime | None
+
+
+class MapMatchStateOut(Schema):
+    can_request: bool = Field(
+        description="the caller may ask to match this leg: its points owner (the trip owner, "
+        "or a contributed leg's author), a drive or bus leg with start and end times"
+    )
+    latest: MapMatchOut | None = Field(description="the caller's newest attempt, if any")
 
 
 class RouteDetailOut(RouteOut):
@@ -1459,6 +1487,66 @@ def save_edited_route(request, leg_id: int, payload: EditedRouteIn):
     except TripError as error:
         _fail(error)
     return Status(201, get_route(request, route.pk))
+
+
+def _map_match_row(attempt) -> dict:
+    return {
+        field: getattr(attempt, field)
+        for field in (
+            "id",
+            "status",
+            "reason",
+            "trigger",
+            "route_id",
+            "stats",
+            "created_at",
+            "finished_at",
+        )
+    }
+
+
+def _map_match_state(request, leg: Leg) -> dict:
+    latest = map_matching.latest(leg) if policy.is_family(request.user) else None
+    return {
+        "can_request": map_matching.ineligible_reason(leg) is None
+        and policy.can_request_map_match(request.user, leg),
+        "latest": _map_match_row(latest) if latest else None,
+    }
+
+
+@router.get(
+    "/legs/{leg_id}/routes/match", response=MapMatchStateOut, operation_id="getLegMapMatch"
+)
+def get_leg_map_match(request, leg_id: int):
+    """Whether the caller may match this leg to roads, and their newest attempt."""
+    return _map_match_state(request, _leg(request, leg_id))
+
+
+@router.post(
+    "/legs/{leg_id}/routes/match",
+    response={202: MapMatchStateOut},
+    operation_id="matchLegToRoads",
+)
+def match_leg_to_roads(request, leg_id: int):
+    """Match to roads: queue matching the leg's points owner's location history in the
+    leg's time to roads with the self-hosted Valhalla. A match saves a new frozen version of
+    kind `map_matched` and makes it current (the earlier versions stay, rule 5); a failure
+    leaves the route as it was and says why. Only the points owner may ask (403); 422 for
+    a leg that isn't drive or bus or lacks times; 409 while a match is queued or when the
+    current version is already map-matched."""
+    leg = _leg(request, leg_id)
+    if not policy.can_request_map_match(request.user, leg):
+        raise HttpError(403, "only the person whose location history covers this leg can match it")
+    reason = map_matching.ineligible_reason(leg)
+    if reason:
+        raise HttpError(422, reason)
+    if leg.current_route_id and leg.current_route.kind == Route.Kind.MAP_MATCHED:
+        raise HttpError(409, "the current route is already matched to roads")
+    try:
+        map_matching.request(request.user, leg)
+    except map_matching.AlreadyQueued:
+        raise HttpError(409, "a match for this leg is already queued") from None
+    return Status(202, _map_match_state(request, leg))
 
 
 @router.get("/routes/{route_id}", response=RouteDetailOut, operation_id="getRoute")

@@ -153,10 +153,14 @@ def source_hash(owner_id: int, lo: dt.datetime, hi: dt.datetime) -> str:
 
 
 def after_confirm(trip: Trip) -> None:
-    """Called when the owner confirms a candidate (`candidates.confirm`). Item 24 queues map
-    matching here for the trip's `MAP_MATCH_MODES` legs whose current route is still the GPS
-    line detection made (`Route.Kind.GPS`); each match is a new frozen `map_matched` version
-    (rule 5). Nothing to do until then."""
+    """Called when the owner confirms a candidate (`candidates.confirm`): queue map matching
+    (item 24, D-270) for the trip's `MAP_MATCH_MODES` legs whose current route is still the GPS
+    line detection made (`Route.Kind.GPS`); each match becomes a new frozen `map_matched`
+    version (rule 5). Runs in the confirming request, as the owner, outside the `detection`
+    context; the matching itself runs in the worker."""
+    from .map_matching import queue_after_confirm
+
+    queue_after_confirm(trip)
 
 
 # --- The run -----------------------------------------------------------------------------------

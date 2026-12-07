@@ -122,6 +122,15 @@ REGISTRY: dict[str, UserJob] = {
             body="travel.media.sweep.sweep_owner",
             cron="29 3 * * *",
         ),
+        # Map matching (routing.md §13.3, D-270): queue a bounded number of the user's confirmed
+        # trips' drive and bus legs still on their GPS line (matching runs one leg at a time in
+        # the worker). After trip detection (04:07) and coverage reports (04:37).
+        UserJob(
+            "map_matching",
+            RAW_HISTORY_ROLES,
+            body="travel.trips.map_matching.backfill",
+            cron="57 4 * * *",
+        ),
         UserJob(
             "public_snapshots",
             (Role.ADMIN.value, Role.MEMBER.value),

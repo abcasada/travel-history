@@ -70,9 +70,13 @@ def save_route_version(
     produced_at: dt.datetime,
     note: str = "",
     sources: list[dict[str, Any]] | None = None,
+    source_time_range=None,
+    in_app: bool = True,
 ) -> Route:
     """Insert version n+1 of the leg's route and make it current. The caller has checked
-    `policy.can_save_route_version`; RLS (`route_insert`, `leg_update`) checks it again."""
+    `policy.can_save_route_version`; RLS (`route_insert`, `leg_update`) checks it again.
+    `in_app=False` for versions the app made on its own (map matching): they don't count as the
+    owner's edit of the trip."""
     if leg.mode not in ROAD_MODES:
         raise invalid("only drive, bus and other legs take a road route")
     geom = _line(coordinates)
@@ -96,6 +100,7 @@ def save_route_version(
             created_by=user,
             length_m=_length_m(geom),
             note=note,
+            source_time_range=source_time_range,
         )
         zooms = list(SIMPLIFY_TOLERANCES)
         with connection.cursor() as cursor:
@@ -107,5 +112,5 @@ def save_route_version(
         leg.distance_m = route.length_m
         leg.save(update_fields=["current_route", "distance_m", "updated_at"])
     if not leg.is_contribution:
-        touch(leg.trip)
+        touch(leg.trip, in_app=in_app)
     return route

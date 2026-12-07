@@ -611,3 +611,60 @@ class TripSheetLink(models.Model):
 
     def __str__(self) -> str:
         return f"sheet key {self.key!r} -> trip {self.trip_id}"
+
+
+class MapMatch(models.Model):
+    """One attempt to match a drive leg to roads (routing.md §13.3, D-270). The match runs over
+    the raw points of the leg's *points owner* (the trip owner for a core leg, the author for a
+    contributed one) and only as them, so attempts are theirs alone, like the history behind
+    them. A success inserts a new frozen `map_matched` route version (rule 5); a failure leaves
+    the route as it was and records why."""
+
+    class Status(models.TextChoices):
+        QUEUED = "queued", "Queued"
+        MATCHED = "matched", "Matched"
+        FAILED = "failed", "Failed"
+
+    class Reason(models.TextChoices):
+        NONE = "", "—"
+        NO_POINTS = "no_points", "Too few location points in the leg's time"
+        OUTSIDE_COVERAGE = "outside_coverage", "Outside the road data"
+        NO_MATCH = "no_match", "No road matched"
+        UNAVAILABLE = "unavailable", "Road matching unavailable"
+        SUPERSEDED = "superseded", "The route changed meanwhile"
+        NOT_ELIGIBLE = "not_eligible", "The leg can no longer be matched"
+
+    class Trigger(models.TextChoices):
+        CONFIRM = "confirm", "Trip confirmed"
+        MANUAL = "manual", "Match to roads"
+        BACKFILL = "backfill", "Nightly backfill"
+
+    leg = models.ForeignKey(Leg, on_delete=models.DB_CASCADE, related_name="+")
+    owner = models.ForeignKey(User, on_delete=models.DB_CASCADE, related_name="+")
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.QUEUED)
+    reason = models.CharField(max_length=32, choices=Reason.choices, blank=True, default="")
+    trigger = models.CharField(max_length=16, choices=Trigger.choices)
+    # The version the match started from, and the one it made.
+    source_route = models.ForeignKey(
+        Route, null=True, blank=True, on_delete=models.DB_SET_NULL, related_name="+"
+    )
+    route = models.ForeignKey(
+        Route, null=True, blank=True, on_delete=models.DB_SET_NULL, related_name="+"
+    )
+    coverage = models.CharField(max_length=64, blank=True)  # VALHALLA_COVERAGE at the time
+    # Counts only (points, thinned, matched, requests, windows, gaps, seconds): no positions.
+    stats = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["leg", "-created_at"], name="mapmatch_leg_idx")]
+        constraints = [
+            # At most one waiting match per leg.
+            models.UniqueConstraint(
+                fields=["leg"], condition=Q(status="queued"), name="mapmatch_one_queued"
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"map match leg={self.leg_id} {self.status}"

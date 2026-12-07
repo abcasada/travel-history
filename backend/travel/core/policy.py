@@ -217,6 +217,19 @@ def can_save_route_version(user, leg: Leg) -> bool:
     return is_family(user) and can_edit_leg(user, leg)
 
 
+def leg_points_owner_id(leg: Leg) -> int:
+    """Whose raw history describes this leg: the author of a contributed leg, else the trip
+    owner (SQL: `app.leg_points_owner`)."""
+    return leg.author_id if leg.is_contribution else leg.trip.owner_id
+
+
+def can_request_map_match(user, leg: Leg) -> bool:
+    """Matching a leg to roads (routing.md §13.3, D-270) reads its points owner's raw history
+    and saves a new route version: only that owner, while they may edit the leg (RLS
+    `trips_mapmatch` own_all, `route_insert`)."""
+    return can_save_route_version(user, leg) and user.pk == leg_points_owner_id(leg)
+
+
 def can_delete_leg(user, leg: Leg) -> bool:
     """As editing (a contributor's leg by its author while they may still contribute; core
     legs by core editors), plus the trip owner for a leg whose author left the trip (Q-16)."""
