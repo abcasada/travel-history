@@ -120,7 +120,12 @@ case "$cmd" in
     ;;
   npm)      node_run npm "$@" ;;
   e2e)
-    # Headless Chrome (host network: containers can't reach the host's LAN address otherwise).
+    # Headless Chrome. On a localhost stack (every lane) it runs in its own network namespace on
+    # the stack's egress network, with e2e/forward.mjs serving the published 127.0.0.1 ports
+    # there: on the host network, Chrome fails every request in flight with ERR_NETWORK_CHANGED
+    # whenever any container starts or stops, so parallel lanes broke each other's runs (item
+    # 43f). A stack reached by its LAN address keeps the host network (containers can't reach
+    # the host's LAN address).
     # --recheck: the hourly re-check redirect instead of the smoke test (e2e/recheck.mjs, D-120).
     script=smoke.mjs
     if [ "${1:-}" = --recheck ]; then script=recheck.mjs; shift; fi
@@ -135,13 +140,32 @@ case "$cmd" in
     mkdir -p e2e/out
     [ -d e2e/node_modules ] || docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
       -v "$PWD/e2e:/w" -w /w node:24.22.0-trixie-slim@sha256:a6155384446670e9719bdc4fd0ebe4d4b29fb32a8d6aa523da3547a6cfbcf22c npm ci --no-audit --no-fund
-    docker rm -f "$chrome" >/dev/null 2>&1 || true  # a previous run's container may still be going away
-    docker run -d --rm --name "$chrome" --network host --shm-size=1g zenika/alpine-chrome:124 \
+    fwd="$chrome-fwd"
+    node_image=node:24.22.0-trixie-slim@sha256:a6155384446670e9719bdc4fd0ebe4d4b29fb32a8d6aa523da3547a6cfbcf22c
+    # a previous run's containers may still be going away
+    docker rm -f "$fwd" "$chrome" >/dev/null 2>&1 || true
+    browser_net=host
+    case "$(env_value TRAVEL_DEV_HOST)" in
+      localhost|127.0.0.1) browser_net="${DEV_PROJECT}_egress" ;;
+    esac
+    docker run -d --rm --name "$chrome" --network "$browser_net" --shm-size=1g zenika/alpine-chrome:124 \
       --no-sandbox --remote-debugging-address=127.0.0.1 --remote-debugging-port="$cdp" \
       --use-gl=swiftshader --enable-unsafe-swiftshader about:blank >/dev/null
-    trap 'docker rm -f "$chrome" >/dev/null' EXIT  # rm -f returns only once the name is free
+    trap 'docker rm -f "$fwd" "$chrome" >/dev/null 2>&1' EXIT  # rm -f returns only once the names are free
+    # The test scripts share the browser's network namespace (CDP listens on its 127.0.0.1).
+    export E2E_RUNNER_NET=host
+    if [ "$browser_net" != host ]; then
+      E2E_RUNNER_NET="container:$chrome"
+      web_port="$(env_value TRAVEL_WEB_PORT)"; web_port="${web_port:-8780}"
+      mail_port="$(env_value TRAVEL_MAIL_PORT)"; mail_port="${mail_port:-8782}"
+      # The same ports as on the host; web + 6 is scripts/e2e-pwa.sh's production-build server.
+      docker run -d --rm --name "$fwd" --network "$E2E_RUNNER_NET" --user "$(id -u):$(id -g)" \
+        -v "$PWD/e2e:/w:ro" -w /w "$node_image" node forward.mjs \
+        "${vite:-5173}=frontend:5173" "$web_port=web:8000" "$oidc_port=oidc:8080" \
+        "$mail_port=mail:8025" "$((web_port + 6))=travel-e2e-spa${LANE_ITEM:+-$LANE_ITEM}:8000" >/dev/null
+    fi
     sleep 3
-    docker run --rm --network host --user "$(id -u):$(id -g)" -e HOME=/tmp \
+    docker run --rm --network "$E2E_RUNNER_NET" --user "$(id -u):$(id -g)" -e HOME=/tmp \
       -e CDP_PORT="$cdp" -e OIDC_PORT="$oidc_port" \
       -e RECHECK_SECONDS="$(env_value OIDC_SESSION_RECHECK_SECONDS)" \
       -v "$PWD/e2e:/w" -w /w node:24.22.0-trixie-slim@sha256:a6155384446670e9719bdc4fd0ebe4d4b29fb32a8d6aa523da3547a6cfbcf22c node "$script" "$base" && status=0 || status=$?

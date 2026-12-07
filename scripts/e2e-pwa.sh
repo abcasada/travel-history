@@ -29,6 +29,7 @@ dev_compose run -d --rm --no-deps --name "$name" -p "127.0.0.1:$port:8000" \
 
 echo "PWA check: http://localhost:$port/app/"
 # localhost, not 127.0.0.1: the session cookie and the mock provider's issuer use that name.
-docker run --rm --network host --user "$(id -u):$(id -g)" -e HOME=/tmp \
+# In the browser's network namespace when ./dev e2e isolated it (E2E_RUNNER_NET, item 43f).
+docker run --rm --network "${E2E_RUNNER_NET:-host}" --user "$(id -u):$(id -g)" -e HOME=/tmp \
   -e CDP_PORT="$cdp" -e OIDC_PORT="$oidc_port" \
   -v "$REPO_ROOT/e2e:/w" -w /w "$node_image" node pwa.mjs "http://localhost:$port"

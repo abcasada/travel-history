@@ -158,7 +158,7 @@ cmd_rm() {
   fi
 
   lane_compose "$path" "$project" down -v --remove-orphans
-  docker rm -f "travel-e2e-chrome-$item" >/dev/null 2>&1 || true
+  docker rm -f "travel-e2e-chrome-$item" "travel-e2e-chrome-$item-fwd" >/dev/null 2>&1 || true
   local img
   while IFS= read -r img; do
     docker image rm "$img" >/dev/null 2>&1 || true
