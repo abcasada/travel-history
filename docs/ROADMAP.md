@@ -160,7 +160,7 @@ Tiers: [M] builder-medium, [H] builder-high, [X] builder-xhigh, [R] reviewer-xhi
     - Status: done (2026-12-06; D-200; trips 0010 + flights 0005 applied in dev; nothing detected in dev until a home period is confirmed)
 19. **[H] T20:** the review queue.
     - Footprint: fe:review (new), `trips` (review actions) (?). Flags: api (?).
-    - Status: in progress (2026-12-06, lane 2)
+    - Status: done (2026-12-07; D-230; /review; undo and "apply the sheet version" not built)
 20. **[H] T19 session 1:** catalog UI architecture plus `docs/design/frontend-patterns.md`.
     - Status: done (2026-11-19)
 21. **[M] The rest of T19,** following the patterns doc (2 dispatches, frontend-patterns.md §8).
@@ -173,7 +173,7 @@ Tiers: [M] builder-medium, [H] builder-high, [X] builder-xhigh, [R] reviewer-xhi
     - **→ Review pause B:** the desktop catalog UI, once 21, 27 and 40e are done (Adam reviews in production).
 22. **[M] T20 polish,** plus the T10 trip comparison.
     - Footprint: `history` and `trips` (detection tuning), fe:review, fe:history (trip comparison on the bake-off page). Flags: api (?).
-    - Status: todo
+    - Status: in progress (2026-12-07, lane 2)
 23. **[H] T21:** vehicles.
     - Footprint: `vehicles`, `core.policy`, fe:vehicles (new), fe:trips (leg vehicle picker). Flags: migrations, api.
     - Status: in progress (2026-12-07, lane 1)
@@ -638,3 +638,4 @@ Nature: mech = mechanical, mod = moderate, hard. Size is S/M/L/XL with approxima
 - 2026-12-06: item 29 done and verified in lane 1, merged (`./dev test-quick` 3185 passed; frontend 336/337 with one MobileShell flake, 337/337 on rerun; e2e green in the lane). D-210. Added 43f [M] for that flake and the e2e map wait. Lane 1 takes 31 (23 overlaps 18's core.policy).
 - 2026-12-06: item 18 done and verified in lane 2, merged (`./dev test-quick` 3272 + 337 passed in the main checkout; the orchestrator regenerated openapi.json and the client mid-rebase onto 29; final schema re-exported identical). D-200. Lane 2 takes 19.
 - 2026-12-07: item 31 done and verified in lane 1, merged (`./dev test-quick` 3539 + 348 passed in the main checkout; e2e green in the lane on a rerun after the known 43f map-wait flake). D-220. The orchestrator merged the photo_sweep and trip_detection job registrations and the api.md rows at the rebase; OpenAPI and client regenerated identical. Lane 1 takes 23 (22 overlaps 19's fe:review).
+- 2026-12-07: item 19 done and verified in lane 2, merged (`./dev test-quick` 3540 + 377 passed in the main checkout; e2e green in the lane after rebasing on 31). D-230. /flights' suggestion list folded into /review. Lane 2 takes 22.
