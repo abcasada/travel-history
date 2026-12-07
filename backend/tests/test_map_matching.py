@@ -19,12 +19,16 @@ def line_points(n, *, lon0=-98.0, lat=38.5, step=STEP_DEG, accuracy=10.0):
 
 class FakeTrace:
     """Snaps each point 5 m north. `breaks`: global point indexes after which Valhalla's
-    answer stops (a discontinuity); `unmatchable`: indexes no window may start at."""
+    match splits; `unmatchable`: indexes no piece covers (and no window may start at).
+    `alternates=True` answers the pieces after a split too (as Valhalla's `alternates`),
+    else only the first; `jump` moves pieces after a split 200 m north (unroutable)."""
 
-    def __init__(self, breaks=(), unmatchable=(), fail=False):
+    def __init__(self, breaks=(), unmatchable=(), fail=False, alternates=False, jump=False):
         self.breaks = set(breaks)
         self.unmatchable = set(unmatchable)
         self.fail = fail
+        self.alternates = alternates
+        self.jump = jump
         self.calls = []
 
     def __call__(self, shape, *, search_radius, gps_accuracy):
@@ -34,18 +38,22 @@ class FakeTrace:
         self.calls.append((idx[0], idx[-1], len(shape), search_radius))
         if idx[0] in self.unmatchable:
             raise NoMatch("443")
-        last = len(shape) - 1
+        pieces, current = [], []
         for k, i in enumerate(idx):
-            if i in self.breaks and k < last:
-                last = k
-                break
-            if k + 1 <= last and idx[k + 1] in self.unmatchable:
-                last = k
-                break
-        line = [[lon, lat + 0.000045] for lon, lat, _ in shape[: last + 1]]
-        if len(line) < 2:
+            if i not in self.unmatchable:
+                current.append(k)
+            if current and (i in self.breaks or i in self.unmatchable or k == len(idx) - 1):
+                pieces.append(current)
+                current = []
+        out = []
+        for n, ks in enumerate(pieces):
+            north = 0.0018 if self.jump and n else 0.0
+            line = [[shape[k][0], shape[k][1] + 0.000045 + north] for k in ks]
+            if len(line) >= 2:
+                out.append((line, ks[0], ks[-1]))
+        if not out:
             raise NoMatch("empty")
-        return line, last
+        return out if self.alternates else out[:1]
 
 
 def lons(line):
@@ -120,6 +128,29 @@ def test_a_break_where_the_next_point_matches_again_is_still_flagged():
     [gap] = result.gaps
     assert (gap.after, gap.before) == (39, 40)
     assert result.matched_points == 80
+
+
+def test_pieces_split_between_neighbours_join_without_a_gap():
+    fake = FakeTrace(breaks={19, 39}, alternates=True)
+    result = matching.match(line_points(80), fake)
+    assert result.gaps == [] and result.matched_points == 80 and len(fake.calls) == 1
+    assert len(result.line) == 80
+
+
+def test_pieces_far_apart_are_joined_by_a_flagged_straight_segment():
+    fake = FakeTrace(breaks={39}, alternates=True, jump=True)
+    result = matching.match(line_points(80), fake)
+    [gap] = result.gaps
+    assert (gap.after, gap.before, gap.reason) == (39, 40, "no_match")
+    assert len(fake.calls) == 1
+
+
+def test_unmatched_points_between_pieces_stay_gps():
+    fake = FakeTrace(unmatchable={30, 31}, alternates=True)
+    result = matching.match(line_points(80), fake)
+    [gap] = result.gaps
+    assert (gap.after, gap.before) == (29, 32)
+    assert result.matched_points == 78 and len(fake.calls) == 1
 
 
 def test_points_outside_coverage_stay_gps_and_are_flagged():

@@ -8,12 +8,14 @@ their owner, under RLS) and stores the result as a new frozen route version. Ste
    points outside it stay GPS and are flagged as gaps (reason `outside_coverage`).
 3. **Match each run** with `trace_route` in windows of ≤ `MAX_SHAPE` points and ≤ `MAX_WINDOW_M`
    along the trace (Valhalla's trace `max_shape` 16,000 and `max_distance` 200 km). Valhalla
-   answers only the first contiguous match of a request, with the index of the last point it
-   reached, so matching walks forward:
+   answers matched pieces with the point indexes each covers (it splits a match where it
+   can't route from one point to the next; points no piece covers weren't matched). Pieces
+   meeting at neighbouring points join directly, or with a flagged straight segment when
+   they lie more than `JUMP_M` apart. Matching walks forward:
    - the window was matched to its end: the next window starts `OVERLAP` points earlier (so the
      matcher has context at the seam) and is **stitched** by cutting it at its vertex nearest to
      where the previous piece ended;
-   - the match stopped early (a discontinuity) or the window failed: the unmatched points are
+   - the match stopped early or the window failed: the unmatched points are
      kept as GPS straight segments and flagged (reason `no_match`), and matching resumes after
      them, skipping ahead faster while failures repeat.
 4. The result is one continuous line: matched pieces joined by the GPS gaps.
@@ -36,13 +38,16 @@ MAX_SHAPE = 16_000
 MAX_WINDOW_M = 150_000.0  # below Valhalla's 200 km trace max_distance
 OVERLAP = 20
 MAX_REQUESTS = 400  # per leg; what's left after that stays GPS (flagged)
+# Consecutive points matched as separate pieces further apart than this are joined by a
+# flagged straight segment; closer ones are just the matcher's split between neighbours.
+JUMP_M = 100.0
 MAX_SKIP = 32  # points skipped at once after repeated failures (≤ about 1 km at 25 m spacing)
 DEFAULT_RADIUS_M = 50.0  # Valhalla's own default, for points without an accuracy
 MIN_RADIUS_M = 15.0
 MAX_RADIUS_M = 100.0  # the service's configured limit (valhalla.md)
 
 Point = tuple[float, float, int, float | None]  # lon, lat, unix seconds, accuracy (m) or None
-TraceFn = Callable[..., tuple[list[list[float]], int]]
+TraceFn = Callable[..., list[tuple[list[list[float]], int, int]]]
 
 
 def metres(a: tuple[float, float] | list[float], b: tuple[float, float] | list[float]) -> float:
@@ -172,6 +177,10 @@ class _Builder:
         self._open.before = index + 1
         self._add(p)
 
+    def jump(self, to: list[float]) -> float:
+        """How far the line would jump from its end to `to`."""
+        return metres(self.line[-1], to) if self.line else 0.0
+
     def discontinuity(self, after: int) -> None:
         """The match broke after point `after`: what follows joins it with a straight
         segment, flagged even when the next point matches again."""
@@ -260,15 +269,15 @@ def _match_run(pts, start, end, trace, builder, result, max_shape, max_metres, o
         radius, accuracy = search_radius(window)
         result.requests += 1
         try:
-            line, last = trace(
+            pieces = trace(
                 [(p[0], p[1], p[2]) for p in window],
                 search_radius=radius,
                 gps_accuracy=accuracy,
             )
         except NoMatch:
-            line, last = [], -1
-        got = pos + last
-        if not line or got <= covered:
+            pieces = []
+        pieces = [(line, pos + first, pos + last) for line, first, last in pieces]
+        if not pieces or max(last for _, _, last in pieces) <= covered:
             if seam:
                 # The overlapping window found nothing new: start fresh after the seam.
                 seam = False
@@ -286,14 +295,25 @@ def _match_run(pts, start, end, trace, builder, result, max_shape, max_metres, o
             continue
         failures = 0
         result.windows += 1
-        builder.matched(line, overlapping=seam)
-        result.matched_points += got - covered
-        covered = got
+        for line, first, last in pieces:
+            if last <= covered:
+                continue  # inside what the line already has (an overlap, an alternative)
+            if first <= covered:
+                builder.matched(line, overlapping=True)
+            else:
+                for k in range(covered + 1, first):
+                    builder.gps(k, "no_match")
+                if first == covered + 1 and builder.jump(line[0]) > JUMP_M:
+                    builder.discontinuity(covered)  # Valhalla couldn't route between them
+                builder.matched(line, overlapping=False)
+            result.matched_points += last - max(first, covered + 1) + 1
+            covered = last
+        got = covered
         if got >= stop - 1 and stop < end:
             seam = True  # matched to the window's end: overlap the next window
             pos = max(pos + 1, got - overlap)
         elif got < end - 1:
-            seam = False  # Valhalla stopped early: a discontinuity after `got`
+            seam = False  # nothing matched after `got`: a discontinuity
             builder.discontinuity(got)
             pos = got + 1
     return end

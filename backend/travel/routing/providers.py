@@ -200,14 +200,31 @@ class NoMatch(Exception):
     """Valhalla answered that this stretch of a trace can't be matched to roads."""
 
 
+TracePiece = tuple[list[list[float]], int, int]  # matched line, first and last shape index
+
+
+def _trace_piece(trip: dict) -> TracePiece | None:
+    line: list[list[float]] = []
+    for leg in trip["legs"]:
+        for lat, lon in polyline.decode(leg["shape"], 6):
+            point = [_coord(lon), _coord(lat)]
+            if not line or line[-1] != point:
+                line.append(point)
+    indexes = [int(loc["original_index"]) for loc in trip.get("locations", [])]
+    if len(line) < 2 or not indexes:
+        return None
+    return line, min(indexes), max(indexes)
+
+
 def valhalla_trace(
     shape: list[tuple[float, float, int]], *, search_radius: float, gps_accuracy: float
-) -> tuple[list[list[float]], int]:
+) -> list[TracePiece]:
     """Map-match one stretch of a trace (routing.md §13.3) with `trace_route`: `shape` is
-    [(lon, lat, unix time)]. Returns the matched line and the index (into `shape`) of the last
-    point the match reached: Valhalla answers only the first contiguous match, so a smaller
-    index means a discontinuity after it. Raw points go only to the self-hosted Valhalla, never
-    to a hosted provider (rule 13)."""
+    [(lon, lat, unix time)]. Returns the matched pieces in order, each with the first and last
+    index (into `shape`) it covers. Valhalla splits a match where it can't route from one point
+    to the next: the first piece is `trip`, the others come back as `alternates`; points no
+    piece covers weren't matched. Raw points go only to the self-hosted Valhalla, never to a
+    hosted provider (rule 13)."""
     body = {
         "shape": [{"lon": _coord(lon), "lat": _coord(lat), "time": int(t)} for lon, lat, t in shape],
         "costing": "auto",
@@ -229,22 +246,21 @@ def valhalla_trace(
     if response.status_code >= 400:
         # 4xx with a Valhalla error code (443 no path, 171 no edges near a point, …).
         raise NoMatch(str(data.get("error_code", response.status_code)))
-    trip = data.get("trip")
-    if not isinstance(trip, dict) or not trip.get("legs"):
-        raise NoMatch("no trip")
-    line: list[list[float]] = []
+    trips = [data.get("trip")] + [a.get("trip") for a in data.get("alternates") or [] if isinstance(a, dict)]
+    pieces: list[TracePiece] = []
     try:
-        for leg in trip["legs"]:
-            for lat, lon in polyline.decode(leg["shape"], 6):
-                point = [_coord(lon), _coord(lat)]
-                if not line or line[-1] != point:
-                    line.append(point)
-        reached = max(int(loc.get("original_index", 0)) for loc in trip.get("locations", []))
+        for trip in trips:
+            if isinstance(trip, dict) and trip.get("legs"):
+                piece = _trace_piece(trip)
+                if piece is not None:
+                    pieces.append(piece)
     except (KeyError, TypeError, ValueError) as error:
         raise Unavailable("valhalla trace shape") from error
-    if len(line) < 2:
+    if not pieces:
         raise NoMatch("empty match")
-    return line, min(reached, len(shape) - 1)
+    pieces.sort(key=lambda piece: (piece[1], piece[2]))
+    last = len(shape) - 1
+    return [(line, min(first, last), min(end, last)) for line, first, end in pieces]
 
 
 # --- OpenRouteService (hosted) ---------------------------------------------------------------
