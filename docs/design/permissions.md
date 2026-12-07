@@ -64,10 +64,12 @@ object under §6.2. "Participant" means a Member whose person participates in th
 | Public consent for my name/notes/photos/legs | own | own | own | ❌ | own | ❌ |
 | Raw history (points and their map roll-up, segments, imports and imported flight records, coverage; also the history map's tiles and coverage strip) | own only | own only | own only | own only | ❌ (no imports) | ❌ |
 | Daily coverage and the bake-off page (`/history/bakeoff`, its day detail and Recompute; item 12) | own only | own only | own only | own only | own only (empty: no raw history) | ❌ |
+| The bake-off's trip comparison (`GET /history/bakeoff/trips`: trip detection run on Google's history and on self-hosted tracking, read-only; item 22, D-250) | own only | own only | own only | own only | own only (empty: no raw history) | ❌ |
 | Trip spreadsheet imports: parsed tabs, key links, preview / commit / discard (§28.10); a key stands only for the importer's own trip | own only | own only | own only | own only | ❌ (no imports) | ❌ |
 | Flight grouping and trip candidates (`flight_link`, `POST /flights/group`, confirm / split / reject a candidate; candidates are private until confirmed; D-123) | own only | own only | ❌ | ❌ | ❌ (no imports) | ❌ |
 | Trip candidates of every kind (detected, flights, merged): read, and the review queue (`/review/candidates`, confirm (locks), reject, split, `/review/merge`, `POST /review/detect`; item 18, D-200). A candidate is its owner's alone until confirmed **whatever its visibility** (others: 404; RLS hides it, legs, stops and participants too) | own only (never others', even shared ones) | own only | ❌ (even when added as a participant) | ❌ | ❌ (403: no raw history) | ❌ |
 | Trip detection evidence (`trip_detection`: counts and distances from the owner's history; kept after confirmation) | own only | own only | ❌ | ❌ | ❌ | ❌ |
+| Trip detection settings (`GET`/`PUT /review/settings`, the `trip_detection` preference; saving queues detection) and adding a detected candidate to the confirmed trip it was suggested for (`POST /review/candidates/{id}/attach`: the candidate is the caller's own, the trip one of their own listed in its `suggested_for` that they may edit; item 22, D-250) | own only | own only | ❌ | ❌ | ❌ (403: no raw history; attach 404) | ❌ |
 | Review flags ("source changed", rule 7): list and resolve (`/review/flags`; D-200) | own trips only (RLS would allow trips they may edit; the policy keeps them the owner's) | own trips | ❌ | ❌ | ❌ (403) | ❌ |
 | Home periods (list, suggestions, validation, create for a person they manage, edit, confirm, reject, delete, run detection; item 15, D-160). Others' family-shared periods: read-only, listed with `include_shared`, without `evidence` | own; family-shared ones read-only | own; shared read-only | — | own; shared read-only | shared read-only (no writes, no detection) | ❌ |
 | Territory statistics (`GET /stats/territories`, `/shapes`; item 28, D-180): a person's rows | vis (rows of trips they can see; the person visible to them) | ✅ | vis | vis | vis | ❌ (never public until T37) |
@@ -415,6 +417,20 @@ candidates (status `candidate`, not locked, not edited). Other contexts (the own
 imports) are unaffected. Tests: `tests/permissions/test_review_api.py` (every endpoint per
 actor; shared candidates invisible and unchangeable in SQL; evidence only for one's own trip;
 the Admin can't confirm a candidate in SQL) and `tests/test_trip_detection.py` (the guard).
+
+**Detection settings, suggestions, place cleanup and the trip comparison (work-order item 22,
+D-250).** No new table or policy: settings are the caller's own `user_preference` row; attaching
+a suggestion runs as the caller (not the `detection` context), needs `can_review_candidate` on
+the candidate and `can_edit_trip_core` and `can_edit_stops` on the target, and the target must
+be listed in the candidate's own evidence (`suggested_for`, only ever the owner's confirmed
+trips), so the Admin can't send another member's detection anywhere. Unused detection places
+are deleted under the owner's RLS (`place_delete`: own rows only); a place a stop the caller
+can't see still uses is kept (the foreign key refuses the delete inside a savepoint). The trip
+comparison reads points and segments as the caller under `travel_app` and writes nothing.
+Tests: `tests/permissions/test_review_api.py` (settings and attach per actor; another user's
+detection places can't be cleaned up in SQL), `tests/permissions/test_coverage_api.py` (the
+comparison per actor), `tests/test_trip_comparison.py` (another user's history is invisible to
+it even by owner id).
 
 **Performance notes (milestone 2.3).** Policies on large tables write the role check as
 `(SELECT app.is_family())`, so PostgreSQL computes it once per statement (an InitPlan) instead of

@@ -155,3 +155,40 @@ API unchanged (`/review/*`, api.md §17); no backend change except `e2e_cleanup`
   other with `r r`, and resolves a flag made by importing a changed copy of the e2e trip sheet
   after an in-app edit. `e2e_cleanup <sha256>` forgets rejections inside that fixture's time span
   for the account that imported it, so every run sees both candidates.
+
+### 11.12 Settings, suggestions and cleanup as built (work-order item 22, D-250)
+
+- **Settings UI.** "Detection settings" on `/review` (a disclosure under "Detect again"): the six
+  numbers of the table above and the night window, with plain-language labels, the default under
+  each, and distances in the user's unit (miles and feet, or metres and kilometres; a value left
+  as shown keeps its exact stored number). The form checks the server's ranges
+  (`trip_detection.BOUNDS`, sent by `GET /review/settings`) and the night window (start before
+  end, no crossing midnight); `PUT /review/settings` checks again strictly
+  (`trip_detection.validate_settings`: unknown keys, wrong types, out of range: 422, nothing
+  saved) and queues detection over all history. Unreviewed candidates are rebuilt or removed
+  under the new settings; confirmed, locked and edited trips never change (rule 7, the database
+  guard). `PUT /preferences/trip_detection` still works and stays lenient (`parse_settings`).
+- **Suggestions on a hand-made trip.** A detection overlapping (by date) a protected trip was
+  dropped. Now, when every trip it overlaps is **confirmed, not made by detection** (no
+  `trips_tripdetection`: typed, from a sheet, from flights) and none has a leg with exact times
+  inside the detection's time, it becomes a candidate whose evidence lists those trips
+  (`suggested_for`). The queue shows "Overlaps your trip …" with **Add to "…"** (Shift+A): its
+  legs (with their routes) and stops are copied after the trip's own, participants joined,
+  dates only widened, the trip marked edited in the app; the candidate is deleted and its
+  fingerprint remembered as rejected. Accept still makes it a trip of its own; Reject forgets it.
+  Overlapping a detected or timed trip still drops it (`skipped_overlap`); run summaries count
+  `suggested`.
+- **Unused places.** Places detection makes are marked (`Place.made_by_detection`, trips 0011;
+  existing `timeline` places backfilled, existing `geocoded` ones can't be told from a user's
+  unnamed place and stay). After a reject, and at the end of every run (rebuilt and removed
+  candidates), marked places no stop uses are deleted (`detected.drop_unused_places`); a
+  user's or a sheet's place never is. A detection place the user reused on a stop of their own
+  stays while that stop does.
+- **Algorithm** `trips-v2` (the suggestion rule): the first run after deploying rebuilds every
+  unreviewed candidate once, in place (same ids).
+- **Defaults unchanged.** The synthetic scale history (§11.10: every seeded trip found, nothing
+  else) and the new suggestion and comparison fixtures give no reason to move a threshold;
+  tuning needs Adam's real history (his review). The fixed rules NEXT.md lists (20 min at home
+  to return, departure ≤ 30 min before the first away sample, a 72 h silence ends a trip,
+  unlocated nights, walk < 2.5 m/s) stay fixed: they're checked on real data first, then
+  exposed if they need to differ per person.

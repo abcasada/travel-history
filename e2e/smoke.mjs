@@ -454,6 +454,8 @@ const recomputed = page.waitForResponse(
 await page.getByRole("button", { name: "Recompute" }).click();
 if ((await recomputed).status() !== 200) throw new Error("bake-off recompute failed");
 await page.getByRole("region", { name: "Comparison" }).waitFor();
+// The trip comparison (item 22) says what it can, whatever this account's history holds.
+await page.getByRole("region", { name: "Trip comparison" }).getByRole("heading", { name: "Trips" }).waitFor();
 await page.screenshot({ path: "out/bakeoff.png" });
 await m.goto(`${base}/app/history/bakeoff`);
 await m.getByRole("region", { name: "Comparison" }).waitFor({ timeout: 20000 });
@@ -668,6 +670,23 @@ const reviewHome = await api("POST", "/api/v1/home-periods", {
 });
 await page.getByRole("link", { name: "Review suggested trips" }).click();
 await page.getByRole("heading", { name: "Review", exact: true }).waitFor();
+// Detection settings (item 22): a value out of range is refused in the form; the defaults
+// saved run detection again.
+const settings = page.getByTestId("detection-settings");
+await settings.getByText("Detection settings").click();
+const radius = settings.getByLabel(/^Home radius/);
+await radius.fill("99999");
+await settings.getByRole("button", { name: "Save and detect again" }).click();
+await settings.getByText(/^Between /).waitFor();
+await settings.getByRole("button", { name: "Use the defaults" }).click();
+const savedSettings = page.waitForResponse(
+  (r) => r.url().endsWith("/api/v1/review/settings") && r.request().method() === "PUT",
+);
+await settings.getByRole("button", { name: "Save and detect again" }).click();
+if ((await savedSettings).status() !== 200) throw new Error("saving detection settings failed");
+await settings.getByText(/^Saved\. Looking for trips again/).waitFor();
+await page.screenshot({ path: "out/review-settings.png" });
+await settings.getByText("Detection settings").click();
 await page.getByRole("button", { name: "Detect again" }).click();
 const suggestion = (day) =>
   page.getByRole("list", { name: "Suggested trips" }).getByRole("listitem", { name: /^Suggestion / }).filter({ hasText: day });
@@ -696,6 +715,12 @@ await m.getByRole("link", { name: "Review suggested trips" }).tap();
 await m.getByRole("heading", { name: "Review", exact: true }).waitFor({ timeout: 20000 });
 await m.waitForTimeout(1000);
 await m.screenshot({ path: "out/mobile-review.png" });
+// The bake-off's trip comparison over the same fortnight, with the home in place (item 22):
+// Google's history finds the trips; there's no self-hosted tracking then.
+const comparison = await api("GET", `/api/v1/history/bakeoff/trips?from=${reviewFrom}&to=${reviewTo}`);
+if (!["ok", "no_tracking", "no_overlap"].includes(comparison.status)) {
+  throw new Error(`trip comparison: ${comparison.status}`);
+}
 await api("DELETE", `/api/v1/trips/${Number(acceptedHref.match(/trips\/(\d+)/)[1])}`);
 await api("DELETE", `/api/v1/home-periods/${reviewHome.id}`);
 await reviewLeftovers();

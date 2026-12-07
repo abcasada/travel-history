@@ -130,7 +130,17 @@ app on iOS stops tracking.
   `/app/history/bakeoff` (both shells) with the ≥ 95 %-of-days summary and empty hours on
   demand.
 - **Trip comparison:** run detection (§11) per source over the same window; list trips found by
-  one source but not the other, and boundary differences > 30 min. Waits for trip
-  detection (work-order item 22).
+  one source but not the other, and boundary differences > 30 min. **Built (item 22, D-250):**
+  `travel/history/trip_comparison.py` runs trip detection twice, read-only, with the user's
+  settings and confirmed homes: on Google's history (google_raw + google_path points and the
+  Timeline's segments) and on self-hosted points (OwnTracks, Overland, GPSLogger, Colota), over
+  the requested local days ± 14 days. Trips that overlap in time are one row (a chain of
+  overlaps too): `matched` (one each), `split` (both found it, cut differently), `only_google`
+  (a trip self-hosted tracking missed), `only_tracking`; deltas are tracking's first start and
+  last end minus Google's, in absolute seconds (a DST change adds nothing), and over 30 min is a
+  boundary difference. A row reaching outside the span both sources have data for is `outside`
+  and not counted (Google's trip from before the tracker was installed isn't a miss). `GET
+  /history/bakeoff/trips`; the bake-off page shows it under "Trips" with the counts and "missed
+  no trip Google found", fetched only when the summary's `trip_comparison` is `available`.
 - Recommendation written into this plan at the end (phase 10): turn Google off only if
   self-hosted coverage ≥ Google's on ≥ 95 % of days and no trip is missed.

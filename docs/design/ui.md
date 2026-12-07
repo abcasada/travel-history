@@ -119,6 +119,7 @@ focuses the header search, which searches trip titles (details in frontend-patte
 | | `f` | fit map to selection |
 | Review queue | `j` / `k` | next / previous candidate (while choosing a split: move the split point) |
 | | `a` | accept (confirm + lock) |
+| | `Shift+A` | add it to the trip of yours it overlaps (when suggested for one; D-250) |
 | | `r` then `r` or `Enter` | reject (`Esc` cancels) |
 | | `m` / `Shift+M` | merge with the next / previous candidate |
 | | `s` then `Enter` or `s` | split after a leg (`j` / `k` choose it, `Esc` cancels) |
