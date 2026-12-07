@@ -16,6 +16,7 @@ from travel.routing.api import router as routing_router
 from travel.stats.api import router as stats_router
 from travel.tracking.api import router as tracking_router
 from travel.trips.api import router as trips_router
+from travel.vehicles.api import router as vehicles_router
 
 
 def signed_in_only(view):
@@ -56,3 +57,4 @@ api.add_router("/", geo_router)
 api.add_router("/", routing_router)
 api.add_router("/", stats_router)
 api.add_router("/", media_router)
+api.add_router("/", vehicles_router)

@@ -194,9 +194,13 @@ def _bucket(rows: dict, key, leg: LegFacts) -> None:
     entry["legs"] += 1
 
 
-def distance_summary(legs: list[LegFacts], year: int | None) -> dict:
+def distance_summary(
+    legs: list[LegFacts], year: int | None, vehicle_key: dict[int, int | None] | None = None
+) -> dict:
     """Totals by mode, by vehicle and by year. The year narrows everything but `by_year`, which
-    always lists every year (the bars to pick a year from)."""
+    always lists every year (the bars to pick a year from). `vehicle_key` maps a leg's vehicle
+    to the row it counts in: a merged duplicate to the vehicle it was merged into, a vehicle
+    the caller can't see to None (one unnamed row, item 23)."""
     chosen = in_year(legs, year)
     measured = [leg for leg in chosen if leg.distance_m is not None]
     by_mode: dict = {}
@@ -206,7 +210,8 @@ def distance_summary(legs: list[LegFacts], year: int | None) -> dict:
     for leg in measured:
         _bucket(by_mode, leg.mode, leg)
         if leg.vehicle_id is not None:
-            _bucket(by_vehicle, leg.vehicle_id, leg)
+            key = leg.vehicle_id if vehicle_key is None else vehicle_key.get(leg.vehicle_id)
+            _bucket(by_vehicle, key, leg)
     for leg in chosen:
         if leg.distance_m is None:
             excluded[leg.mode] = excluded.get(leg.mode, 0) + 1

@@ -32,7 +32,7 @@ class Vehicle(models.Model):
 
     def __str__(self) -> str:
         label = " ".join(str(p) for p in (self.year, self.make, self.model) if p)
-        return self.nickname or label or f"vehicle {self.pk}"
+        return self.nickname or label or ("Rental car" if self.is_rental else f"Vehicle {self.pk}")
 
 
 class VehiclePrivate(models.Model):

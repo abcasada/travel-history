@@ -25,6 +25,7 @@ from travel.core import policy
 from travel.geo import territories as geo_territories
 from travel.geo.models import AircraftType, Airline, Airport, Territory
 from travel.trips.models import CabinClass, LegParticipantOverride, TripParticipant
+from travel.vehicles import services as vehicle_services
 from travel.vehicles.models import Vehicle
 
 from . import distances, tasks
@@ -263,7 +264,10 @@ class YearDistanceOut(Schema):
 
 
 class VehicleDistanceOut(Schema):
-    vehicle_id: int
+    vehicle_id: int | None = Field(
+        description="null: vehicles the caller can't see, together; merged ones count as the "
+        "vehicle they were merged into"
+    )
     name: str = Field(description="the vehicle's nickname, else year make model")
     distance_m: float
     legs: int
@@ -351,10 +355,17 @@ class FlightStatsOut(Schema):
     years: list[int] = Field(description="years with any flight, for the year filter")
 
 
-def _vehicle_names(ids: list[int]) -> dict[int, str]:
-    """Names of the vehicles the caller can see (a hidden one they don't manage stays
-    unnamed)."""
-    return {v.pk: str(v) for v in Vehicle.objects.filter(pk__in=ids)}
+def _vehicle_rows(user, ids: set[int]) -> tuple[dict[int, int | None], dict[int, str]]:
+    """Which row each vehicle counts in, and the names: a merged duplicate counts as the
+    vehicle it was merged into (item 23), and every vehicle the caller can't see (hidden, or
+    merged into a hidden one) counts in one unnamed row, so no id or name of it is shown."""
+    final = vehicle_services.final_ids(ids)
+    shown = {
+        v.pk: str(v)
+        for v in Vehicle.objects.filter(pk__in=set(final.values()))
+        if policy.can_view_vehicle(user, v)
+    }
+    return {pk: (f if f in shown else None) for pk, f in final.items()}, shown
 
 
 @router.get("/stats/distances", response=DistanceStatsOut, operation_id="getDistanceStats")
@@ -363,10 +374,11 @@ def distance_stats(request, params: Query[DistanceFilterIn]):
     caller can see: each leg's current saved route, great-circle for flights. Legs without
     one are counted in `excluded`, never estimated."""
     person = _person(request, params.person_id)
-    summary = distances.distance_summary(distances.person_legs(request.user, person), params.year)
-    names = _vehicle_names([row["vehicle_id"] for row in summary["by_vehicle"]])
+    legs = distances.person_legs(request.user, person)
+    keys, names = _vehicle_rows(request.user, {leg.vehicle_id for leg in legs if leg.vehicle_id})
+    summary = distances.distance_summary(legs, params.year, keys)
     for row in summary["by_vehicle"]:
-        row["name"] = names.get(row["vehicle_id"], "A vehicle you can't see")
+        row["name"] = names.get(row["vehicle_id"], "Vehicles you can't see")
     return {
         "person": {"id": person.pk, "display_name": person.display_name},
         "year": params.year,

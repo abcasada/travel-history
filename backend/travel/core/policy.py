@@ -409,6 +409,32 @@ def can_view_vehicle_private(user, vehicle: Vehicle) -> bool:
     return is_family(user) and vehicle_manager_id(vehicle) == user.pk
 
 
+def can_create_vehicle(user) -> bool:
+    return can_create(user)
+
+
+def can_merge_vehicles(user, source: Vehicle, target: Vehicle) -> bool:
+    """Both vehicles must be the caller's to manage (SQL: `app.merge_vehicle`)."""
+    return (
+        can_create(user)
+        and can_view_vehicle(user, source)
+        and can_manage_vehicle(user, source)
+        and can_view_vehicle(user, target)
+        and can_manage_vehicle(user, target)
+    )
+
+
+def can_delete_vehicle(user, vehicle: Vehicle) -> bool:
+    """The managing user (RLS `vehicle_delete`); only while unused (a trigger checks that)."""
+    return is_family(user) and vehicle_manager_id(vehicle) == user.pk
+
+
+def can_check_vehicle_plate(user, vehicle: Vehicle) -> bool:
+    """"Is it this one?": Admins and Members, against a vehicle they can see
+    (SQL: `app.vehicle_plate_matches`, which answers only true or false)."""
+    return can_create(user) and can_view_vehicle(user, vehicle)
+
+
 # --- Raw history and homes -----------------------------------------------------------------
 
 

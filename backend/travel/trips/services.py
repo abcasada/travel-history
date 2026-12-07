@@ -29,6 +29,7 @@ from travel.core import policy
 from travel.core.choices import Visibility
 from travel.geo.models import AircraftType, Airline, Airport
 from travel.media.models import Media
+from travel.vehicles import services as vehicle_services
 from travel.vehicles.models import Vehicle
 
 from . import geocode
@@ -394,9 +395,12 @@ def _apply_leg_fields(user, leg: Leg, data: dict[str, Any]) -> None:
                 raise invalid("unknown stop")
             setattr(leg, field, stop.pk if stop else None)
     if "vehicle_id" in data:
-        vehicle = _lookup(Vehicle, data["vehicle_id"], "vehicle")
-        if vehicle is not None and not policy.can_use_vehicle(user, vehicle):
-            raise invalid("unknown vehicle")  # hidden: same answer as missing
+        # A merged duplicate becomes the vehicle it was merged into; hidden, missing and
+        # merged into a hidden one get the same answer.
+        try:
+            vehicle = vehicle_services.usable(user, data["vehicle_id"])
+        except vehicle_services.VehicleError:
+            raise invalid("unknown vehicle") from None
         leg.vehicle_id = vehicle.pk if vehicle else None
     if "participant_scope" in data and data["participant_scope"] is not None:
         if leg.is_contribution and data["participant_scope"] != Leg.ParticipantScope.AUTHOR:
