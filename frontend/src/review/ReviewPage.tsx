@@ -572,7 +572,7 @@ function CandidateDetail({
         {SOURCE_LABELS[candidate.source] ?? candidate.source}
       </p>
       {candidate.suggested_for.length > 0 && (
-        <div
+        <section
           className="mb-2 rounded bg-sky-50 p-2 text-sky-900"
           aria-label="Overlaps a trip of yours"
         >
@@ -596,7 +596,7 @@ function CandidateDetail({
               </Button>
             </div>
           ))}
-        </div>
+        </section>
       )}
       {evidence.length > 0 && (
         <ul className="mb-2 list-disc pl-5" aria-label="Why it's suggested">
