@@ -21,6 +21,7 @@ from django.conf import settings
 from django.db import DatabaseError, IntegrityError
 from django.utils import timezone
 
+from travel.accounts.models import UploadToken
 from travel.core.rls import rls_context
 from travel.history import uploads as history_uploads
 from travel.trips.models import Trip
@@ -52,8 +53,17 @@ def photos_used(owner_id: int, trip_id: int) -> int:
     return stored + pending
 
 
-def create_session(owner_id: int, trip: Trip, size: int) -> PhotoUpload:
-    """The caller has checked that the owner may add photos to the trip."""
+def create_session(
+    owner_id: int,
+    trip: Trip,
+    size: int,
+    *,
+    origin: str = PhotoUpload.Origin.SESSION,
+    upload_token: UploadToken | None = None,
+) -> PhotoUpload:
+    """The caller has checked that the owner may add photos to the trip. With the companion's
+    upload token (D-290) the counts below see only that token's uploads in progress; the media
+    trigger still holds the trip's limit when the photos are recorded."""
     if size <= 0:
         raise UploadError(422, "empty file")
     if size > settings.TRAVEL_PHOTO_MAX_BYTES:
@@ -68,6 +78,8 @@ def create_session(owner_id: int, trip: Trip, size: int) -> PhotoUpload:
         trip=trip,
         total_size=size,
         chunk_size=settings.TRAVEL_UPLOAD_CHUNK_BYTES,
+        origin=origin,
+        upload_token=upload_token,
     )
     path = part_path(session)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -105,6 +117,24 @@ def abort(session: PhotoUpload) -> None:
     session.status = PhotoUpload.Status.ABORTED
     session.save(update_fields=["status", "updated_at"])
     part_path(session).unlink(missing_ok=True)
+
+
+REVOKED = "the upload device was revoked"
+
+
+def stop_token_uploads(token: UploadToken) -> int:
+    """A revoked token's uploads end at once (D-290): those still receiving chunks are aborted,
+    those waiting for the worker fail (the job then finds nothing to do). Runs as the token's
+    owner; row-level security refuses to finish them anyway once the token is revoked."""
+    stopped = 0
+    for session in PhotoUpload.objects.filter(upload_token=token, status__in=ACTIVE):
+        if session.status == PhotoUpload.Status.OPEN:
+            abort(session)
+        else:
+            _fail(session, REVOKED)
+            part_path(session).unlink(missing_ok=True)
+        stopped += 1
+    return stopped
 
 
 def _fail(session: PhotoUpload, message: str) -> None:
@@ -189,10 +219,22 @@ def process_photo(upload_id: str, owner_id: int) -> PhotoUpload:
             if state == "23514":  # the per-contributor limit trigger
                 _fail(session, "you have added as many photos as this trip allows")
             elif state == "42501":  # RLS: no longer allowed to add photos to the trip
-                _fail(session, "you can no longer add photos to this trip")
+                _fail(session, REVOKED if _token_revoked(session) else NO_LONGER)
             else:
                 raise
     return session
+
+
+NO_LONGER = "you can no longer add photos to this trip"
+
+
+def _token_revoked(session: PhotoUpload) -> bool:
+    """The companion's token was revoked while the worker had its photo (D-290)."""
+    if session.upload_token_id is None:
+        return False
+    return UploadToken.objects.filter(
+        pk=session.upload_token_id, revoked_at__isnull=False
+    ).exists()
 
 
 def _capture(

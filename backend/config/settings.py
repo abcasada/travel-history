@@ -240,6 +240,13 @@ TRAVEL_USER_QUOTA_BYTES = env.int("TRAVEL_USER_QUOTA_BYTES", 20 * 1024**3)
 TRAVEL_PHOTO_MAX_BYTES = env.int("TRAVEL_PHOTO_MAX_BYTES", 40 * 1024 * 1024)
 TRAVEL_PHOTO_MAX_PIXELS = env.int("TRAVEL_PHOTO_MAX_PIXELS", 64_000_000)
 
+# The companion app's upload tokens (D-290): requests per minute per token and per address, and
+# live tokens per account. A photo takes about five requests (start, one or two 32 MiB chunks,
+# complete, a status poll or two).
+UPLOAD_TOKEN_RATE_PER_TOKEN = env.int("UPLOAD_TOKEN_RATE_PER_TOKEN", 300)
+UPLOAD_TOKEN_RATE_PER_IP = env.int("UPLOAD_TOKEN_RATE_PER_IP", 600)
+UPLOAD_TOKEN_MAX_PER_USER = env.int("UPLOAD_TOKEN_MAX_PER_USER", 10)
+
 # --- Security -------------------------------------------------------------------------------
 SESSION_COOKIE_SECURE = env.bool("DJANGO_SECURE_COOKIES", True)
 CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE

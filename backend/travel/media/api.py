@@ -4,6 +4,10 @@ travel.trips.api.
 
 The image files are served only here, through the trip's visibility (RLS and the policy), with
 `Cache-Control: private`; there is no static path to them and nothing public until T37.
+
+The five upload endpoints also take the companion app's upload token (D-290,
+docs/companion-upload.md): with it they reach only that token's own uploads, on trips its account
+may add photos to. Every other endpoint refuses the token.
 """
 
 from __future__ import annotations
@@ -18,6 +22,7 @@ from ninja import Router, Schema, Status
 from ninja.errors import HttpError
 
 from travel.core import policy
+from travel.core.api_auth import UPLOAD_AUTH
 from travel.trips.models import Trip
 from travel.trips.services import TripError, guarded_write
 
@@ -63,8 +68,36 @@ def _trip(request: HttpRequest, trip_id: int) -> Trip:
     return trip
 
 
+def _photo_trip(request: HttpRequest, trip_id: int) -> Trip:
+    """The trip a new upload goes to, if the caller may add photos to it."""
+    token = getattr(request, "upload_token", None)
+    if token is None:
+        trip = _trip(request, trip_id)
+        if not policy.can_contribute(request.user, trip):
+            raise HttpError(403, "you cannot add photos to this trip")
+        return trip
+    # The token reads nothing about trips: one it can't add photos to doesn't exist for it
+    # (row-level security shows it only those it can).
+    trip = Trip.objects.filter(pk=trip_id).first()
+    if trip is None or not policy.can_add_photos_with_token(request.user, token, trip):
+        raise HttpError(404, "trip not found")
+    return trip
+
+
+def _origin(request: HttpRequest) -> str:
+    if getattr(request, "upload_token", None) is not None:
+        return PhotoUpload.Origin.UPLOAD_TOKEN
+    if getattr(request, "via_bearer", False):
+        return PhotoUpload.Origin.OIDC_BEARER
+    return PhotoUpload.Origin.SESSION
+
+
 def _session(request: HttpRequest, upload_id: uuid.UUID) -> PhotoUpload:
-    session = PhotoUpload.objects.filter(pk=upload_id, owner=request.user).first()
+    uploads_ = PhotoUpload.objects.filter(pk=upload_id, owner=request.user)
+    token = getattr(request, "upload_token", None)
+    if token is not None:
+        uploads_ = uploads_.filter(upload_token=token)  # its own only (RLS says the same)
+    session = uploads_.first()
     if session is None:
         raise HttpError(404, "upload not found")
     return session
@@ -78,23 +111,34 @@ def _raise(error: uploads.UploadError):
     "/trips/{trip_id}/photos/uploads",
     response={201: PhotoUploadOut},
     operation_id="createPhotoUpload",
+    auth=UPLOAD_AUTH,
 )
 def create_photo_upload(request, trip_id: int, payload: PhotoUploadIn):
     """Start a photo upload to the trip (the owner and participants; Viewers can't). Then send
     the file in chunks as for imports (`PUT /photos/uploads/{id}/chunks/{index}`, header
     `X-Chunk-SHA256`) and complete it; the worker turns it into a photo, which `GET
-    /photos/uploads/{id}` then names (`status` done, `media_id`)."""
-    trip = _trip(request, trip_id)
-    if not policy.can_contribute(request.user, trip):
-        raise HttpError(403, "you cannot add photos to this trip")
+    /photos/uploads/{id}` then names (`status` done, `media_id`). The companion's upload token
+    gets 404 for a trip it can't add photos to (docs/companion-upload.md)."""
+    trip = _photo_trip(request, trip_id)
     try:
-        session = uploads.create_session(request.user.pk, trip, payload.size)
+        session = uploads.create_session(
+            request.user.pk,
+            trip,
+            payload.size,
+            origin=_origin(request),
+            upload_token=getattr(request, "upload_token", None),
+        )
     except uploads.UploadError as error:
         _raise(error)
     return Status(201, session)
 
 
-@router.get("/photos/uploads/{upload_id}", response=PhotoUploadOut, operation_id="getPhotoUpload")
+@router.get(
+    "/photos/uploads/{upload_id}",
+    response=PhotoUploadOut,
+    operation_id="getPhotoUpload",
+    auth=UPLOAD_AUTH,
+)
 def get_photo_upload(request, upload_id: uuid.UUID):
     return _session(request, upload_id)
 
@@ -103,6 +147,7 @@ def get_photo_upload(request, upload_id: uuid.UUID):
     "/photos/uploads/{upload_id}/chunks/{index}",
     response=PhotoUploadOut,
     operation_id="putPhotoChunk",
+    auth=UPLOAD_AUTH,
 )
 def put_photo_chunk(request, upload_id: uuid.UUID, index: int):
     """Body: the raw chunk bytes (application/octet-stream); header X-Chunk-SHA256."""
@@ -124,6 +169,7 @@ def put_photo_chunk(request, upload_id: uuid.UUID, index: int):
     "/photos/uploads/{upload_id}/complete",
     response={202: PhotoUploadOut},
     operation_id="completePhotoUpload",
+    auth=UPLOAD_AUTH,
 )
 def complete_photo_upload(request, upload_id: uuid.UUID):
     try:
@@ -133,7 +179,12 @@ def complete_photo_upload(request, upload_id: uuid.UUID):
     return Status(202, session)
 
 
-@router.delete("/photos/uploads/{upload_id}", response={204: None}, operation_id="abortPhotoUpload")
+@router.delete(
+    "/photos/uploads/{upload_id}",
+    response={204: None},
+    operation_id="abortPhotoUpload",
+    auth=UPLOAD_AUTH,
+)
 def abort_photo_upload(request, upload_id: uuid.UUID):
     session = _session(request, upload_id)
     if session.status == PhotoUpload.Status.OPEN:

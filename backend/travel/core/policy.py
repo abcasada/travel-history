@@ -17,7 +17,7 @@ from travel.accounts.models import Person, Role
 from travel.core.choices import Visibility
 
 if TYPE_CHECKING:
-    from travel.accounts.models import DeviceToken, User
+    from travel.accounts.models import DeviceToken, UploadToken, User
     from travel.history.models import HomePeriod
     from travel.trips.models import Leg, Place, Purpose, Tag, Trip
     from travel.vehicles.models import Vehicle
@@ -525,6 +525,45 @@ def can_ingest_points(user, token: DeviceToken) -> bool:
     """A tracker request acting as the token's owner: points go only into that owner's
     history, only while the token is live and the owner may have raw history."""
     return can_create(user) and token.user_id == user.pk and token.revoked_at is None
+
+
+# --- Companion upload tokens (D-290) --------------------------------------------------------
+
+
+def can_list_upload_tokens(user) -> bool:
+    """A user's own tokens (row-level security shows no one else's, not even to the Admin)."""
+    return is_family(user)
+
+
+def can_create_upload_token(user) -> bool:
+    """The token adds photos to trips, which Viewers can't."""
+    return can_create(user)
+
+
+def can_revoke_upload_token(user, token: UploadToken) -> bool:
+    return can_create(user) and token.user_id == user.pk
+
+
+def can_use_upload_token(user, token: UploadToken) -> bool:
+    """A companion request acting as the token's owner, while the token is live and the owner
+    may still add photos anywhere."""
+    return can_create(user) and token.user_id == user.pk and token.revoked_at is None
+
+
+def can_add_photos_with_token(user, token: UploadToken, trip: Trip) -> bool:
+    """Photos to this trip from the companion: the contribution rule (owner or participant), for
+    a live photo-scope token. Asked of the database's own rule, `app.can_contribute`: the token's
+    row-level-security context can't read the participant tables the Python rule
+    (`can_contribute`) looks at, and the SQL function is the rule RLS enforces anyway."""
+    from django.db import connection
+
+    from travel.accounts.models import UploadToken
+
+    if not can_use_upload_token(user, token) or token.scope != UploadToken.Scope.PHOTOS:
+        return False
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT app.can_contribute(%s)", [trip.pk])
+        return bool(cursor.fetchone()[0])
 
 
 def can_view_home_period(user, period: HomePeriod) -> bool:
