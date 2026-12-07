@@ -196,6 +196,57 @@ def valhalla(waypoints: list[Waypoint]) -> tuple[dict, Provenance]:
     return normalize_osrm(data), valhalla_provenance()
 
 
+class NoMatch(Exception):
+    """Valhalla answered that this stretch of a trace can't be matched to roads."""
+
+
+def valhalla_trace(
+    shape: list[tuple[float, float, int]], *, search_radius: float, gps_accuracy: float
+) -> tuple[list[list[float]], int]:
+    """Map-match one stretch of a trace (routing.md §13.3) with `trace_route`: `shape` is
+    [(lon, lat, unix time)]. Returns the matched line and the index (into `shape`) of the last
+    point the match reached: Valhalla answers only the first contiguous match, so a smaller
+    index means a discontinuity after it. Raw points go only to the self-hosted Valhalla, never
+    to a hosted provider (rule 13)."""
+    body = {
+        "shape": [{"lon": _coord(lon), "lat": _coord(lat), "time": int(t)} for lon, lat, t in shape],
+        "costing": "auto",
+        "shape_match": "map_snap",
+        "use_timestamps": True,
+        "trace_options": {"search_radius": search_radius, "gps_accuracy": gps_accuracy},
+        "narrative": False,
+    }
+    url = f"{settings.VALHALLA_URL.rstrip('/')}/trace_route"
+    try:
+        response = requests.post(
+            url, json=body, headers=_headers(), timeout=settings.MAP_MATCH_TIMEOUT
+        )
+    except requests.RequestException as error:
+        raise Unavailable(type(error).__name__) from error
+    if response.status_code >= 500 or response.status_code in (401, 403, 429):
+        raise Unavailable(f"valhalla {response.status_code}")
+    data = _json(response)
+    if response.status_code >= 400:
+        # 4xx with a Valhalla error code (443 no path, 171 no edges near a point, …).
+        raise NoMatch(str(data.get("error_code", response.status_code)))
+    trip = data.get("trip")
+    if not isinstance(trip, dict) or not trip.get("legs"):
+        raise NoMatch("no trip")
+    line: list[list[float]] = []
+    try:
+        for leg in trip["legs"]:
+            for lat, lon in polyline.decode(leg["shape"], 6):
+                point = [_coord(lon), _coord(lat)]
+                if not line or line[-1] != point:
+                    line.append(point)
+        reached = max(int(loc.get("original_index", 0)) for loc in trip.get("locations", []))
+    except (KeyError, TypeError, ValueError) as error:
+        raise Unavailable("valhalla trace shape") from error
+    if len(line) < 2:
+        raise NoMatch("empty match")
+    return line, min(reached, len(shape) - 1)
+
+
 # --- OpenRouteService (hosted) ---------------------------------------------------------------
 
 

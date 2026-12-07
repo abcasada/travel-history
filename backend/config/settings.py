@@ -171,6 +171,9 @@ ROUTING_USER_AGENT = env.str(
 )
 ROUTING_TIMEOUT = env.float("ROUTING_TIMEOUT", 15.0)  # seconds per provider request
 ROUTING_CACHE_SECONDS = env.int("ROUTING_CACHE_SECONDS", 600)  # identical requests (§13.1)
+# Map matching of drive legs (§13.3): seconds per Valhalla trace_route request (a 16,000-point
+# chunk takes longer than a route).
+MAP_MATCH_TIMEOUT = env.float("MAP_MATCH_TIMEOUT", 120.0)
 
 # --- Tracker ingestion (PLAN.md §9.1) -------------------------------------------------------
 # Public origin trackers post to (e.g. https://travel.example.org, item 8); empty = the address
