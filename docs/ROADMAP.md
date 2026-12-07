@@ -179,7 +179,7 @@ Tiers: [M] builder-medium, [H] builder-high, [X] builder-xhigh, [R] reviewer-xhi
     - Status: done (2026-12-07; D-240; vehicles 0003 applied in dev)
 24. **[M] T22:** map-matched routes.
     - Footprint: `routing` (trace_route), `trips` (frozen map-matched versions), `core.jobs`. Flags: migrations (?), api (?).
-    - Status: in progress (2026-12-07, lane 2)
+    - Status: done (2026-12-07; D-270; trips 0012 applied in dev; Kansas extract only until the NA build)
 25. **[M] T23 + T24:** routing proxy and manual trips. Without an ORS key, use Valhalla only and leave the ORS fallback stubbed.
     - Status: done (2026-11-18)
 26. **[H] T25 core:** the drag editor, ported from gpx.studio (MIT, with attribution).
@@ -211,7 +211,7 @@ Tiers: [M] builder-medium, [H] builder-high, [X] builder-xhigh, [R] reviewer-xhi
       - Status: done (2026-12-06; D-130; real-device install test for Adam after a production deploy, docs/pwa.md)
     - **32b [H] T32 upload docs and bearer-token photo upload** (after item 31). [H]: auth surface, reusing item 7's hashed, revocable token pattern.
       - Footprint: `history` (uploads), `media`, `accounts` (tokens) (?), docs. Flags: api, migrations (?).
-      - Status: todo
+      - Status: in progress (2026-12-07, lane 1)
 33. **[H] T34:** roles and contributions.
     - Footprint: fe:trips, `trips`, `core.policy`. Flags: api (?), migrations (?).
     - Status: todo
@@ -427,10 +427,10 @@ P1. **[H] Parallel readiness (Adam, 2026-11-23; D-98).** Runs alone, in the main
    - Status: done (2026-12-06; D-131: the redirect is held while any editor has unsaved input; no browser storage)
 43f. **[M] Flaky frontend and e2e waits** (added 2026-12-06): `MobileShell.test.tsx` "the Me page holds the account menu" failed once under load (after switching to the desktop layout, `findByRole("link", {name: "Review"})` found an empty body; passes on rerun); the e2e's raw-history map wait failed once (14a-2's lane). Make both deterministic (await the lazy shell, a longer or event-based wait), and check for a real race.
    - Footprint: fe:shells (test), e2e. Flags: none.
-   - Status: in progress (2026-12-07, lane 1)
+   - Status: done (2026-12-07; D-260; lane e2e Chrome runs on the stack network)
 43g. **[H] Apply the sheet version to a flagged confirmed trip** (added 2026-12-07; pulled forward because Adam is about to enter many historical trips by spreadsheet). A re-imported trip sheet that changed a confirmed trip only flags it (rule 7, D-101/D-102); the review flag needs an explicit "apply the sheet version" action (per field or whole trip, with a diff, never silent), audited; in-app edits since the import still win unless the user picks the sheet's value. Runs after 24 (both change `trips`).
    - Footprint: `trips` (services, review flags), `history` (trip-sheet parsed tabs, read), fe:review (flag panel), fe:imports (?). Flags: api.
-   - Status: todo
+   - Status: in progress (2026-12-07, lane 2)
 
 42a. **[X] Go-live hardening from 41a** (re-scoped 2026-11-24: 41a found no blockers, but these are cheap and should land before 40c-2 deploys; docs/review/2026-11-24-go-live.md).
    - F-1 CSP for the installed PWA (WhiteNoise serves before the CSP middleware); F-2 no 40 MB anonymous bodies (per-endpoint limits); F-3 removing travel-users ends sessions at next request or refresh, plus an owner-role deactivate command; F-6 refresh pinned base digests and re-run the CPU smoke test (no AVX); F-7 Ninja docs/schema off in production, `requests` errors in `OidcBearer` → no user; F-8 tunnel requests with a non-public Host → 404; F-9 scope `all` requires an https issuer and client credentials; F-10 `public` visibility refused (422) until T37; F-11 dev-copy pruning and `e2e_cleanup` cover e2e persons, the `e2e` tag and trip-sheet batches. Smoke checks for each where possible.
@@ -644,3 +644,4 @@ Nature: mech = mechanical, mod = moderate, hard. Size is S/M/L/XL with approxima
 - 2026-12-07: item 19 done and verified in lane 2, merged (`./dev test-quick` 3540 + 377 passed in the main checkout; e2e green in the lane after rebasing on 31). D-230. /flights' suggestion list folded into /review. Lane 2 takes 22.
 - 2026-12-07: item 23 failed verification after rebasing on 19 and 31 (an unlabelled-font map layer from item 29 now reached by its e2e; its `MergeIn` schema name clashes with 19's); back to its builder; main held at 19. Item 22 done and verified in lane 2, merged (`./dev test-quick` 3581 + 387 passed in the main checkout; e2e green in the lane). D-250. Lane 2 takes 24 (its leg button touches fe:trips like 23's leg picker: it rebases onto 23 before its frontend part).
 - 2026-12-07: item 23 done and verified in lane 1 after its fix round (text-font on the airport labels plus a scan test; `VehicleMergeIn` plus a unique-schema-name test), rebased twice, merged (`./dev test-quick` 3869 + 408 passed in the main checkout; e2e green in the lane). D-240. Added 43g [H] (apply the sheet version; Adam is about to enter many historical trips). Lane 1 takes 43f; 43g follows 24.
+- 2026-12-07: item 24's first verification hit load-induced Vitest timeouts in unrelated tests (43f's deliberate stress loops, load 17 on 4 cores); main held. Item 43f done and verified in lane 1, merged (`./dev test-quick` 3869 + 408 passed; 30/30 flaky-set runs and 5/5 e2e under load in the lane). D-260. Item 24 then verified on top of it, merged (`./dev test-quick` 3940 + 414 passed). D-270; trips 0012 applied in dev. Lane 2 takes 43g, lane 1 takes 32b.
