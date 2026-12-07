@@ -26,3 +26,7 @@ Handoff for the orchestrator; fold into NEXT.md at merge.
   could draw flagged gaps differently (they're in `sources[0].gaps`, indexes into thinned
   points, not coordinates); no e2e step for the button (needs points + Valhalla in the e2e
   stack).
+- **Verified in the lane (2026-12-07):** `./dev test-quick` backend 3,940 passed; frontend 414
+  passed (two load timeouts in the first combined run passed on rerun and in `./dev
+  test-frontend`, exit 0); `./dev lint` exit 0; `./dev e2e` exit 0 (the first try hit
+  "sign-in service unreachable" right after the web container restarted; the rerun passed).
