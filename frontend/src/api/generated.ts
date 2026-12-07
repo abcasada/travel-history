@@ -1731,6 +1731,63 @@ export interface SeenIn {
   trip_updated_at: string | null;
 }
 
+/**
+ * 422: picks the current diff doesn't offer
+ */
+export type SheetApplyConflictOutUnknown = { [key: string]: unknown } | null;
+
+export interface SheetApplyConflictOut {
+  detail: string;
+  newer_flag_id?: number | null;
+  /** 409: newer_sheet, resolved, gone or trip_changed (look again) */
+  state?: string | null;
+  /** 422: new stops the picked legs need */
+  stops?: string[];
+  /** 422: picks the current diff doesn't offer */
+  unknown?: SheetApplyConflictOutUnknown;
+}
+
+export interface SheetApplyIn {
+  /** create the unknown people picked (Q-20) */
+  create_people?: boolean;
+  /** added or changed legs to apply, by sheet_key */
+  legs?: string[];
+  /** people to add to the trip, by name */
+  people?: string[];
+  /** core legs the sheet no longer has to delete */
+  remove_legs?: number[];
+  /** stops the sheet no longer has to delete (ids of the kept rows) */
+  remove_stops?: number[];
+  /** trip_updated_at from the review */
+  seen: string | null;
+  /** added or changed stops to apply, by sheet_key */
+  stops?: string[];
+  /** tags to add, by name */
+  tags?: string[];
+  /** trip fields to take from the sheet */
+  trip_fields?: string[];
+}
+
+/**
+ * what was applied, as sent
+ */
+export type SheetApplyOutApplied = { [key: string]: unknown };
+
+/**
+ * what the sheet offered and was kept as in the app
+ */
+export type SheetApplyOutDeclined = { [key: string]: unknown };
+
+export interface SheetApplyOut {
+  /** what was applied, as sent */
+  applied: SheetApplyOutApplied;
+  /** what the sheet offered and was kept as in the app */
+  declined: SheetApplyOutDeclined;
+  flag: FlagOut;
+  /** this flag and older ones it replaced */
+  resolved_flag_ids: number[];
+}
+
 export interface SheetConflictOut {
   detail: string;
   records: number[];
@@ -1748,6 +1805,8 @@ export interface SheetRowOut {
   mode?: string | null;
   name: string;
   row?: number | null;
+  /** the row's identity in the sheet (§28.9) */
+  sheet_key?: string | null;
   stop_id?: number | null;
 }
 
@@ -1763,6 +1822,36 @@ export interface SheetDiffOut {
   stops: SheetPartDiffOut;
   tags_added: string[];
   trip: SheetFieldChangeOut[];
+}
+
+/**
+ * leg sheet key -> new stops (sheet keys) it starts or ends at: apply them too
+ */
+export type SheetFlagReviewOutLegNeeds = {[key: string]: string[]};
+
+export interface SheetFlagReviewOut {
+  /** the sheet against the trip as it is now (null unless current); rows carry sheet_key, kept rows stop_id / leg_id */
+  diff: SheetDiffOut | null;
+  flag_id: number;
+  imported_at: string | null;
+  /** leg sheet key -> new stops (sheet keys) it starts or ends at: apply them too */
+  leg_needs: SheetFlagReviewOutLegNeeds;
+  message: string;
+  newer_flag_id: number | null;
+  /** the uploaded file's name */
+  original_name: string | null;
+  /** current (can be applied), newer_sheet (a later import replaced it: see newer_flag_id), resolved, or gone (the sheet no longer stands for this trip) */
+  state: string;
+  /** the spreadsheet tab */
+  tab: string;
+  /** the trip was saved again after the flag was raised */
+  trip_changed: boolean;
+  trip_id: number;
+  trip_title: string;
+  /** send back as `seen` when applying */
+  trip_updated_at: string;
+  /** names no person matches: applying them needs create_people */
+  unknown_people: string[];
 }
 
 export interface SheetIssueOut {
@@ -9418,6 +9507,101 @@ export function useListReviewFlags<TData = Awaited<ReturnType<typeof listReviewF
 
 
 
+export const getApplySheetVersionUrl = (flagId: number,) => {
+
+
+
+
+  return `/api/v1/review/flags/${flagId}/apply-sheet`
+}
+
+/**
+ * Apply the picked part of a flagged trip's sheet (nothing picked = keep the app's
+ * version) through the importer's own path: rows not picked stay, rows the sheet no longer
+ * has are deleted only when listed in remove_stops / remove_legs, saved routes are never
+ * recomputed. The flag (and older sheet flags it replaces) resolves, the sheet's link moves to
+ * this version and the audit log records the choice. 409 when the flag can't be applied any
+ * more or the trip changed since `seen`: look again.
+ * @summary Apply Sheet Version
+ */
+export const applySheetVersion = async (flagId: number,
+    sheetApplyIn: SheetApplyIn, options?: Parameters<typeof apiFetch>[1]): Promise<SheetApplyOut> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<SheetApplyOut>(getApplySheetVersionUrl(flagId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(sheetApplyIn)
+  }
+);}
+
+
+
+
+
+export const getApplySheetVersionMutationKey = () => ['applySheetVersion'] as const;
+
+export const getApplySheetVersionMutationOptions = <TError = SheetApplyConflictOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof applySheetVersion>>, TError,ApplySheetVersionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof applySheetVersion>>, TError,ApplySheetVersionMutationVariables, TContext> => {
+
+const mutationKey = getApplySheetVersionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof applySheetVersion>>, ApplySheetVersionMutationVariables> = (props) => {
+          const {flagId,data} = props ?? {};
+
+          return  applySheetVersion(flagId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApplySheetVersionMutationResult = NonNullable<Awaited<ReturnType<typeof applySheetVersion>>>
+    export type ApplySheetVersionMutationBody = SheetApplyIn
+    export type ApplySheetVersionMutationError = SheetApplyConflictOut
+    export type ApplySheetVersionMutationVariables = {flagId: number;data: SheetApplyIn}
+
+    /**
+ * @summary Apply Sheet Version
+ */
+export const useApplySheetVersion = <TError = SheetApplyConflictOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof applySheetVersion>>, TError,ApplySheetVersionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof applySheetVersion>>,
+        TError,
+        ApplySheetVersionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApplySheetVersionMutationOptions(options), queryClient);
+    }
+
 export const getResolveReviewFlagUrl = (flagId: number,) => {
 
 
@@ -9493,6 +9677,109 @@ export const useResolveReviewFlag = <TError = unknown,
       > => {
       return useMutation(getResolveReviewFlagMutationOptions(options), queryClient);
     }
+
+export const getGetSheetFlagReviewUrl = (flagId: number,) => {
+
+
+
+
+  return `/api/v1/review/flags/${flagId}/sheet`
+}
+
+/**
+ * A trip-sheet flag's sheet against the trip as it is now (recomputed on every look), and
+ * whether it can still be applied. Only the trip's owner, whose sheet it is (else 404).
+ * @summary Get Sheet Flag Review
+ */
+export const getSheetFlagReview = async (flagId: number, options?: Parameters<typeof apiFetch>[1]): Promise<SheetFlagReviewOut> => {
+
+  return apiFetch<SheetFlagReviewOut>(getGetSheetFlagReviewUrl(flagId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSheetFlagReviewQueryKey = (flagId: number,) => {
+    return [
+    `/api/v1/review/flags/${flagId}/sheet`
+    ] as const;
+    }
+
+
+export const getGetSheetFlagReviewQueryOptions = <TData = Awaited<ReturnType<typeof getSheetFlagReview>>, TError = unknown>(flagId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSheetFlagReview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSheetFlagReviewQueryKey(flagId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSheetFlagReview>>> = ({ signal }) => getSheetFlagReview(flagId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: flagId !== null && flagId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSheetFlagReview>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSheetFlagReviewQueryResult = NonNullable<Awaited<ReturnType<typeof getSheetFlagReview>>>
+export type GetSheetFlagReviewQueryError = unknown
+
+
+export function useGetSheetFlagReview<TData = Awaited<ReturnType<typeof getSheetFlagReview>>, TError = unknown>(
+ flagId: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSheetFlagReview>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSheetFlagReview>>,
+          TError,
+          Awaited<ReturnType<typeof getSheetFlagReview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSheetFlagReview<TData = Awaited<ReturnType<typeof getSheetFlagReview>>, TError = unknown>(
+ flagId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSheetFlagReview>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSheetFlagReview>>,
+          TError,
+          Awaited<ReturnType<typeof getSheetFlagReview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSheetFlagReview<TData = Awaited<ReturnType<typeof getSheetFlagReview>>, TError = unknown>(
+ flagId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSheetFlagReview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Sheet Flag Review
+ */
+
+export function useGetSheetFlagReview<TData = Awaited<ReturnType<typeof getSheetFlagReview>>, TError = unknown>(
+ flagId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSheetFlagReview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSheetFlagReviewQueryOptions(flagId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getMergeCandidatesUrl = () => {
 

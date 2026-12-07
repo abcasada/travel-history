@@ -6611,6 +6611,190 @@
         "title": "Setup",
         "type": "object"
       },
+      "SheetApplyConflictOut": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "newer_flag_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Newer Flag Id"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "409: newer_sheet, resolved, gone or trip_changed (look again)",
+            "title": "State"
+          },
+          "stops": {
+            "default": [],
+            "description": "422: new stops the picked legs need",
+            "items": {
+              "type": "string"
+            },
+            "title": "Stops",
+            "type": "array"
+          },
+          "unknown": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "422: picks the current diff doesn't offer",
+            "title": "Unknown"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "SheetApplyConflictOut",
+        "type": "object"
+      },
+      "SheetApplyIn": {
+        "properties": {
+          "create_people": {
+            "default": false,
+            "description": "create the unknown people picked (Q-20)",
+            "title": "Create People",
+            "type": "boolean"
+          },
+          "legs": {
+            "default": [],
+            "description": "added or changed legs to apply, by sheet_key",
+            "items": {
+              "type": "string"
+            },
+            "title": "Legs",
+            "type": "array"
+          },
+          "people": {
+            "default": [],
+            "description": "people to add to the trip, by name",
+            "items": {
+              "type": "string"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "remove_legs": {
+            "default": [],
+            "description": "core legs the sheet no longer has to delete",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Remove Legs",
+            "type": "array"
+          },
+          "remove_stops": {
+            "default": [],
+            "description": "stops the sheet no longer has to delete (ids of the kept rows)",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Remove Stops",
+            "type": "array"
+          },
+          "seen": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "trip_updated_at from the review",
+            "title": "Seen"
+          },
+          "stops": {
+            "default": [],
+            "description": "added or changed stops to apply, by sheet_key",
+            "items": {
+              "type": "string"
+            },
+            "title": "Stops",
+            "type": "array"
+          },
+          "tags": {
+            "default": [],
+            "description": "tags to add, by name",
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "trip_fields": {
+            "default": [],
+            "description": "trip fields to take from the sheet",
+            "items": {
+              "type": "string"
+            },
+            "title": "Trip Fields",
+            "type": "array"
+          }
+        },
+        "required": [
+          "seen"
+        ],
+        "title": "SheetApplyIn",
+        "type": "object"
+      },
+      "SheetApplyOut": {
+        "properties": {
+          "applied": {
+            "additionalProperties": true,
+            "description": "what was applied, as sent",
+            "title": "Applied",
+            "type": "object"
+          },
+          "declined": {
+            "additionalProperties": true,
+            "description": "what the sheet offered and was kept as in the app",
+            "title": "Declined",
+            "type": "object"
+          },
+          "flag": {
+            "$ref": "#/components/schemas/FlagOut"
+          },
+          "resolved_flag_ids": {
+            "description": "this flag and older ones it replaced",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Resolved Flag Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "flag",
+          "applied",
+          "declined",
+          "resolved_flag_ids"
+        ],
+        "title": "SheetApplyOut",
+        "type": "object"
+      },
       "SheetConflictOut": {
         "properties": {
           "detail": {
@@ -6725,6 +6909,130 @@
           "new"
         ],
         "title": "SheetFieldChangeOut",
+        "type": "object"
+      },
+      "SheetFlagReviewOut": {
+        "properties": {
+          "diff": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SheetDiffOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the sheet against the trip as it is now (null unless current); rows carry sheet_key, kept rows stop_id / leg_id"
+          },
+          "flag_id": {
+            "title": "Flag Id",
+            "type": "integer"
+          },
+          "imported_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imported At"
+          },
+          "leg_needs": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "description": "leg sheet key -> new stops (sheet keys) it starts or ends at: apply them too",
+            "title": "Leg Needs",
+            "type": "object"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "newer_flag_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Newer Flag Id"
+          },
+          "original_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the uploaded file's name",
+            "title": "Original Name"
+          },
+          "state": {
+            "description": "current (can be applied), newer_sheet (a later import replaced it: see newer_flag_id), resolved, or gone (the sheet no longer stands for this trip)",
+            "title": "State",
+            "type": "string"
+          },
+          "tab": {
+            "description": "the spreadsheet tab",
+            "title": "Tab",
+            "type": "string"
+          },
+          "trip_changed": {
+            "description": "the trip was saved again after the flag was raised",
+            "title": "Trip Changed",
+            "type": "boolean"
+          },
+          "trip_id": {
+            "title": "Trip Id",
+            "type": "integer"
+          },
+          "trip_title": {
+            "title": "Trip Title",
+            "type": "string"
+          },
+          "trip_updated_at": {
+            "description": "send back as `seen` when applying",
+            "format": "date-time",
+            "title": "Trip Updated At",
+            "type": "string"
+          },
+          "unknown_people": {
+            "description": "names no person matches: applying them needs create_people",
+            "items": {
+              "type": "string"
+            },
+            "title": "Unknown People",
+            "type": "array"
+          }
+        },
+        "required": [
+          "flag_id",
+          "trip_id",
+          "trip_title",
+          "state",
+          "message",
+          "newer_flag_id",
+          "tab",
+          "original_name",
+          "imported_at",
+          "trip_updated_at",
+          "trip_changed",
+          "diff",
+          "leg_needs",
+          "unknown_people"
+        ],
+        "title": "SheetFlagReviewOut",
         "type": "object"
       },
       "SheetIssueOut": {
@@ -6973,6 +7281,18 @@
               }
             ],
             "title": "Row"
+          },
+          "sheet_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the row's identity in the sheet (\u00a728.9)",
+            "title": "Sheet Key"
           },
           "stop_id": {
             "anyOf": [
@@ -13694,6 +14014,78 @@
         ]
       }
     },
+    "/api/v1/review/flags/{flag_id}/apply-sheet": {
+      "post": {
+        "description": "Apply the picked part of a flagged trip's sheet (nothing picked = keep the app's\nversion) through the importer's own path: rows not picked stay, rows the sheet no longer\nhas are deleted only when listed in remove_stops / remove_legs, saved routes are never\nrecomputed. The flag (and older sheet flags it replaces) resolves, the sheet's link moves to\nthis version and the audit log records the choice. 409 when the flag can't be applied any\nmore or the trip changed since `seen`: look again.",
+        "operationId": "applySheetVersion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "flag_id",
+            "required": true,
+            "schema": {
+              "title": "Flag Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SheetApplyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetApplyOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetApplyConflictOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetApplyConflictOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Apply Sheet Version",
+        "tags": [
+          "trips",
+          "review"
+        ]
+      }
+    },
     "/api/v1/review/flags/{flag_id}/resolve": {
       "post": {
         "description": "Mark the flag resolved (the trip stays as it is); the trip leaves the review list when\nno open flag is left.",
@@ -13730,6 +14122,48 @@
           }
         ],
         "summary": "Resolve Review Flag",
+        "tags": [
+          "trips",
+          "review"
+        ]
+      }
+    },
+    "/api/v1/review/flags/{flag_id}/sheet": {
+      "get": {
+        "description": "A trip-sheet flag's sheet against the trip as it is now (recomputed on every look), and\nwhether it can still be applied. Only the trip's owner, whose sheet it is (else 404).",
+        "operationId": "getSheetFlagReview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "flag_id",
+            "required": true,
+            "schema": {
+              "title": "Flag Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetFlagReviewOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Get Sheet Flag Review",
         "tags": [
           "trips",
           "review"
