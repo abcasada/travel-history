@@ -67,6 +67,53 @@ with `shape_match: map_snap`, `costing: auto`, `use_timestamps: true`,
 `map_matched` with `source_time_range`. Discontinuities (no match) are kept as GPS straight
 segments and flagged. Meili cache limits are set in the Valhalla config to bound RAM.
 
+**As built (item 24, D-270):** `travel/routing/matching.py` (pure: thin, coverage runs,
+windows, stitch, gaps), `providers.valhalla_trace` (the only outbound trace request: the
+self-hosted Valhalla, generic headers), `travel/trips/map_matching.py` (attempts, worker,
+backfill) and the task `trips.map_match_leg` (lock `map-matching`: one match at a time on the
+server, which bounds Valhalla's memory).
+
+- **Whose points:** the leg's *points owner*, the trip owner for a core leg, the author for a
+  contributed one (`policy.leg_points_owner_id`, SQL `app.leg_points_owner`). The worker reads
+  them as that owner under RLS and saves as them; only they may ask (`can_request_map_match`).
+- **Points:** `[start_utc, end_utc]` of the leg, oldest first; fixes worse than 250 m dropped;
+  thinned to ≥ 25 m (first and last point kept). Fewer than two: `no_points`.
+- **Windows:** ≤ 16,000 points and ≤ 150 km along the trace (Valhalla's trace `max_distance` is
+  200 km), `search_radius` = the window's 75th-percentile accuracy within 15–100 m (50 m when
+  unknown), `gps_accuracy` = its median within 5–100 m. A window matched to its end is followed
+  by one starting 20 points earlier, stitched at the new piece's vertex nearest the old end
+  (searched in its first half).
+- **Valhalla's answer** (checked against the Kansas service): `trace_route` returns the first
+  matched piece as `trip` and further pieces as `alternates`, each with the `original_index` of
+  the points it covers; points no piece covers weren't matched. Pieces at neighbouring points
+  join directly; more than 100 m apart they join with a straight segment, flagged. Unmatched
+  points stay in the line as recorded (flagged `no_match`); a window that matches nothing new
+  skips ahead 1, 2, 4 … (≤ 32) points, at most 400 requests a leg. A lone unmatched first or last
+  fix under 100 m isn't flagged.
+- **Coverage:** points outside `VALHALLA_COVERAGE` are never sent; they stay GPS, flagged
+  `outside_coverage`; a leg with none inside fails `outside_coverage` without a request. There is
+  no hosted fallback for traces (rule 13).
+- **Result:** a new version (rule 5; the GPS version stays) of kind `map_matched`, engine
+  `valhalla` with its version and data date, `waypoints` = first and last matched point,
+  `source_time_range` = the leg's times, `sources` = one `{source: history, engine, points,
+  thinned, matched_points, windows, verified, gaps: [{after_point, before_point, reason,
+  length_m}]}` (indexes into the thinned points). Saved only if the leg's current route is
+  still the one the match started from (`superseded` otherwise). Automatic matches don't
+  count as an in-app edit of the trip (`touch(in_app=False)`); a manual one does.
+- **Attempts** (`trips_mapmatch`, trips 0012): `queued` → `matched` | `failed` with `reason`
+  (`no_points`, `outside_coverage`, `no_match`, `unavailable`, `superseded`, `not_eligible`),
+  trigger (`confirm`, `manual`, `backfill`), the source and new route, counts only. Owner-only
+  RLS (the points owner), one queued attempt per leg.
+- **Triggers:** confirming a detected candidate (`detected.after_confirm`: its drive and bus
+  legs whose current route is `gps`); "Match to roads" on a drive or bus leg with times
+  (`POST /legs/{id}/routes/match`, any current kind except `map_matched`); the nightly
+  `map_matching` job (04:57 UTC) queues ≤ 20 of each user's confirmed trips' `gps` drive and
+  bus legs, retrying a failure only when it was `unavailable` or the coverage changed since.
+- **Statistics** follow the current version: territory fingerprints include
+  `current_route_id`, distances read the current route's length (`leg.distance_m` moves too).
+- **Measured** (resource-budget.md §21.10): 597 km synthetic Kansas drive, 18,691 thinned
+  points, 5 requests, 5.3 s; Valhalla 116 → 205 MiB.
+
 ### 13.4 Drag-to-reshape: port gpx.studio's anchor routing (MIT, with attribution)
 
 Chosen over `@maplibre/maplibre-gl-directions` (D-14): gpx.studio's approach can edit **any**

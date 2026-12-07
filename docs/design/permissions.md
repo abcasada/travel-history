@@ -334,6 +334,19 @@ Notes:
     own-proposal rule, versions never changed) and the matrix rows `propose_route`,
     `view_alice_route_cache`, `delete_alice_route_cache`, `save_route_version_on_bobs_leg`
     (now 102 actions × 7 actors).
+- Map matching (work-order item 24, D-270; routing.md §13.3):
+  - `POST /legs/{id}/routes/match` and `GET` of its state need `policy.can_request_map_match`:
+    saving a route version on the leg (`can_save_route_version`) **and** being its points owner
+    (the trip owner for a core leg, the author for a contributed one), because the match reads
+    that person's raw history. Others get 403 (a leg they can't see, 404); the state shows them
+    `can_request: false` and no attempt.
+  - `trips_mapmatch` is owner-only: `own_all` lets the points owner read and write their own
+    attempts, and insert or update only for a leg they may edit
+    (`app.can_edit_leg`, `app.leg_points_owner(leg_id) = owner_id`). The worker acts as that
+    owner; the new version goes through `route_insert` like any other.
+  - Tests: `tests/permissions/test_map_match_api.py` (every actor, both legs) and the matrix
+    rows `request_map_match_core`, `request_map_match_bobs_leg`, `view_alice_map_match`,
+    `update_alice_map_match`.
 - Trip spreadsheet import (work-order item 14c-1, [trip-sheet.md](trip-sheet.md) §28.10,
   D-100 to D-102):
   - Uploads of kind `trip_sheet` need `policy.can_import` like every import (Viewers 403).

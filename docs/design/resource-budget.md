@@ -198,6 +198,20 @@ samples):
   copied cache) takes about 4 min.
 
 
+### 21.10 Measured: map matching (2026-12-07, work-order item 24)
+
+On the Xeon W3565 against the shared Kansas Valhalla (3.9.1, Meili cache at its default), one
+synthetic drive: Valhalla's own route from Lawrence to Goodland (597 km), densified to 48,210
+points about 12 m apart, jittered by up to 8 m, timed at 25 m/s.
+
+| Thinned points | Requests (windows) | Gaps | Matched length | Time | Valhalla RSS |
+|---|---|---|---|---|---|
+| 18,691 | 5 (150 km each) | 0 | 596.2 km (road 596.9 km) | 5.3 s | 116 → 205 MiB peak |
+
+Matching runs one leg at a time (lock `map-matching`), so Valhalla's extra memory stays about
+100 MiB; a nightly backfill of 20 legs a user is seconds to a few minutes. Real history with
+sparse or noisy points will need more requests (failed windows skip ahead, ≤ 400 a leg).
+
 ### 21.9 Measured: basic photos (2026-12-06, work-order item 31)
 
 On the Xeon W3565 (no AVX), one photo per fresh process (`VmHWM`; the Django setup alone is
