@@ -50,7 +50,9 @@ def _plate(f, vehicle, guess="1234"):
 
 def _replace(f, vehicle, periods):
     def run():
-        _sql("SELECT app.replace_vehicle_ownership(%s, %s::jsonb)", [vehicle.pk, json.dumps(periods)])
+        _sql(
+            "SELECT app.replace_vehicle_ownership(%s, %s::jsonb)", [vehicle.pk, json.dumps(periods)]
+        )
         return True
 
     return _rolled_back(run)
@@ -117,13 +119,19 @@ ACTIONS = {
     # Alice's private person: only she can see them, so only she can record them as an owner.
     "replace_ownership:private_person": (
         lambda f, a: _replace(f, f.vehicle, _owned_by(f.alices_private_person.pk)),
-        lambda f, u: policy.can_manage_vehicle(u, f.vehicle)
-        and policy.can_view_person(u, f.alices_private_person),
+        lambda f, u: (
+            policy.can_manage_vehicle(u, f.vehicle)
+            and policy.can_view_person(u, f.alices_private_person)
+        ),
     ),
     "set_owner_row_to_private_person": (
-        lambda f, a: updates(VehicleOwnership, _own_period(f), owner_person=f.alices_private_person),
-        lambda f, u: policy.can_manage_vehicle(u, f.vehicle)
-        and policy.can_view_person(u, f.alices_private_person),
+        lambda f, a: updates(
+            VehicleOwnership, _own_period(f), owner_person=f.alices_private_person
+        ),
+        lambda f, u: (
+            policy.can_manage_vehicle(u, f.vehicle)
+            and policy.can_view_person(u, f.alices_private_person)
+        ),
     ),
     "merge:carol_entered_into_vehicle": (
         lambda f, a: _merge(f, f.carol_entered_vehicle, f.vehicle),
@@ -142,9 +150,7 @@ ACTIONS = {
         lambda f, u: policy.can_delete_vehicle(u, f.carol_entered_vehicle),
     ),
     "delete_vehicle_a_leg_uses": (
-        lambda f, a: _rolled_back(
-            lambda: _with_leg_vehicle(f) and _deletes(f.vehicle) is True
-        ),
+        lambda f, a: _rolled_back(lambda: _with_leg_vehicle(f) and _deletes(f.vehicle) is True),
         None,  # the policy allows the managing user; the database refuses it (in use)
     ),
     "read_plate:hidden_vehicle": (
@@ -478,7 +484,9 @@ def test_merge_moves_every_leg_and_earlier_merges(client, scenario):
     f = scenario
     with as_owner():
         dup = Vehicle.objects.create(nickname="Duplicate", created_by=f.alice)
-        VehicleOwnership.objects.create(vehicle=dup, owner_person=f.alice.person, created_by=f.alice)
+        VehicleOwnership.objects.create(
+            vehicle=dup, owner_person=f.alice.person, created_by=f.alice
+        )
         VehiclePrivate.objects.create(vehicle=dup, vin="SYNTHETICVIN00001")
         older = Vehicle.objects.create(nickname="Older dup", created_by=f.alice, merged_into=dup)
         VehicleOwnership.objects.create(
@@ -512,7 +520,9 @@ def test_merge_moves_every_leg_and_earlier_merges(client, scenario):
     assert dup.pk not in listed and older.pk not in listed
     assert _get(client, f, "alice", f"{API}/vehicles/{dup.pk}")["merged_into"] == f.vehicle.pk
     # Merged once is final.
-    again = call(client, "POST", f"{API}/vehicles/merge", {"source_id": dup.pk, "target_id": f.vehicle.pk})
+    again = call(
+        client, "POST", f"{API}/vehicles/merge", {"source_id": dup.pk, "target_id": f.vehicle.pk}
+    )
     assert again.status_code == 409
     # A leg still sent with the duplicate gets the vehicle it was merged into.
     leg = call(client, "PATCH", f"{API}/legs/{f.core_leg.pk}", {"vehicle_id": dup.pk})
@@ -587,7 +597,9 @@ def test_stats_fold_merged_vehicles_and_keep_hidden_ones_unnamed(client, scenari
         dup = Vehicle.objects.create(
             nickname="Duplicate", created_by=f.alice, merged_into=f.vehicle
         )
-        VehicleOwnership.objects.create(vehicle=dup, owner_person=f.alice.person, created_by=f.alice)
+        VehicleOwnership.objects.create(
+            vehicle=dup, owner_person=f.alice.person, created_by=f.alice
+        )
         trip = f.trips["family"]
         trip.status = "confirmed"
         trip.save(update_fields=["status"])

@@ -18,6 +18,8 @@ export type TripFilter = {
   purpose: number[];
   tag: number[];
   mode: TravelMode[];
+  /** Trips with a leg in any of these vehicles (the vehicle page links here, item 23). */
+  vehicle: number[];
   /** Trips this person is on (the API takes one). */
   person: number | null;
   visibility: Visibility | null;
@@ -34,6 +36,7 @@ export const EMPTY_FILTER: TripFilter = {
   purpose: [],
   tag: [],
   mode: [],
+  vehicle: [],
   person: null,
   visibility: null,
   status: null,
@@ -64,6 +67,7 @@ export function readTripFilter(params: URLSearchParams): TripFilter {
     purpose: ids(params, "purpose"),
     tag: ids(params, "tag"),
     mode: params.getAll("mode").filter((m) => MODES.has(m)) as TravelMode[],
+    vehicle: ids(params, "vehicle"),
     person: ids(params, "person")[0] ?? null,
     visibility: VISIBILITIES.has(params.get("visibility") ?? "")
       ? (params.get("visibility") as Visibility)
@@ -80,6 +84,7 @@ const FILTER_KEYS = [
   "purpose",
   "tag",
   "mode",
+  "vehicle",
   "person",
   "visibility",
   "status",
@@ -96,6 +101,7 @@ export function writeTripFilter(params: URLSearchParams, filter: TripFilter): UR
   for (const id of filter.purpose) next.append("purpose", String(id));
   for (const id of filter.tag) next.append("tag", String(id));
   for (const mode of filter.mode) next.append("mode", mode);
+  for (const id of filter.vehicle) next.append("vehicle", String(id));
   if (filter.person !== null) next.set("person", String(filter.person));
   if (filter.visibility) next.set("visibility", filter.visibility);
   if (filter.status) next.set("status", filter.status);
@@ -116,6 +122,7 @@ export function apiParams(filter: TripFilter, bbox?: string | null): GetTripMapP
   if (filter.purpose.length) params.purpose = filter.purpose;
   if (filter.tag.length) params.tag = filter.tag;
   if (filter.mode.length) params.mode = filter.mode;
+  if (filter.vehicle.length) params.vehicle = filter.vehicle;
   if (filter.person !== null) params.person = filter.person;
   if (filter.visibility) params.visibility = filter.visibility;
   if (filter.status) params.status = filter.status;

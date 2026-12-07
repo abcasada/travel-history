@@ -14,6 +14,7 @@ import { formatDateRange, formatInZone } from "../lib/time";
 import { useShortcuts } from "../platform/shortcuts";
 import { Button, Section } from "../ui/form";
 import { MutationError, QueryState } from "../ui/QueryState";
+import { vehiclePaths } from "../vehicles/paths";
 import { useInvalidateTrip } from "./cache";
 import { airlineLabel } from "./inputs";
 import { MyLegToggle } from "./LegPeople";
@@ -325,6 +326,14 @@ function LegRow({ leg, trip, onEdit }: { leg: LegOut; trip: TripDetailOut; onEdi
         </span>
       </div>
       {flight && <p className="text-xs text-slate-600">{flight}</p>}
+      {leg.vehicle && (
+        <p className="text-xs text-slate-600">
+          In{" "}
+          <Link to={vehiclePaths.vehicle(leg.vehicle.id)} className="text-blue-700 hover:underline">
+            {leg.vehicle.label}
+          </Link>
+        </p>
+      )}
       {leg.start_utc && (
         <p className="text-xs text-slate-500">
           {formatInZone(leg.start_utc, leg.start_tz)}

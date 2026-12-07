@@ -1,6 +1,8 @@
+import { Link } from "react-router";
 import { type DistanceStatsOut, type TravelMode, useGetDistanceStats } from "../api/generated";
 import { label, MODE_COLORS, MODE_LABELS } from "../trips/labels";
 import { QueryState } from "../ui/QueryState";
+import { vehiclePaths } from "../vehicles/paths";
 import { distanceParams, type StatsFilter } from "./filter";
 import { type DistanceUnit, formatDistance } from "./units";
 
@@ -127,8 +129,18 @@ function Distances({
       ) : (
         <ul className="mb-3 divide-y rounded border text-sm" aria-label="By vehicle">
           {data.by_vehicle.map((row) => (
-            <li key={row.vehicle_id} className="flex justify-between gap-2 px-3 py-1">
-              <span>{row.name}</span>
+            <li key={row.vehicle_id ?? "unseen"} className="flex justify-between gap-2 px-3 py-1">
+              {/* Vehicles the reader can't see come as one row without an id (item 23). */}
+              {row.vehicle_id === null ? (
+                <span className="text-slate-600">{row.name}</span>
+              ) : (
+                <Link
+                  to={vehiclePaths.vehicle(row.vehicle_id)}
+                  className="text-blue-700 hover:underline"
+                >
+                  {row.name}
+                </Link>
+              )}
               <span className="tabular-nums">{formatDistance(row.distance_m, unit)}</span>
             </li>
           ))}

@@ -14,6 +14,9 @@ import { TagsPage } from "../trips/TagsPage";
 import { TripDetailPage } from "../trips/TripDetailPage";
 import { TripEditPage, TripNewPage } from "../trips/TripEditPage";
 import { TripListPage } from "../trips/TripListPage";
+import { VehicleEditPage, VehicleNewPage } from "../vehicles/VehicleForm";
+import { VehiclePage } from "../vehicles/VehiclePage";
+import { VehiclesPage } from "../vehicles/VehiclesPage";
 import { AboutPage } from "./About";
 import { HistoryPage } from "./History";
 import { MePage } from "./Me";
@@ -36,7 +39,10 @@ export function ListRoutes() {
       <Route path="people" element={<PeoplePage />} />
       <Route path="review" element={<ReviewPage />} />
       <Route path="stats" element={<StatsPage />} />
-      <Route path="vehicles" element={<Placeholder title="Vehicles" phase="phase 4" />} />
+      <Route path="vehicles" element={<VehiclesPage />} />
+      <Route path="vehicles/new" element={<VehicleNewPage />} />
+      <Route path="vehicles/:vehicleId" element={<VehiclePage />} />
+      <Route path="vehicles/:vehicleId/edit" element={<VehicleEditPage />} />
       <Route path="flights" element={<FlightsPage />} />
       <Route path="imports" element={<ImportsPage />} />
       <Route path="imports/:batchId" element={<TripSheetPreviewPage />} />

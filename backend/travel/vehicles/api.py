@@ -244,7 +244,7 @@ def list_vehicles(request):
 
 @router.get("/vehicles/match", response=list[VehicleMatchOut], operation_id="matchVehicles")
 def match_vehicles(request, params: Query[MatchIn]):
-    """"Is it this one?": visible vehicles like the one described (make, model or nickname
+    """ "Is it this one?": visible vehicles like the one described (make, model or nickname
     needed), best first. With `plate_last4`, each answers only whether its plate ends that
     way; a guess is tested against these candidates only, 20 guesses a day (429 after)."""
     try:
@@ -340,4 +340,3 @@ def replace_ownership(request, vehicle_id: int, payload: OwnershipReplaceIn):
         _fail(error)
     vehicle.refresh_from_db()
     return _detail(request.user, vehicle)
-

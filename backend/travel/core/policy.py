@@ -430,7 +430,7 @@ def can_delete_vehicle(user, vehicle: Vehicle) -> bool:
 
 
 def can_check_vehicle_plate(user, vehicle: Vehicle) -> bool:
-    """"Is it this one?": Admins and Members, against a vehicle they can see
+    """ "Is it this one?": Admins and Members, against a vehicle they can see
     (SQL: `app.vehicle_plate_matches`, which answers only true or false)."""
     return can_create(user) and can_view_vehicle(user, vehicle)
 

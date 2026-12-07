@@ -10,6 +10,7 @@ migration 0003 for the steps RLS can't express row by row).
 from __future__ import annotations
 
 import datetime as dt
+import itertools
 import json
 import re
 from collections.abc import Iterator
@@ -198,7 +199,7 @@ def check_periods(periods: list[Period]) -> list[Period]:
         if p.valid_from and p.valid_to and p.valid_to <= p.valid_from:
             raise invalid("a period ends after it starts")
     ordered = sorted(periods, key=lambda p: (p.valid_from is not None, p.valid_from or dt.date.min))
-    for earlier, later in zip(ordered, ordered[1:], strict=False):
+    for earlier, later in itertools.pairwise(ordered):
         if earlier.valid_to is None or later.valid_from is None:
             raise invalid("two owners at the same time: the periods overlap")
         if earlier.valid_to > later.valid_from:

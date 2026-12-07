@@ -18,6 +18,7 @@ import { changed, useUnsavedInput } from "../auth/unsaved";
 import { browserZone, isValidZone, utcToZoned, zonedToUtc } from "../lib/time";
 import { Button, Field, inputClass, Section } from "../ui/form";
 import { MutationError } from "../ui/QueryState";
+import { VehiclePicker } from "../vehicles/VehiclePicker";
 import { useInvalidateTrip } from "./cache";
 import { AirlineSearch, AirportSearch, airlineLabel, airportLabel, ZonedTimeInput } from "./inputs";
 import { LegPeople } from "./LegPeople";
@@ -41,8 +42,13 @@ export type LegValues = {
   airline: AirlineRef | null;
   seat: string;
   cabin_class: CabinClass | "";
+  /** A vehicle id, "" for none (or one the editor can't see: the API sends it as null). */
+  vehicle_id: string;
   notes: string;
 };
+
+/** Modes that never take a vehicle from the family's list. */
+const NO_VEHICLE = new Set<TravelMode>(["flight", "train", "walk"]);
 
 export function initialLeg(trip: TripDetailOut, leg?: LegOut): LegValues {
   const previous = trip.legs[trip.legs.length - 1];
@@ -66,6 +72,7 @@ export function initialLeg(trip: TripDetailOut, leg?: LegOut): LegValues {
     airline: leg?.airline ?? null,
     seat: leg?.seat ?? "",
     cabin_class: (leg?.cabin_class as CabinClass | "" | undefined) ?? "",
+    vehicle_id: leg?.vehicle ? String(leg.vehicle.id) : "",
     notes: leg?.notes ?? "",
   };
 }
@@ -81,8 +88,18 @@ export function validateLeg(v: LegValues): Record<string, string> {
   return errors;
 }
 
-export function toLegPayload(v: LegValues): LegIn {
+/** `loaded` is what the leg had: the vehicle is sent only when it changed, so saving a leg whose
+ * vehicle the editor can't see (shown as none) keeps it. */
+export function toLegPayload(v: LegValues, loaded?: LegValues): LegIn {
   const flight = v.mode === "flight";
+  const vehicle =
+    loaded === undefined
+      ? v.vehicle_id && !NO_VEHICLE.has(v.mode)
+        ? { vehicle_id: Number(v.vehicle_id) }
+        : {}
+      : v.vehicle_id !== loaded.vehicle_id
+        ? { vehicle_id: v.vehicle_id ? Number(v.vehicle_id) : null }
+        : {};
   return {
     mode: v.mode,
     origin_stop_id: v.origin_stop_id ? Number(v.origin_stop_id) : null,
@@ -99,7 +116,7 @@ export function toLegPayload(v: LegValues): LegIn {
     airline_id: flight ? (v.airline?.id ?? null) : null,
     seat: flight ? v.seat.trim() : "",
     cabin_class: flight && v.cabin_class ? v.cabin_class : null,
-    // TODO(item 23, T21): a vehicle picker once `GET /vehicles` exists (vehicle_id).
+    ...vehicle,
     notes: v.notes,
   };
 }
@@ -256,7 +273,7 @@ export function LegForm({
         onDone();
       },
     };
-    if (leg) update.mutate({ legId: leg.id, data: toLegPayload(values) }, done);
+    if (leg) update.mutate({ legId: leg.id, data: toLegPayload(values, loaded) }, done);
     else create.mutate({ tripId: trip.id, data: toLegPayload(values) }, done);
   };
 
@@ -427,6 +444,13 @@ export function LegForm({
             </Field>
           </div>
         </>
+      )}
+      {(!NO_VEHICLE.has(values.mode) || values.vehicle_id) && (
+        <VehiclePicker
+          value={values.vehicle_id}
+          error={errors.vehicle_id}
+          onChange={(vehicle_id) => set({ vehicle_id })}
+        />
       )}
       <div className="mb-3 grid gap-2">
         <ZonedTimeInput
