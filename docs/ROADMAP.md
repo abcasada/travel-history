@@ -176,7 +176,7 @@ Tiers: [M] builder-medium, [H] builder-high, [X] builder-xhigh, [R] reviewer-xhi
     - Status: todo
 23. **[H] T21:** vehicles.
     - Footprint: `vehicles`, `core.policy`, fe:vehicles (new), fe:trips (leg vehicle picker). Flags: migrations, api.
-    - Status: todo
+    - Status: in progress (2026-12-07, lane 1)
 24. **[M] T22:** map-matched routes.
     - Footprint: `routing` (trace_route), `trips` (frozen map-matched versions), `core.jobs`. Flags: migrations (?), api (?).
     - Status: todo
@@ -204,7 +204,7 @@ Tiers: [M] builder-medium, [H] builder-high, [X] builder-xhigh, [R] reviewer-xhi
     - Status: done (2026-12-06; D-150: mobile tabs Map / Trips / History / Me; real-device check in Adam's review batch)
 31. **[H] T31:** basic photos. Tests must prove no EXIF, XMP, IPTC, maker notes, or HEIC metadata survive.
     - Footprint: `media`, `core.jobs` (orphan sweep), `config` (limits) (?), fe:trips (photos, cover), fe:upload (?). Flags: api, migrations (?).
-    - Status: in progress (2026-12-06, lane 1)
+    - Status: done (2026-12-07; D-220; media 0004 applied in dev)
 32. **T30 + T32,** split 2026-11-23 into two items with different dependencies.
     - **32a [M] T30 PWA polish:** install, offline shell, iOS meta, tested over Q-8's SSH port-forward (answered: (a)). Pulled forward to run beside item 11 after Review pause B.
       - Footprint: fe:pwa, fe:platform (?). Flags: none.
@@ -637,3 +637,4 @@ Nature: mech = mechanical, mod = moderate, hard. Size is S/M/L/XL with approxima
 - 2026-12-06: item 16 done and verified in lane 1, merged (`./dev test-quick` 3152 + 331 passed in the main checkout; e2e green in the lane after rebasing on 28; the orchestrator resolved mobileTabs map-size rules and their test table). D-190. Lane 1 takes 29 (19, 22 and 24 wait for 18; 23 overlaps 18's core.policy).
 - 2026-12-06: item 29 done and verified in lane 1, merged (`./dev test-quick` 3185 passed; frontend 336/337 with one MobileShell flake, 337/337 on rerun; e2e green in the lane). D-210. Added 43f [M] for that flake and the e2e map wait. Lane 1 takes 31 (23 overlaps 18's core.policy).
 - 2026-12-06: item 18 done and verified in lane 2, merged (`./dev test-quick` 3272 + 337 passed in the main checkout; the orchestrator regenerated openapi.json and the client mid-rebase onto 29; final schema re-exported identical). D-200. Lane 2 takes 19.
+- 2026-12-07: item 31 done and verified in lane 1, merged (`./dev test-quick` 3539 + 348 passed in the main checkout; e2e green in the lane on a rerun after the known 43f map-wait flake). D-220. The orchestrator merged the photo_sweep and trip_detection job registrations and the api.md rows at the rebase; OpenAPI and client regenerated identical. Lane 1 takes 23 (22 overlaps 19's fe:review).
