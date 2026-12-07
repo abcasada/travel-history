@@ -7,6 +7,7 @@ import {
   getGetFlightOverviewQueryKey,
   getListCandidatesQueryKey,
   getListReviewFlagsQueryKey,
+  useAttachCandidate,
   useConfirmCandidate,
   useDetectTrips,
   useListCandidates,
@@ -30,6 +31,7 @@ import { invalidateTrip } from "../trips/cache";
 import { paths } from "../trips/paths";
 import { Button } from "../ui/form";
 import { MutationError, QueryState } from "../ui/QueryState";
+import { DetectionSettings } from "./DetectionSettings";
 import { evidenceLines, flagLines, legLine } from "./evidence";
 import { listParams, readReview, reviewUrl, SOURCE_LABELS, withCandidate } from "./paths";
 import {
@@ -96,6 +98,7 @@ function ReviewInner() {
         flag it here instead of changing it.
       </p>
       <DetectBar onQueued={() => setPollUntil(Date.now() + 120_000)} />
+      <DetectionSettings onQueued={() => setPollUntil(Date.now() + 120_000)} />
       <FlagsSection />
       {state.source && (
         <p className="mb-2 text-sm">
@@ -236,6 +239,7 @@ function Queue({ rows }: { rows: CandidateOut[] }) {
   const reject = useRejectCandidate();
   const split = useSplitCandidate();
   const merge = useMergeCandidates();
+  const attach = useAttachCandidate();
   const purposes = useListPurposes();
   const [accepted, setAccepted] = useState<Accepted[]>([]);
   const [panel, setPanel] = useState<BulkPanel | null>(null);
@@ -247,8 +251,9 @@ function Queue({ rows }: { rows: CandidateOut[] }) {
   const [notice, setNotice] = useState<string | null>(null);
   const cur = current(rows, state.id);
   const points = cur ? splitPoints(cur) : [];
-  const busy = confirm.isPending || reject.isPending || split.isPending || merge.isPending;
-  const error = confirm.error ?? reject.error ?? split.error ?? merge.error;
+  const busy =
+    confirm.isPending || reject.isPending || split.isPending || merge.isPending || attach.isPending;
+  const error = confirm.error ?? reject.error ?? split.error ?? merge.error ?? attach.error;
 
   const setCursor = (id: number | null) => {
     setArmed(null);
@@ -256,7 +261,7 @@ function Queue({ rows }: { rows: CandidateOut[] }) {
     setParams(withCandidate(params, id), { replace: true });
   };
   const begin = () => {
-    for (const m of [confirm, reject, split, merge]) m.reset();
+    for (const m of [confirm, reject, split, merge, attach]) m.reset();
     setNotice(null);
     setArmed(null);
   };
@@ -292,6 +297,27 @@ function Queue({ rows }: { rows: CandidateOut[] }) {
           setNotice(`Rejected “${title}”. It won't be suggested again.`);
           setCursor(next);
           await refreshReview(client);
+        },
+      },
+    );
+  };
+  // D-250: a detection overlapping a trip you made is offered to it; adding is your choice.
+  const addTo = (tripId?: number) => {
+    const host = cur?.suggested_for.find((h) => tripId === undefined || h.id === tripId);
+    if (!cur || !host || busy) return;
+    begin();
+    setSplitAt(null);
+    const next = afterRemoval(rows, cur.id);
+    attach.mutate(
+      { tripId: cur.id, data: { trip_id: host.id } },
+      {
+        onSuccess: async (result) => {
+          const count = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
+          setNotice(
+            `Added ${count(result.legs_added, "leg")} and ${count(result.stops_added, "stop")} to “${host.title}”.`,
+          );
+          setCursor(next);
+          await refreshReview(client, host.id);
         },
       },
     );
@@ -381,6 +407,7 @@ function Queue({ rows }: { rows: CandidateOut[] }) {
       j: () => move(1),
       k: () => move(-1),
       a: accept,
+      A: () => addTo(),
       r: () => (armed !== null && armed === cur?.id ? rejectNow() : askReject()),
       m: () => mergeWith("next"),
       M: () => mergeWith("previous"),
@@ -437,8 +464,8 @@ function Queue({ rows }: { rows: CandidateOut[] }) {
       )}
       {mode === "desktop" && rows.length > 0 && (
         <p className="mb-2 text-xs text-slate-500" data-testid="review-keys">
-          j / k move · a accept · r reject · m / Shift+M merge with the next / previous · s split ·
-          o open · ? every key
+          j / k move · a accept · Shift+A add to the trip it overlaps · r reject · m / Shift+M merge
+          with the next / previous · s split · o open · ? every key
         </p>
       )}
       <p role="status" aria-live="polite" className="mb-2 text-sm">
@@ -468,6 +495,7 @@ function Queue({ rows }: { rows: CandidateOut[] }) {
                   onCancelReject={() => setArmed(null)}
                   onMerge={mergeWith}
                   onSplit={splitAfter}
+                  onAddTo={addTo}
                 />
               ) : (
                 <li key={candidate.id} aria-label={`Suggestion ${candidate.title}`}>
@@ -508,6 +536,7 @@ function CandidateDetail({
   onCancelReject,
   onMerge,
   onSplit,
+  onAddTo,
 }: {
   candidate: CandidateOut;
   unit: ReturnType<typeof useDistanceUnit>[0];
@@ -520,6 +549,7 @@ function CandidateDetail({
   onCancelReject: () => void;
   onMerge: (direction: Direction) => void;
   onSplit: (legId: number) => void;
+  onAddTo: (tripId: number) => void;
 }) {
   const legs = orderedLegs(candidate);
   const evidence = evidenceLines(candidate, unit);
@@ -541,6 +571,33 @@ function CandidateDetail({
       <p className="mb-2 text-xs text-slate-600">
         {SOURCE_LABELS[candidate.source] ?? candidate.source}
       </p>
+      {candidate.suggested_for.length > 0 && (
+        <div
+          className="mb-2 rounded bg-sky-50 p-2 text-sky-900"
+          aria-label="Overlaps a trip of yours"
+        >
+          {candidate.suggested_for.map((host) => (
+            <div key={host.id} className="flex flex-wrap items-center gap-2">
+              <span>
+                Overlaps your trip{" "}
+                <Link to={paths.trip(host.id)} className="underline">
+                  {host.title}
+                </Link>{" "}
+                ({formatDateRange(host.start_date, host.end_date)}). Add these legs and stops to it,
+                or accept this as a trip of its own.
+              </span>
+              <Button
+                disabled={busy}
+                onClick={() => onAddTo(host.id)}
+                title="Shortcut: Shift+A"
+                aria-label={`Add to ${host.title}`}
+              >
+                Add to “{host.title}”
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
       {evidence.length > 0 && (
         <ul className="mb-2 list-disc pl-5" aria-label="Why it's suggested">
           {evidence.map((line) => (

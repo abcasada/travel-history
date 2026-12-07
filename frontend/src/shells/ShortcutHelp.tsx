@@ -15,6 +15,7 @@ const ROWS: [string, string][] = [
   ["1 to 7", "Set that purpose on the selected trips"],
   ["j / k", "Review: next or previous suggestion (while splitting: move the split point)"],
   ["a", "Review: accept (confirms and locks the trip)"],
+  ["Shift+A", "Review: add the suggestion to the trip of yours it overlaps"],
   ["r then r or Enter", "Review: reject (never suggested again)"],
   ["m / Shift+M", "Review: merge with the next or previous suggestion"],
   ["s then Enter or s", "Review: split after a leg (j / k choose the leg)"],

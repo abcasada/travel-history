@@ -73,6 +73,7 @@ function candidate(over: Partial<CandidateOut>): CandidateOut {
     ],
     previous_id: null,
     next_id: null,
+    suggested_for: [],
     ...over,
   };
 }
@@ -106,6 +107,31 @@ const QUEUE = [FIRST, SECOND, THIRD];
 
 const HOME = { id: 9, lon: -99.3, lat: 38.9, status: "confirmed" };
 
+const DEFAULTS = {
+  home_radius_m: 805,
+  day_trip_min_km: 80.5,
+  day_trip_min_hours: 3,
+  night_start: "01:00",
+  night_end: "05:00",
+  stay_radius_m: 200,
+  stay_min_minutes: 20,
+  min_mode_minutes: 3,
+};
+const SETTINGS = {
+  values: DEFAULTS,
+  defaults: DEFAULTS,
+  bounds: {
+    home_radius_m: { min: 100, max: 10000 },
+    day_trip_min_km: { min: 10, max: 2000 },
+    day_trip_min_hours: { min: 0.5, max: 24 },
+    stay_radius_m: { min: 25, max: 2000 },
+    stay_min_minutes: { min: 5, max: 240 },
+    min_mode_minutes: { min: 0.5, max: 60 },
+  },
+  customized: false,
+  queued: false,
+};
+
 function routes(over: { list?: CandidateOut[]; flags?: FlagOut[]; homes?: unknown[] } = {}) {
   return [
     { path: "/api/v1/review/candidates", body: over.list ?? QUEUE },
@@ -119,6 +145,7 @@ function routes(over: { list?: CandidateOut[]; flags?: FlagOut[]; homes?: unknow
     },
     { path: "/api/v1/tags", body: [{ id: 5, name: "lakes", color: "", trip_count: 1 }] },
     { path: "/api/v1/trips/map", body: EMPTY_MAP },
+    { path: "/api/v1/review/settings", body: SETTINGS },
   ];
 }
 
@@ -527,4 +554,93 @@ test("the map preview fetches again when the candidate under the cursor isn't on
       requests(fetchMock).filter((r) => r === "GET /api/v1/trips/map?status=candidate").length,
     ).toBe(2),
   );
+});
+
+test("detection settings: defaults in the user's unit, checked before saving, then saved and detected again", async () => {
+  const user = userEvent.setup();
+  const { fetchMock } = renderAt(
+    "/review",
+    [
+      ...routes({ list: [] }),
+      {
+        method: "PUT",
+        path: "/api/v1/review/settings",
+        body: { ...SETTINGS, customized: true, queued: true },
+      },
+    ],
+    MEMBER,
+  );
+  const panel = await screen.findByTestId("detection-settings");
+  await user.click(within(panel).getByText("Detection settings"));
+  const radius = await within(panel).findByLabelText("Home radius (mi)");
+  expect(radius).toHaveValue("0.5");
+  expect(within(panel).getByLabelText("Stop: size (ft)")).toHaveValue("656");
+  expect(panel).toHaveTextContent("Default: 50 mi.");
+  await user.clear(radius);
+  await user.type(radius, "9");
+  await user.clear(within(panel).getByLabelText("From"));
+  await user.type(within(panel).getByLabelText("From"), "06:00");
+  await user.click(within(panel).getByRole("button", { name: "Save and detect again" }));
+  expect(await within(panel).findByText("Between 0.07 and 6.21 mi.")).toBeInTheDocument();
+  expect(within(panel).getByText(/The night ends after it starts/)).toBeInTheDocument();
+  expect(requests(fetchMock)).not.toContain("PUT /api/v1/review/settings");
+  await user.click(within(panel).getByRole("button", { name: "Use the defaults" }));
+  await user.clear(within(panel).getByLabelText("Home radius (mi)"));
+  await user.type(within(panel).getByLabelText("Home radius (mi)"), "1");
+  await user.click(within(panel).getByRole("button", { name: "Save and detect again" }));
+  await waitFor(() =>
+    expect(lastBody(fetchMock, "PUT", "/api/v1/review/settings")).toEqual({
+      values: { ...DEFAULTS, home_radius_m: 1609.344 },
+      detect: true,
+    }),
+  );
+  expect(await within(panel).findByText(/Saved. Looking for trips again/)).toBeInTheDocument();
+});
+
+test("a suggestion overlapping a trip of yours can be added to it (button or Shift+A)", async () => {
+  const user = userEvent.setup();
+  const overlapping = candidate({
+    id: 7,
+    title: "Synthetic detected",
+    suggested_for: [
+      { id: 40, title: "Synthetic typed trip", start_date: "2019-06-05", end_date: "2019-06-07" },
+    ],
+  });
+  const { fetchMock } = renderAt(
+    "/review?id=7",
+    [
+      ...routes({ list: [overlapping] }),
+      {
+        method: "POST",
+        path: "/api/v1/review/candidates/7/attach",
+        body: { trip_id: 40, legs_added: 2, stops_added: 1 },
+      },
+    ],
+    MEMBER,
+  );
+  const card = await current();
+  const note = within(card).getByLabelText("Overlaps a trip of yours");
+  expect(note).toHaveTextContent("Overlaps your trip Synthetic typed trip");
+  expect(within(note).getByRole("link", { name: "Synthetic typed trip" })).toHaveAttribute(
+    "href",
+    "/trips/40",
+  );
+  expect(within(note).getByRole("button", { name: "Add to Synthetic typed trip" })).toBeEnabled();
+  await user.keyboard("A");
+  await waitFor(() =>
+    expect(lastBody(fetchMock, "POST", "/api/v1/review/candidates/7/attach")).toEqual({
+      trip_id: 40,
+    }),
+  );
+  expect(
+    await screen.findByText("Added 2 legs and 1 stop to “Synthetic typed trip”."),
+  ).toBeInTheDocument();
+});
+
+test("Shift+A does nothing on a suggestion that overlaps no trip of yours", async () => {
+  const user = userEvent.setup();
+  const { fetchMock } = renderAt("/review?id=1", routes(), MEMBER);
+  await current();
+  await user.keyboard("A");
+  expect(requests(fetchMock).some((r) => r.includes("/attach"))).toBe(false);
 });
