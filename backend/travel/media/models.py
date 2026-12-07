@@ -62,6 +62,13 @@ class PhotoUpload(models.Model):
     (D-33), then the worker re-encodes it into a `Media` row and discards the original. The
     uploader's own row (RLS: owner only); `media` points at the photo once it's done."""
 
+    class Origin(models.TextChoices):
+        """How the upload was authenticated (D-290)."""
+
+        SESSION = "session", "Browser session"
+        UPLOAD_TOKEN = "upload_token", "Companion upload token"
+        OIDC_BEARER = "oidc_bearer", "Companion sign-in (OIDC bearer)"
+
     class Status(models.TextChoices):
         OPEN = "open", "Receiving chunks"
         PROCESSING = "processing", "Processing"
@@ -82,11 +89,27 @@ class PhotoUpload(models.Model):
     media = models.ForeignKey(
         Media, null=True, blank=True, on_delete=models.DB_SET_NULL, related_name="+"
     )
+    origin = models.CharField(max_length=16, choices=Origin.choices, default=Origin.SESSION)
+    # The companion's token that started it; tokens are never deleted (revoked instead).
+    upload_token = models.ForeignKey(
+        "accounts.UploadToken",
+        null=True,
+        blank=True,
+        on_delete=models.DO_NOTHING,
+        related_name="+",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         indexes = [models.Index(fields=["trip", "owner", "status"], name="photoupload_trip_idx")]
+        constraints = [
+            models.CheckConstraint(
+                condition=(Q(origin="upload_token") & Q(upload_token__isnull=False))
+                | (~Q(origin="upload_token") & Q(upload_token__isnull=True)),
+                name="photoupload_token_iff_origin",
+            )
+        ]
 
     def __str__(self) -> str:
         return f"photo upload {self.pk} ({self.status})"

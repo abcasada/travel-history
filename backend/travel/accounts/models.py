@@ -160,6 +160,40 @@ class DeviceToken(models.Model):
         return f"{self.name} ({self.token_prefix}…)"
 
 
+class UploadToken(models.Model):
+    """Write-only credential for the companion app's uploads (work-order item 32b, D-290): a
+    phone that sends photos to trips without a browser session. Item 7's pattern: only the
+    SHA-256 is stored, the token (`upl_…`) is shown once, one per device, revoked (never
+    deleted), and a revocation is final (accounts migration 0006 freezes the rest).
+
+    A request with the token can start, send, complete, read and abort its own uploads and
+    nothing else: the API accepts it on those endpoints only, and in its row-level-security
+    context (`app.upload_token_id`) every other table is closed (media migration 0005)."""
+
+    class Scope(models.TextChoices):
+        PHOTOS = "photos", "Photo uploads"
+
+    user = models.ForeignKey(User, on_delete=models.DB_CASCADE, related_name="upload_tokens")
+    name = models.CharField(max_length=100)
+    scope = models.CharField(max_length=16, choices=Scope.choices, default=Scope.PHOTOS)
+    token_prefix = models.CharField(max_length=12)
+    token_hash = models.CharField(max_length=64, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(token_hash__regex=r"^[0-9a-f]{64}$"),  # noqa: S106
+                name="uploadtoken_hash_is_sha256",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.token_prefix}…)"
+
+
 class AccessRequest(models.Model):
     class Status(models.TextChoices):
         PENDING = "pending", "Pending"
