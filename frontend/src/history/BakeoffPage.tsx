@@ -1,17 +1,23 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Link } from "react-router";
 import {
   type BakeoffDayOut,
   type CoverageRowOut,
   type EmptyHourOut,
   getGetBakeoffQueryKey,
+  getGetBakeoffTripsQueryKey,
+  type TripComparisonRowOut,
+  type TripSpanOut,
   useGetBakeoff,
   useGetBakeoffDay,
+  useGetBakeoffTrips,
   useListPreferences,
   useRefreshBakeoff,
   useSetPreference,
 } from "../api/generated";
+import { formatInZone } from "../lib/time";
+import { formatDistance, useDistanceUnit } from "../stats/units";
 import { addDays, browserTimeZone, formatDay } from "./filter";
 
 /** Series labels; the two groups are what the bake-off compares (tracking.md §9.3). */
@@ -49,6 +55,133 @@ export function emptyRuns(hours: EmptyHourOut[]): string[] {
     }
   }
   return runs.map((r) => (r.length === 1 ? r.start : `${r.start}, ${r.length} h`));
+}
+
+/** "20 min later", "1 h 5 min earlier", "same time" (tracking's boundary against Google's). */
+export function formatDelta(seconds: number | null | undefined): string {
+  if (seconds === null || seconds === undefined) return "";
+  const minutes = Math.round(Math.abs(seconds) / 60);
+  if (minutes === 0) return "at the same time";
+  return `${formatGap(minutes * 60)} ${seconds > 0 ? "later" : "earlier"}`;
+}
+
+const ROW_STATUS: Record<string, string> = {
+  matched: "Found by both",
+  split: "Found by both, cut into different trips",
+  only_google: "Self-hosted missed it",
+  only_tracking: "Google missed it",
+  outside: "Not compared: it reaches beyond the time both were running",
+};
+
+function TripTimes({ trip }: { trip: TripSpanOut }) {
+  const [unit] = useDistanceUnit();
+  const nights = `${trip.nights_away} night${trip.nights_away === 1 ? "" : "s"} away`;
+  return (
+    <span>
+      {trip.kind === "day" ? "Day trip" : nights}, {formatInZone(trip.start, trip.start_tz)}
+      {trip.start_known ? "" : " (start unknown)"} → {formatInZone(trip.end, trip.end_tz)}
+      {trip.end_known ? "" : " (end unknown)"}, up to{" "}
+      {formatDistance(trip.max_distance_km * 1000, unit)} from home
+    </span>
+  );
+}
+
+function ComparisonRow({ row, minutes }: { row: TripComparisonRowOut; minutes: number }) {
+  const bad = row.status === "only_google" || row.boundary_differs;
+  return (
+    <li className="border-b py-2" data-status={row.status}>
+      <p className={`font-medium ${bad ? "text-red-700" : ""}`}>
+        {ROW_STATUS[row.status] ?? row.status}
+        {row.boundary_differs ? ` (start or end more than ${minutes} min apart)` : ""}
+      </p>
+      {row.google.map((trip) => (
+        <p key={`g${trip.start}`} className="text-xs">
+          Google: <TripTimes trip={trip} />
+        </p>
+      ))}
+      {row.tracking.map((trip) => (
+        <p key={`t${trip.start}`} className="text-xs">
+          Self-hosted: <TripTimes trip={trip} />
+        </p>
+      ))}
+      {row.start_delta_s !== null && row.end_delta_s !== null && (
+        <p className="text-xs text-slate-600">
+          Self-hosted starts {formatDelta(row.start_delta_s)} and ends{" "}
+          {formatDelta(row.end_delta_s)} than Google.
+        </p>
+      )}
+    </li>
+  );
+}
+
+const NOT_READY: Record<string, string> = {
+  no_tracking: "No self-hosted tracking in this range yet, so no trips to compare.",
+  no_google: "No Google Timeline history to compare with.",
+  no_overlap: "Google Timeline and self-hosted tracking never ran at the same time.",
+  no_home_reference:
+    "Trips are only found on days covered by a confirmed home, and you have none yet.",
+};
+
+/** Trips found by one source and not the other (tracking.md §9.3, D-250). Read-only: running
+ * detection here suggests nothing. Fetched only when the summary says it can say something. */
+function TripComparison({ from, to, state }: { from: string; to: string; state: string }) {
+  const ready = state === "available";
+  const trips = useGetBakeoffTrips(
+    { from, to },
+    { query: { enabled: ready, queryKey: getGetBakeoffTripsQueryKey({ from, to }) } },
+  );
+  const data = trips.data;
+  let body: ReactNode;
+  if (!ready) {
+    body = <p>{NOT_READY[state] ?? "Not available."}</p>;
+  } else if (trips.isLoading) {
+    body = <p className="text-slate-500">Finding trips in both histories…</p>;
+  } else if (trips.isError || !data) {
+    body = <p className="text-red-700">Couldn't compare trips.</p>;
+  } else if (data.status !== "ok") {
+    body = <p>{NOT_READY[data.status] ?? "Not available."}</p>;
+  } else {
+    const minutes = data.boundary_minutes;
+    body = (
+      <>
+        <p>
+          Both found <strong>{data.matched}</strong> trips. Self-hosted missed{" "}
+          <strong>{data.missed_by_tracking}</strong>; Google missed{" "}
+          <strong>{data.missed_by_google}</strong>. Start or end more than {minutes} min apart:{" "}
+          <strong>{data.boundary_differences}</strong>.
+        </p>
+        <p className={data.no_trip_missed ? "text-emerald-700" : "text-amber-700"}>
+          {data.no_trip_missed
+            ? "Self-hosted tracking missed no trip Google found."
+            : "Self-hosted tracking missed trips Google found."}
+        </p>
+        {data.rows.length === 0 ? (
+          <p className="text-slate-600">Neither found a trip in this range.</p>
+        ) : (
+          <ul aria-label="Trips">
+            {data.rows.map((row) => (
+              <ComparisonRow
+                key={`${row.status}${row.google[0]?.start ?? ""}${row.tracking[0]?.start ?? ""}`}
+                row={row}
+                minutes={minutes}
+              />
+            ))}
+          </ul>
+        )}
+      </>
+    );
+  }
+  return (
+    <section className="space-y-2 rounded border p-3 text-sm" aria-label="Trip comparison">
+      <h3 className="font-medium">Trips</h3>
+      <p className="text-slate-600">
+        Trip detection run on each history separately, with your detection settings: trips one finds
+        and the other misses, and start or end times more than 30 minutes apart. Nothing here is
+        added to your trips.
+      </p>
+      {body}
+    </section>
+  );
 }
 
 function yesterday(): string {
@@ -156,7 +289,11 @@ export function BakeoffPage() {
   const report = useGetBakeoff(params);
   const refresh = useRefreshBakeoff({
     mutation: {
-      onSuccess: () => queryClient.invalidateQueries({ queryKey: getGetBakeoffQueryKey(params) }),
+      onSuccess: () =>
+        Promise.all([
+          queryClient.invalidateQueries({ queryKey: getGetBakeoffQueryKey(params) }),
+          queryClient.invalidateQueries({ queryKey: getGetBakeoffTripsQueryKey(params) }),
+        ]),
     },
   });
 
@@ -246,11 +383,9 @@ export function BakeoffPage() {
               </p>
             </>
           )}
-          <p className="text-slate-500">
-            Trip comparison (trips one source finds and the other misses): not built yet.
-          </p>
         </section>
       )}
+      {summary && <TripComparison from={from} to={to} state={summary.trip_comparison} />}
 
       {report.data && days.length === 0 && (
         <p className="text-sm text-slate-600">

@@ -1,10 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { AuthGate } from "../auth/AuthGate";
 import { ME, type Route, stubFetch } from "../test/fetch";
-import { BakeoffPage, emptyRuns, formatGap } from "./BakeoffPage";
+import { BakeoffPage, emptyRuns, formatDelta, formatGap } from "./BakeoffPage";
 
 function row(source: string, covered: number, points = 10) {
   return {
@@ -42,7 +42,7 @@ const REPORT = {
     meets_rule: false,
     required_share: 0.95,
     required_days: 28,
-    trip_comparison: "pending",
+    trip_comparison: "available",
   },
   computed_at: "2026-11-03T04:37:00Z",
 };
@@ -84,12 +84,58 @@ function renderPage(routes: Route[]) {
   return fetchMock;
 }
 
+function span(start: string, end: string, kind = "overnight") {
+  return {
+    kind,
+    start,
+    end,
+    start_tz: "America/Chicago",
+    end_tz: "America/Chicago",
+    start_known: true,
+    end_known: true,
+    nights_away: kind === "day" ? 0 : 1,
+    max_distance_km: 160.9,
+  };
+}
+
+const TRIPS = {
+  status: "ok",
+  shared_from: "2026-10-01T00:00:00Z",
+  shared_to: "2026-11-03T00:00:00Z",
+  boundary_minutes: 30,
+  matched: 1,
+  missed_by_tracking: 1,
+  missed_by_google: 0,
+  boundary_differences: 1,
+  no_trip_missed: false,
+  rows: [
+    {
+      status: "matched",
+      google: [span("2026-11-01T08:00:00-05:00", "2026-11-02T12:00:00-06:00")],
+      tracking: [span("2026-11-01T08:20:00-05:00", "2026-11-02T14:00:00-06:00")],
+      start_delta_s: 1200,
+      end_delta_s: 7200,
+      boundary_differs: true,
+    },
+    {
+      status: "only_google",
+      google: [span("2026-11-05T08:00:00-06:00", "2026-11-05T16:00:00-06:00", "day")],
+      tracking: [],
+      start_delta_s: null,
+      end_delta_s: null,
+      boundary_differs: false,
+    },
+  ],
+};
+
 test("shows the comparison summary and a row per day, newest first", async () => {
-  renderPage([{ path: "/api/v1/history/bakeoff", body: REPORT }]);
+  renderPage([
+    { path: "/api/v1/history/bakeoff", body: REPORT },
+    { path: "/api/v1/history/bakeoff/trips", body: TRIPS },
+  ]);
   expect(await screen.findByText("1 of 2 days")).toBeInTheDocument();
   expect(screen.getByText(/doesn't meet the rule yet/)).toBeInTheDocument();
   expect(screen.getByText(/at least 95 % of days, over at least 28 days/)).toBeInTheDocument();
-  expect(screen.getByText(/Trip comparison/)).toBeInTheDocument();
   const days = document.querySelectorAll("li[data-day]");
   expect([...days].map((d) => d.getAttribute("data-day"))).toEqual(["2026-11-02", "2026-11-01"]);
   // The DST day has 25 hours.
@@ -160,7 +206,43 @@ test("stores the browser's zone when the account has none", async () => {
   );
 });
 
+test("the trip comparison lists misses and boundary differences", async () => {
+  renderPage([
+    { path: "/api/v1/history/bakeoff", body: REPORT },
+    { path: "/api/v1/history/bakeoff/trips", body: TRIPS },
+  ]);
+  const section = await screen.findByRole("region", { name: "Trip comparison" });
+  expect(
+    await within(section).findByText(/Self-hosted tracking missed trips Google found/),
+  ).toBeInTheDocument();
+  const rows = within(section).getAllByRole("listitem");
+  expect(rows.map((r) => r.getAttribute("data-status"))).toEqual(["matched", "only_google"]);
+  expect(rows[0]).toHaveTextContent("Found by both (start or end more than 30 min apart)");
+  expect(rows[0]).toHaveTextContent(
+    "Self-hosted starts 20 min later and ends 2 h 00 min later than Google.",
+  );
+  expect(rows[0]).toHaveTextContent("1 night away");
+  expect(rows[0]).toHaveTextContent("up to 100 mi from home");
+  expect(rows[1]).toHaveTextContent("Self-hosted missed it");
+  expect(rows[1]).toHaveTextContent("Day trip");
+});
+
+test("the trip comparison isn't fetched when it can't say anything", async () => {
+  const fetchMock = renderPage([
+    {
+      path: "/api/v1/history/bakeoff",
+      body: { ...REPORT, summary: { ...REPORT.summary, trip_comparison: "no_home_reference" } },
+    },
+  ]);
+  const section = await screen.findByRole("region", { name: "Trip comparison" });
+  expect(section).toHaveTextContent(/covered by a confirmed home/);
+  expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/bakeoff/trips"))).toBe(false);
+});
+
 test("helpers", () => {
+  expect(formatDelta(1200)).toBe("20 min later");
+  expect(formatDelta(-3900)).toBe("1 h 05 min earlier");
+  expect(formatDelta(20)).toBe("at the same time");
   expect(formatGap(5400)).toBe("1 h 30 min");
   expect(formatGap(600)).toBe("10 min");
   expect(emptyRuns([])).toEqual([]);
