@@ -176,7 +176,7 @@ Tiers: [M] builder-medium, [H] builder-high, [X] builder-xhigh, [R] reviewer-xhi
     - Status: done (2026-12-07; D-250; trips 0011 applied in dev; detection algorithm trips-v2)
 23. **[H] T21:** vehicles.
     - Footprint: `vehicles`, `core.policy`, fe:vehicles (new), fe:trips (leg vehicle picker). Flags: migrations, api.
-    - Status: in progress (2026-12-07, lane 1)
+    - Status: done (2026-12-07; D-240; vehicles 0003 applied in dev)
 24. **[M] T22:** map-matched routes.
     - Footprint: `routing` (trace_route), `trips` (frozen map-matched versions), `core.jobs`. Flags: migrations (?), api (?).
     - Status: in progress (2026-12-07, lane 2)
@@ -427,6 +427,9 @@ P1. **[H] Parallel readiness (Adam, 2026-11-23; D-98).** Runs alone, in the main
    - Status: done (2026-12-06; D-131: the redirect is held while any editor has unsaved input; no browser storage)
 43f. **[M] Flaky frontend and e2e waits** (added 2026-12-06): `MobileShell.test.tsx` "the Me page holds the account menu" failed once under load (after switching to the desktop layout, `findByRole("link", {name: "Review"})` found an empty body; passes on rerun); the e2e's raw-history map wait failed once (14a-2's lane). Make both deterministic (await the lazy shell, a longer or event-based wait), and check for a real race.
    - Footprint: fe:shells (test), e2e. Flags: none.
+   - Status: in progress (2026-12-07, lane 1)
+43g. **[H] Apply the sheet version to a flagged confirmed trip** (added 2026-12-07; pulled forward because Adam is about to enter many historical trips by spreadsheet). A re-imported trip sheet that changed a confirmed trip only flags it (rule 7, D-101/D-102); the review flag needs an explicit "apply the sheet version" action (per field or whole trip, with a diff, never silent), audited; in-app edits since the import still win unless the user picks the sheet's value. Runs after 24 (both change `trips`).
+   - Footprint: `trips` (services, review flags), `history` (trip-sheet parsed tabs, read), fe:review (flag panel), fe:imports (?). Flags: api.
    - Status: todo
 
 42a. **[X] Go-live hardening from 41a** (re-scoped 2026-11-24: 41a found no blockers, but these are cheap and should land before 40c-2 deploys; docs/review/2026-11-24-go-live.md).
@@ -640,3 +643,4 @@ Nature: mech = mechanical, mod = moderate, hard. Size is S/M/L/XL with approxima
 - 2026-12-07: item 31 done and verified in lane 1, merged (`./dev test-quick` 3539 + 348 passed in the main checkout; e2e green in the lane on a rerun after the known 43f map-wait flake). D-220. The orchestrator merged the photo_sweep and trip_detection job registrations and the api.md rows at the rebase; OpenAPI and client regenerated identical. Lane 1 takes 23 (22 overlaps 19's fe:review).
 - 2026-12-07: item 19 done and verified in lane 2, merged (`./dev test-quick` 3540 + 377 passed in the main checkout; e2e green in the lane after rebasing on 31). D-230. /flights' suggestion list folded into /review. Lane 2 takes 22.
 - 2026-12-07: item 23 failed verification after rebasing on 19 and 31 (an unlabelled-font map layer from item 29 now reached by its e2e; its `MergeIn` schema name clashes with 19's); back to its builder; main held at 19. Item 22 done and verified in lane 2, merged (`./dev test-quick` 3581 + 387 passed in the main checkout; e2e green in the lane). D-250. Lane 2 takes 24 (its leg button touches fe:trips like 23's leg picker: it rebases onto 23 before its frontend part).
+- 2026-12-07: item 23 done and verified in lane 1 after its fix round (text-font on the airport labels plus a scan test; `VehicleMergeIn` plus a unique-schema-name test), rebased twice, merged (`./dev test-quick` 3869 + 408 passed in the main checkout; e2e green in the lane). D-240. Added 43g [H] (apply the sheet version; Adam is about to enter many historical trips). Lane 1 takes 43f; 43g follows 24.
