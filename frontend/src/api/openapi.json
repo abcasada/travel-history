@@ -3966,6 +3966,103 @@
         "title": "MapLegOut",
         "type": "object"
       },
+      "MapMatchOut": {
+        "description": "One attempt to match the leg to roads (routing.md \u00a713.3, D-270).",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "reason": {
+            "description": "when failed: no_points | outside_coverage | no_match | unavailable | superseded | not_eligible",
+            "title": "Reason",
+            "type": "string"
+          },
+          "route_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the map_matched version it made",
+            "title": "Route Id"
+          },
+          "stats": {
+            "additionalProperties": true,
+            "description": "counts: points, thinned, matched_points, requests, windows, gaps, seconds",
+            "title": "Stats",
+            "type": "object"
+          },
+          "status": {
+            "description": "queued | matched | failed",
+            "title": "Status",
+            "type": "string"
+          },
+          "trigger": {
+            "description": "confirm | manual | backfill",
+            "title": "Trigger",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "reason",
+          "trigger",
+          "route_id",
+          "stats",
+          "created_at",
+          "finished_at"
+        ],
+        "title": "MapMatchOut",
+        "type": "object"
+      },
+      "MapMatchStateOut": {
+        "properties": {
+          "can_request": {
+            "description": "the caller may ask to match this leg: its points owner (the trip owner, or a contributed leg's author), a drive or bus leg with start and end times",
+            "title": "Can Request",
+            "type": "boolean"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MapMatchOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the caller's newest attempt, if any"
+          }
+        },
+        "required": [
+          "can_request",
+          "latest"
+        ],
+        "title": "MapMatchStateOut",
+        "type": "object"
+      },
       "MapStopOut": {
         "properties": {
           "id": {
@@ -6054,7 +6151,7 @@
             "type": "string"
           },
           "sources": {
-            "description": "hand-edited versions: per source {source: proposal|version|drawn, engine, points, verified}",
+            "description": "hand-edited versions: per source {source: proposal|version|drawn, engine, points, verified}; map-matched: one {source: history, engine, points, thinned, matched_points, windows, verified, gaps: [{after_point, before_point, reason, length_m}]} (gaps: stretches kept as GPS straight segments)",
             "items": {
               "additionalProperties": true,
               "type": "object"
@@ -6208,7 +6305,7 @@
             "type": "string"
           },
           "sources": {
-            "description": "hand-edited versions: per source {source: proposal|version|drawn, engine, points, verified}",
+            "description": "hand-edited versions: per source {source: proposal|version|drawn, engine, points, verified}; map-matched: one {source: history, engine, points, thinned, matched_points, windows, verified, gaps: [{after_point, before_point, reason, length_m}]} (gaps: stretches kept as GPS straight segments)",
             "items": {
               "additionalProperties": true,
               "type": "object"
@@ -12057,6 +12154,86 @@
           }
         ],
         "summary": "Save Edited Route",
+        "tags": [
+          "trips"
+        ]
+      }
+    },
+    "/api/v1/legs/{leg_id}/routes/match": {
+      "get": {
+        "description": "Whether the caller may match this leg to roads, and their newest attempt.",
+        "operationId": "getLegMapMatch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "leg_id",
+            "required": true,
+            "schema": {
+              "title": "Leg Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapMatchStateOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Get Leg Map Match",
+        "tags": [
+          "trips"
+        ]
+      },
+      "post": {
+        "description": "Match to roads: queue matching the leg's points owner's location history in the\nleg's time to roads with the self-hosted Valhalla. A match saves a new frozen version of\nkind `map_matched` and makes it current (the earlier versions stay, rule 5); a failure\nleaves the route as it was and says why. Only the points owner may ask (403); 422 for\na leg that isn't drive or bus or lacks times; 409 while a match is queued or when the\ncurrent version is already map-matched.",
+        "operationId": "matchLegToRoads",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "leg_id",
+            "required": true,
+            "schema": {
+              "title": "Leg Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapMatchStateOut"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Match Leg To Roads",
         "tags": [
           "trips"
         ]

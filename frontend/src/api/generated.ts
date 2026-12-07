@@ -1131,6 +1131,37 @@ export interface MapLegOut {
   trip_id: number;
 }
 
+/**
+ * counts: points, thinned, matched_points, requests, windows, gaps, seconds
+ */
+export type MapMatchOutStats = { [key: string]: unknown };
+
+/**
+ * One attempt to match the leg to roads (routing.md §13.3, D-270).
+ */
+export interface MapMatchOut {
+  created_at: string;
+  finished_at: string | null;
+  id: number;
+  /** when failed: no_points | outside_coverage | no_match | unavailable | superseded | not_eligible */
+  reason: string;
+  /** the map_matched version it made */
+  route_id: number | null;
+  /** counts: points, thinned, matched_points, requests, windows, gaps, seconds */
+  stats: MapMatchOutStats;
+  /** queued | matched | failed */
+  status: string;
+  /** confirm | manual | backfill */
+  trigger: string;
+}
+
+export interface MapMatchStateOut {
+  /** the caller may ask to match this leg: its points owner (the trip owner, or a contributed leg's author), a drive or bus leg with start and end times */
+  can_request: boolean;
+  /** the caller's newest attempt, if any */
+  latest: MapMatchOut | null;
+}
+
 export interface MapStopOut {
   id: number;
   kind: string;
@@ -1613,7 +1644,7 @@ export interface RouteDetailOut {
   length_m: number;
   note: string;
   produced_at: string;
-  /** hand-edited versions: per source {source: proposal|version|drawn, engine, points, verified} */
+  /** hand-edited versions: per source {source: proposal|version|drawn, engine, points, verified}; map-matched: one {source: history, engine, points, thinned, matched_points, windows, verified, gaps: [{after_point, before_point, reason, length_m}]} (gaps: stretches kept as GPS straight segments) */
   sources: RouteDetailOutSourcesItem[];
   version: number;
   /** ordered control points {lon, lat, role} */
@@ -1639,7 +1670,7 @@ export interface RouteOut {
   length_m: number;
   note: string;
   produced_at: string;
-  /** hand-edited versions: per source {source: proposal|version|drawn, engine, points, verified} */
+  /** hand-edited versions: per source {source: proposal|version|drawn, engine, points, verified}; map-matched: one {source: history, engine, points, thinned, matched_points, windows, verified, gaps: [{after_point, before_point, reason, length_m}]} (gaps: stretches kept as GPS straight segments) */
   sources: RouteOutSourcesItem[];
   version: number;
 }
@@ -6150,6 +6181,188 @@ export const useSaveEditedRoute = <TError = ExpiredPiecesOut,
         TContext
       > => {
       return useMutation(getSaveEditedRouteMutationOptions(options), queryClient);
+    }
+
+export const getGetLegMapMatchUrl = (legId: number,) => {
+
+
+
+
+  return `/api/v1/legs/${legId}/routes/match`
+}
+
+/**
+ * Whether the caller may match this leg to roads, and their newest attempt.
+ * @summary Get Leg Map Match
+ */
+export const getLegMapMatch = async (legId: number, options?: Parameters<typeof apiFetch>[1]): Promise<MapMatchStateOut> => {
+
+  return apiFetch<MapMatchStateOut>(getGetLegMapMatchUrl(legId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetLegMapMatchQueryKey = (legId: number,) => {
+    return [
+    `/api/v1/legs/${legId}/routes/match`
+    ] as const;
+    }
+
+
+export const getGetLegMapMatchQueryOptions = <TData = Awaited<ReturnType<typeof getLegMapMatch>>, TError = unknown>(legId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLegMapMatch>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLegMapMatchQueryKey(legId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLegMapMatch>>> = ({ signal }) => getLegMapMatch(legId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: legId !== null && legId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLegMapMatch>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetLegMapMatchQueryResult = NonNullable<Awaited<ReturnType<typeof getLegMapMatch>>>
+export type GetLegMapMatchQueryError = unknown
+
+
+export function useGetLegMapMatch<TData = Awaited<ReturnType<typeof getLegMapMatch>>, TError = unknown>(
+ legId: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLegMapMatch>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLegMapMatch>>,
+          TError,
+          Awaited<ReturnType<typeof getLegMapMatch>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLegMapMatch<TData = Awaited<ReturnType<typeof getLegMapMatch>>, TError = unknown>(
+ legId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLegMapMatch>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLegMapMatch>>,
+          TError,
+          Awaited<ReturnType<typeof getLegMapMatch>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLegMapMatch<TData = Awaited<ReturnType<typeof getLegMapMatch>>, TError = unknown>(
+ legId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLegMapMatch>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Leg Map Match
+ */
+
+export function useGetLegMapMatch<TData = Awaited<ReturnType<typeof getLegMapMatch>>, TError = unknown>(
+ legId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLegMapMatch>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetLegMapMatchQueryOptions(legId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getMatchLegToRoadsUrl = (legId: number,) => {
+
+
+
+
+  return `/api/v1/legs/${legId}/routes/match`
+}
+
+/**
+ * Match to roads: queue matching the leg's points owner's location history in the
+ * leg's time to roads with the self-hosted Valhalla. A match saves a new frozen version of
+ * kind `map_matched` and makes it current (the earlier versions stay, rule 5); a failure
+ * leaves the route as it was and says why. Only the points owner may ask (403); 422 for
+ * a leg that isn't drive or bus or lacks times; 409 while a match is queued or when the
+ * current version is already map-matched.
+ * @summary Match Leg To Roads
+ */
+export const matchLegToRoads = async (legId: number, options?: Parameters<typeof apiFetch>[1]): Promise<MapMatchStateOut> => {
+
+  return apiFetch<MapMatchStateOut>(getMatchLegToRoadsUrl(legId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getMatchLegToRoadsMutationKey = () => ['matchLegToRoads'] as const;
+
+export const getMatchLegToRoadsMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof matchLegToRoads>>, TError,MatchLegToRoadsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof matchLegToRoads>>, TError,MatchLegToRoadsMutationVariables, TContext> => {
+
+const mutationKey = getMatchLegToRoadsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof matchLegToRoads>>, MatchLegToRoadsMutationVariables> = (props) => {
+          const {legId} = props ?? {};
+
+          return  matchLegToRoads(legId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MatchLegToRoadsMutationResult = NonNullable<Awaited<ReturnType<typeof matchLegToRoads>>>
+
+    export type MatchLegToRoadsMutationError = unknown
+    export type MatchLegToRoadsMutationVariables = {legId: number}
+
+    /**
+ * @summary Match Leg To Roads
+ */
+export const useMatchLegToRoads = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof matchLegToRoads>>, TError,MatchLegToRoadsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof matchLegToRoads>>,
+        TError,
+        MatchLegToRoadsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getMatchLegToRoadsMutationOptions(options), queryClient);
     }
 
 export const getGetMeUrl = () => {
