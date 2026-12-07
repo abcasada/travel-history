@@ -21,7 +21,10 @@ function distances(url: string): DistanceStatsOut {
       { mode: "flight", distance_m: 1200 * MILE, legs: 2 },
       { mode: "drive", distance_m: 300 * MILE, legs: 2 },
     ],
-    by_vehicle: [{ vehicle_id: 3, name: "Synthetic wagon", distance_m: 250 * MILE, legs: 1 }],
+    by_vehicle: [
+      { vehicle_id: 3, name: "Synthetic wagon", distance_m: 250 * MILE, legs: 1 },
+      { vehicle_id: null, name: "Vehicles you can't see", distance_m: 50 * MILE, legs: 1 },
+    ],
     by_year: [
       { year: 2021, distance_m: 1000 * MILE, legs: 3 },
       { year: 2018, distance_m: 500 * MILE, legs: 1 },
@@ -123,9 +126,13 @@ test("distances by mode, vehicle and year, and the legs left out", async () => {
   expect(await screen.findByTestId("distance-total")).toHaveTextContent("1,500 mi");
   const modes = screen.getByRole("list", { name: "By mode" });
   expect(within(modes).getAllByRole("listitem")[0]).toHaveTextContent("Flight1,200 mi");
-  expect(
-    within(screen.getByRole("list", { name: "By vehicle" })).getByText("Synthetic wagon"),
-  ).toBeInTheDocument();
+  // Each vehicle links to its page; vehicles the reader can't see are one row without a link.
+  const vehicles = within(screen.getByRole("list", { name: "By vehicle" }));
+  expect(vehicles.getByRole("link", { name: "Synthetic wagon" })).toHaveAttribute(
+    "href",
+    "/vehicles/3",
+  );
+  expect(vehicles.getByText("Vehicles you can't see").closest("a")).toBeNull();
   expect(
     screen.getByText(/2 legs have no saved route and aren't counted \(2 train\)/),
   ).toBeInTheDocument();
