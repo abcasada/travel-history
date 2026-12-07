@@ -552,7 +552,13 @@ function CandidateDetail({
         <ol className="mb-2 space-y-1" aria-label="Legs">
           {legs.map((leg, index) => (
             <li key={leg.id}>
-              <span>{legLine(leg, unit)}</span>
+              <span>
+                {legLine(leg, unit, {
+                  first: index === 0,
+                  last: index === legs.length - 1,
+                  detected: candidate.detection !== null,
+                })}
+              </span>
               {index < legs.length - 1 && (
                 <div
                   className={`my-1 flex flex-wrap items-center gap-2 border-t border-dashed pt-1 ${splitAt === index ? "border-blue-600" : "border-slate-200"}`}

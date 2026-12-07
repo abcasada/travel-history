@@ -1,6 +1,6 @@
 /** Pure rules of the review queue: cursor, merge pairs, split points, words (item 19). */
 import type { CandidateOut, FlagOut } from "../api/generated";
-import { evidenceLines, flagLines, plural } from "./evidence";
+import { evidenceLines, flagLines, legLine, plural } from "./evidence";
 import { listParams, readReview, reviewUrl, withCandidate } from "./paths";
 import { afterRemoval, current, mergePair, splitPoints, splitRefusal, step } from "./queue";
 
@@ -133,4 +133,16 @@ test("flags from re-imported flights, and an unknown kind, in plain words", () =
     reason: "It overlaps another trip",
     lines: [],
   });
+});
+
+test("a detected trip's legs from and to home say so; unknown ends elsewhere stay ?", () => {
+  const out = {
+    ...leg(1, 1),
+    origin: "",
+    destination: "Denver",
+    start_utc: null,
+    distance_m: null,
+  };
+  expect(legLine(out, "mi", { first: true, detected: true })).toBe("Drive · home → Denver");
+  expect(legLine(out, "mi", { first: true })).toBe("Drive · ? → Denver");
 });

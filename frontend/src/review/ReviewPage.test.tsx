@@ -518,3 +518,13 @@ test("viewers have nothing to review", async () => {
   expect(await screen.findByText(/Viewers have no location history/)).toBeInTheDocument();
   expect(requests(fetchMock).some((r) => r.includes("/review/"))).toBe(false);
 });
+
+test("the map preview fetches again when the candidate under the cursor isn't on it yet", async () => {
+  const { fetchMock } = renderAt("/review", routes(), MEMBER);
+  await current();
+  await waitFor(() =>
+    expect(
+      requests(fetchMock).filter((r) => r === "GET /api/v1/trips/map?status=candidate").length,
+    ).toBe(2),
+  );
+});

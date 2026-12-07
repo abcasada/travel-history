@@ -52,6 +52,18 @@ function ReviewLayersInner() {
     () => stopFeatures((map.data?.stops ?? []).filter((stop) => stop.trip_id === cur?.id)),
     [map.data, cur?.id],
   );
+  // The map was fetched before this candidate existed (a detection run or a split added it):
+  // fetch again once per candidate it lacks.
+  const missing =
+    cur !== null &&
+    map.data !== undefined &&
+    !map.data.legs.some((l) => l.trip_id === cur.id) &&
+    !map.data.stops.some((st) => st.trip_id === cur.id);
+  const refetch = map.refetch;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once per missing candidate
+  useEffect(() => {
+    if (missing) void refetch();
+  }, [missing, cur?.id]);
   useFitCandidate(cur?.id ?? null, map.data);
   if (!cur) return null;
   const isCurrent: ExpressionSpecification = ["==", ["get", "trip_id"], cur.id];

@@ -89,12 +89,19 @@ export function evidenceLines(candidate: CandidateOut, unit: DistanceUnit): stri
   return lines;
 }
 
-/** "Drive · Hays → Kansas City · Jun 5, 2019, 9:00 AM CDT · 267 mi". */
-export function legLine(leg: ReviewLegOut, unit: DistanceUnit): string {
+/** "Drive · Hays → Kansas City · Jun 5, 2019, 9:00 AM CDT · 267 mi". A detected trip's first
+ * leg starts at home and its last ends there, with no stop for it (homes aren't stops). */
+export function legLine(
+  leg: ReviewLegOut,
+  unit: DistanceUnit,
+  ends: { first?: boolean; last?: boolean; detected?: boolean } = {},
+): string {
+  const origin = leg.origin || (ends.detected && ends.first ? "home" : "?");
+  const destination = leg.destination || (ends.detected && ends.last ? "home" : "?");
   const flight = [leg.airline_name, leg.flight_number].filter(Boolean).join(" ");
   return [
     label(MODE_LABELS, leg.mode),
-    `${leg.origin || "?"} → ${leg.destination || "?"}`,
+    `${origin} → ${destination}`,
     flight,
     formatInZone(leg.start_utc, leg.start_tz),
     leg.distance_m ? formatDistance(leg.distance_m, unit) : "",
