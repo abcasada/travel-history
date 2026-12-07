@@ -1,5 +1,11 @@
 /** Ownership history rules (item 23): exactly one owner at any time, no gap, no overlap. */
-import { changeHands, currentRow, EMPTY_PERIOD, toOwnershipPayload, validatePeriods } from "./ownership";
+import {
+  changeHands,
+  currentRow,
+  EMPTY_PERIOD,
+  toOwnershipPayload,
+  validatePeriods,
+} from "./ownership";
 
 const ME = { ...EMPTY_PERIOD, owner: "person:3" };
 const DEALER = { ...EMPTY_PERIOD, owner: "outside", outside_name: "Synthetic Motors" };

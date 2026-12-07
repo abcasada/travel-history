@@ -2,9 +2,9 @@
  * whose vehicle the editor can't see keeps it when saved. */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { toLegPayload, initialLeg } from "../trips/LegsEditor";
 import { lastBody, renderAt } from "../test/render";
 import { EMPTY_MAP, makeDetail, makeLeg } from "../test/trips";
+import { initialLeg, toLegPayload } from "../trips/LegsEditor";
 
 const VEHICLES = {
   path: "/api/v1/vehicles",
@@ -37,7 +37,10 @@ test("a new leg takes the vehicle picked", async () => {
   ]);
   await user.click(await screen.findByRole("button", { name: "Add leg" }));
   const form = screen.getByRole("form", { name: "New leg" });
-  await user.selectOptions(within(form).getByLabelText("Vehicle"), await within(form).findByRole("option", { name: "Synthetic wagon" }));
+  await user.selectOptions(
+    within(form).getByLabelText("Vehicle"),
+    await within(form).findByRole("option", { name: "Synthetic wagon" }),
+  );
   await user.click(within(form).getByRole("button", { name: "Add leg" }));
   await waitFor(() =>
     expect(lastBody(fetchMock, "POST", "/api/v1/trips/10/legs")).toMatchObject({ vehicle_id: 5 }),

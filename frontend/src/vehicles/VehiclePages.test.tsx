@@ -144,10 +144,11 @@ test("the vehicle page: owners in order, plate for the manager, its trips", asyn
   renderAt("/vehicles/5", [MAP, { path: "/api/v1/vehicles/5", body: vehicle() }]);
   expect(await screen.findByRole("heading", { name: "Synthetic wagon" })).toBeInTheDocument();
   const owners = screen.getByRole("list", { name: "Ownership history" });
-  expect(within(owners).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
-    "Synthetic Motors (Dealer) until Jan 1, 2020",
-    "Synthetic Member since Jan 1, 2020",
-  ]);
+  expect(
+    within(owners)
+      .getAllByRole("listitem")
+      .map((li) => li.textContent),
+  ).toEqual(["Synthetic Motors (Dealer) until Jan 1, 2020", "Synthetic Member since Jan 1, 2020"]);
   expect(screen.getByText(/Plate SYN1234/)).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Trips in this vehicle" })).toHaveAttribute(
     "href",
@@ -251,7 +252,11 @@ test("merging a duplicate into this vehicle", async () => {
     { path: "/api/v1/vehicles/5", body: vehicle() },
     {
       path: "/api/v1/vehicles",
-      body: [summary(), summary({ id: 6, label: "Wagon copy" }), summary({ id: 7, can_edit: false, label: "Not mine" })],
+      body: [
+        summary(),
+        summary({ id: 6, label: "Wagon copy" }),
+        summary({ id: 7, can_edit: false, label: "Not mine" }),
+      ],
     },
     { method: "POST", path: "/api/v1/vehicles/merge", body: vehicle() },
   ]);
