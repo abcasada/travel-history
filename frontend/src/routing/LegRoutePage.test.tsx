@@ -3,10 +3,14 @@ import userEvent from "@testing-library/user-event";
 import { act } from "react";
 import { useMapStore } from "../map/store";
 import { ME } from "../test/fetch";
+import { preloadRouteEditor } from "../test/lazy";
 import { setDesktopMedia } from "../test/media";
 import { lastBody, renderAt, requests } from "../test/render";
 import { EMPTY_MAP, makeDetail, makeLeg, makeStop } from "../test/trips";
 import { useEditorStore } from "./editor/editorStore";
+
+// Some tests open the lazily loaded drag editor.
+preloadRouteEditor();
 
 const MAP = { path: "/api/v1/trips/map", body: EMPTY_MAP };
 

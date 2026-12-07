@@ -4,8 +4,12 @@ import userEvent from "@testing-library/user-event";
 import { App } from "./App";
 import { RECHECK_DETAIL, resetRecheckForTests } from "./auth/recheck";
 import { ME, stubFetch } from "./test/fetch";
+import { preloadDesktopShell } from "./test/lazy";
 import { setDesktopMedia } from "./test/media";
 import { EMPTY_MAP, makeDetail } from "./test/trips";
+
+// Some tests switch to (or start on) the lazily loaded desktop shell.
+preloadDesktopShell();
 
 function renderApp(path = "/app/") {
   window.history.pushState({}, "", path);

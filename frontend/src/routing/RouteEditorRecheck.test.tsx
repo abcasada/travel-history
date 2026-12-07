@@ -3,9 +3,13 @@ import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { recheckHold, resetRecheckForTests } from "../auth/recheck";
 import { makeRecheckDue } from "../test/fetch";
+import { preloadRouteEditor } from "../test/lazy";
 import { renderAt } from "../test/render";
 import { EMPTY_MAP, makeDetail, makeLeg, makeStop } from "../test/trips";
 import { useEditorStore } from "./editor/editorStore";
+
+// Some tests open the lazily loaded drag editor.
+preloadRouteEditor();
 
 const START = makeStop({
   id: 101,

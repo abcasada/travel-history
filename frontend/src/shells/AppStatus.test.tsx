@@ -6,7 +6,11 @@ import { App } from "../App";
 import { listenForInstallPrompt } from "../platform/install";
 import { resetUpdatesForTests, startServiceWorker } from "../platform/updates";
 import { ME, stubFetch } from "../test/fetch";
+import { preloadDesktopShell } from "../test/lazy";
 import { setDesktopMedia } from "../test/media";
+
+// Some tests switch to (or start on) the lazily loaded desktop shell.
+preloadDesktopShell();
 
 function renderApp() {
   window.history.pushState({}, "", "/app/");

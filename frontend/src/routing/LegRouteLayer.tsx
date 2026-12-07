@@ -6,7 +6,9 @@ import { useGetLeg, useGetRoute } from "../api/generated";
 import { selectedLegId } from "../trips/paths";
 import { useRoutingStore } from "./store";
 
-const RouteEditorLayer = lazy(() => import("./editor/RouteEditorLayer"));
+// Exported so tests can load the chunk before their timed waits (test/lazy.ts).
+export const loadRouteEditorLayer = () => import("./editor/RouteEditorLayer");
+const RouteEditorLayer = lazy(loadRouteEditorLayer);
 
 /**
  * Map side of a leg's route view (`/trips/:tripId/legs/:legId/route`): draws the leg's current

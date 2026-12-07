@@ -31,7 +31,9 @@ const ROAD_MODES = new Set(["drive", "bus", "other"]);
 const MAX_VIAS = 23; // the proxy takes 2-25 waypoints
 
 // The drag editor is desktop-only and heavy: phones never download it (§18.1).
-const RouteEditor = lazy(() => import("./editor/RouteEditor"));
+// Exported so tests can load the chunk before their timed waits (test/lazy.ts).
+export const loadRouteEditor = () => import("./editor/RouteEditor");
+const RouteEditor = lazy(loadRouteEditor);
 
 type Via = { key: number; point: LngLat };
 let viaSeq = 0;

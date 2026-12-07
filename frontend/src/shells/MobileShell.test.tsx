@@ -6,8 +6,12 @@ import userEvent from "@testing-library/user-event";
 import { App } from "../App";
 import { listenForInstallPrompt } from "../platform/install";
 import { ME, stubFetch } from "../test/fetch";
+import { preloadDesktopShell } from "../test/lazy";
 import { setDesktopMedia } from "../test/media";
 import { EMPTY_MAP, makeDetail, makeTrip } from "../test/trips";
+
+// Some tests switch to (or start on) the lazily loaded desktop shell.
+preloadDesktopShell();
 
 const LIST = { path: "/api/v1/trips", body: { count: 1, items: [makeTrip()] } };
 
