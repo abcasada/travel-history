@@ -270,6 +270,43 @@
         "title": "AreaOut",
         "type": "object"
       },
+      "AttachIn": {
+        "properties": {
+          "trip_id": {
+            "description": "one of the candidate's suggested_for trips",
+            "title": "Trip Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "trip_id"
+        ],
+        "title": "AttachIn",
+        "type": "object"
+      },
+      "AttachOut": {
+        "properties": {
+          "legs_added": {
+            "title": "Legs Added",
+            "type": "integer"
+          },
+          "stops_added": {
+            "title": "Stops Added",
+            "type": "integer"
+          },
+          "trip_id": {
+            "title": "Trip Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "trip_id",
+          "legs_added",
+          "stops_added"
+        ],
+        "title": "AttachOut",
+        "type": "object"
+      },
       "BakeoffDayDetailOut": {
         "properties": {
           "day": {
@@ -444,7 +481,7 @@
             "title": "Share"
           },
           "trip_comparison": {
-            "description": "'pending' until trip detection (item 22)",
+            "description": "whether the trip comparison (GET /history/bakeoff/trips) can say anything: 'available', 'no_tracking' (no self-hosted points in the range) or 'no_home_reference' (no confirmed home to detect trips from)",
             "title": "Trip Comparison",
             "type": "string"
           }
@@ -839,6 +876,14 @@
             "title": "Stops",
             "type": "array"
           },
+          "suggested_for": {
+            "description": "confirmed trips of the caller's it overlaps: its legs and stops can be added to one (POST \u2026/attach) instead of confirming it as a trip of its own",
+            "items": {
+              "$ref": "#/components/schemas/SuggestedTripOut"
+            },
+            "title": "Suggested For",
+            "type": "array"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -858,7 +903,8 @@
           "legs",
           "stops",
           "previous_id",
-          "next_id"
+          "next_id",
+          "suggested_for"
         ],
         "title": "CandidateOut",
         "type": "object"
@@ -1233,6 +1279,114 @@
           "evidence"
         ],
         "title": "DetectionOut",
+        "type": "object"
+      },
+      "DetectionSettingsIn": {
+        "properties": {
+          "detect": {
+            "default": true,
+            "description": "queue a detection run over all history after saving",
+            "title": "Detect",
+            "type": "boolean"
+          },
+          "values": {
+            "additionalProperties": true,
+            "description": "the settings to save (missing ones take the default); every value is checked and any error refuses the whole save (422)",
+            "title": "Values",
+            "type": "object"
+          }
+        },
+        "required": [
+          "values"
+        ],
+        "title": "DetectionSettingsIn",
+        "type": "object"
+      },
+      "DetectionSettingsOut": {
+        "properties": {
+          "bounds": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SettingBounds"
+            },
+            "description": "accepted range of each number",
+            "title": "Bounds",
+            "type": "object"
+          },
+          "customized": {
+            "description": "the caller saved settings of their own",
+            "title": "Customized",
+            "type": "boolean"
+          },
+          "defaults": {
+            "$ref": "#/components/schemas/DetectionSettingsValues"
+          },
+          "queued": {
+            "default": false,
+            "description": "a detection run was queued with the save",
+            "title": "Queued",
+            "type": "boolean"
+          },
+          "values": {
+            "$ref": "#/components/schemas/DetectionSettingsValues",
+            "description": "what detection uses now"
+          }
+        },
+        "required": [
+          "values",
+          "defaults",
+          "bounds",
+          "customized"
+        ],
+        "title": "DetectionSettingsOut",
+        "type": "object"
+      },
+      "DetectionSettingsValues": {
+        "properties": {
+          "day_trip_min_hours": {
+            "title": "Day Trip Min Hours",
+            "type": "number"
+          },
+          "day_trip_min_km": {
+            "title": "Day Trip Min Km",
+            "type": "number"
+          },
+          "home_radius_m": {
+            "title": "Home Radius M",
+            "type": "number"
+          },
+          "min_mode_minutes": {
+            "title": "Min Mode Minutes",
+            "type": "number"
+          },
+          "night_end": {
+            "title": "Night End",
+            "type": "string"
+          },
+          "night_start": {
+            "description": "HH:MM local, before night_end (no crossing midnight)",
+            "title": "Night Start",
+            "type": "string"
+          },
+          "stay_min_minutes": {
+            "title": "Stay Min Minutes",
+            "type": "number"
+          },
+          "stay_radius_m": {
+            "title": "Stay Radius M",
+            "type": "number"
+          }
+        },
+        "required": [
+          "home_radius_m",
+          "day_trip_min_km",
+          "day_trip_min_hours",
+          "night_start",
+          "night_end",
+          "stay_radius_m",
+          "stay_min_minutes",
+          "min_mode_minutes"
+        ],
+        "title": "DetectionSettingsValues",
         "type": "object"
       },
       "DeviceClass": {
@@ -5981,6 +6135,24 @@
         "title": "SeenIn",
         "type": "object"
       },
+      "SettingBounds": {
+        "properties": {
+          "max": {
+            "title": "Max",
+            "type": "number"
+          },
+          "min": {
+            "title": "Min",
+            "type": "number"
+          }
+        },
+        "required": [
+          "min",
+          "max"
+        ],
+        "title": "SettingBounds",
+        "type": "object"
+      },
       "Setup": {
         "description": "How to point one tracker app at this server. `link` and both QR codes contain the\ntoken; none of this can be shown again.",
         "properties": {
@@ -6980,6 +7152,36 @@
         "title": "StopPatchIn",
         "type": "object"
       },
+      "SuggestedTripOut": {
+        "properties": {
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "start_date",
+          "end_date"
+        ],
+        "title": "SuggestedTripOut",
+        "type": "object"
+      },
       "TagIn": {
         "properties": {
           "color": {
@@ -7579,6 +7781,149 @@
           "add_leg"
         ],
         "title": "TripAccessOut",
+        "type": "object"
+      },
+      "TripComparisonOut": {
+        "properties": {
+          "boundary_differences": {
+            "title": "Boundary Differences",
+            "type": "integer"
+          },
+          "boundary_minutes": {
+            "title": "Boundary Minutes",
+            "type": "integer"
+          },
+          "matched": {
+            "description": "rows both found (matched or split)",
+            "title": "Matched",
+            "type": "integer"
+          },
+          "missed_by_google": {
+            "title": "Missed By Google",
+            "type": "integer"
+          },
+          "missed_by_tracking": {
+            "title": "Missed By Tracking",
+            "type": "integer"
+          },
+          "no_trip_missed": {
+            "description": "self-hosted tracking missed no trip Google found",
+            "title": "No Trip Missed",
+            "type": "boolean"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/TripComparisonRowOut"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "shared_from": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "when both sources have data",
+            "title": "Shared From"
+          },
+          "shared_to": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared To"
+          },
+          "status": {
+            "description": "ok, no_tracking, no_google, no_overlap (the two never ran at the same time) or no_home_reference",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "shared_from",
+          "shared_to",
+          "boundary_minutes",
+          "rows",
+          "matched",
+          "missed_by_tracking",
+          "missed_by_google",
+          "boundary_differences",
+          "no_trip_missed"
+        ],
+        "title": "TripComparisonOut",
+        "type": "object"
+      },
+      "TripComparisonRowOut": {
+        "properties": {
+          "boundary_differs": {
+            "description": "a delta over boundary_minutes",
+            "title": "Boundary Differs",
+            "type": "boolean"
+          },
+          "end_delta_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "tracking's end minus Google's, seconds",
+            "title": "End Delta S"
+          },
+          "google": {
+            "items": {
+              "$ref": "#/components/schemas/TripSpanOut"
+            },
+            "title": "Google",
+            "type": "array"
+          },
+          "start_delta_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "tracking's start minus Google's, seconds",
+            "title": "Start Delta S"
+          },
+          "status": {
+            "description": "matched, split (both found it, cut differently), only_google, only_tracking (the other source missed it) or outside (reaches beyond the stretch both sources cover: not compared)",
+            "title": "Status",
+            "type": "string"
+          },
+          "tracking": {
+            "items": {
+              "$ref": "#/components/schemas/TripSpanOut"
+            },
+            "title": "Tracking",
+            "type": "array"
+          }
+        },
+        "required": [
+          "status",
+          "google",
+          "tracking",
+          "start_delta_s",
+          "end_delta_s",
+          "boundary_differs"
+        ],
+        "title": "TripComparisonRowOut",
         "type": "object"
       },
       "TripDetailOut": {
@@ -8707,6 +9052,66 @@
         "title": "TripSheetPreviewOut",
         "type": "object"
       },
+      "TripSpanOut": {
+        "properties": {
+          "end": {
+            "description": "local time in end_tz, with offset",
+            "format": "date-time",
+            "title": "End",
+            "type": "string"
+          },
+          "end_known": {
+            "description": "came back home (else the data stops)",
+            "title": "End Known",
+            "type": "boolean"
+          },
+          "end_tz": {
+            "title": "End Tz",
+            "type": "string"
+          },
+          "kind": {
+            "description": "overnight or day",
+            "title": "Kind",
+            "type": "string"
+          },
+          "max_distance_km": {
+            "title": "Max Distance Km",
+            "type": "number"
+          },
+          "nights_away": {
+            "title": "Nights Away",
+            "type": "integer"
+          },
+          "start": {
+            "description": "local time in start_tz, with offset",
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          },
+          "start_known": {
+            "description": "left from home (else after a gap in the data)",
+            "title": "Start Known",
+            "type": "boolean"
+          },
+          "start_tz": {
+            "title": "Start Tz",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "start",
+          "end",
+          "start_tz",
+          "end_tz",
+          "start_known",
+          "end_known",
+          "nights_away",
+          "max_distance_km"
+        ],
+        "title": "TripSpanOut",
+        "type": "object"
+      },
       "TripStatus": {
         "enum": [
           "candidate",
@@ -9524,6 +9929,58 @@
           }
         ],
         "summary": "History Bakeoff Refresh",
+        "tags": [
+          "history"
+        ]
+      }
+    },
+    "/api/v1/history/bakeoff/trips": {
+      "get": {
+        "description": "The bake-off's trip comparison (tracking.md \u00a79.3): trip detection run on Google's history\nand on self-hosted tracking over the same window, with the trips one found and the other\nmissed and boundary differences over 30 minutes, for local days [from, to] (at most 400).\nRead-only: no candidate is written.",
+        "operationId": "getBakeoffTrips",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "From",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "To",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripComparisonOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "History Bakeoff Trips",
         "tags": [
           "history"
         ]
@@ -11990,6 +12447,58 @@
         ]
       }
     },
+    "/api/v1/review/candidates/{trip_id}/attach": {
+      "post": {
+        "description": "Add the candidate's legs and stops to a confirmed trip it was suggested for (it overlaps\nthat trip, which has no timed legs there): the trip keeps everything it had; the candidate\nis deleted and not proposed again.",
+        "operationId": "attachCandidate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Attach Candidate",
+        "tags": [
+          "trips",
+          "review"
+        ]
+      }
+    },
     "/api/v1/review/candidates/{trip_id}/confirm": {
       "post": {
         "description": "Confirm and lock: from now on no import or detection run changes it (a changed source\nonly flags it); the owner still edits it.",
@@ -12280,6 +12789,78 @@
           }
         ],
         "summary": "Merge Candidates",
+        "tags": [
+          "trips",
+          "review"
+        ]
+      }
+    },
+    "/api/v1/review/settings": {
+      "get": {
+        "description": "The caller's trip detection settings, the defaults and each number's accepted range.",
+        "operationId": "getDetectionSettings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetectionSettingsOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Get Detection Settings",
+        "tags": [
+          "trips",
+          "review"
+        ]
+      },
+      "put": {
+        "description": "Save the caller's detection settings (the `trip_detection` preference) and, by default,\nqueue detection over all their history: unreviewed candidates are rebuilt under the new\nsettings; confirmed, locked and edited trips never change (rule 7).",
+        "operationId": "setDetectionSettings",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DetectionSettingsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetectionSettingsOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Set Detection Settings",
         "tags": [
           "trips",
           "review"

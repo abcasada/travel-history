@@ -557,7 +557,7 @@ def test_a_suggestion_can_only_go_to_its_trip(user):
     assert typed.pk != other.pk
 
 
-# --- Unused places (D-250) -------------------------------------------------------------------------
+# --- Unused places (D-250) ------------------------------------------------------------------
 
 
 def places_of(user):
@@ -607,7 +607,7 @@ def test_a_run_drops_places_left_by_removed_candidates(user):
     assert all(not p.made_by_detection for p in places_of(user).values())
 
 
-# --- Settings validation (D-250) -----------------------------------------------------------------
+# --- Settings validation (D-250) ------------------------------------------------------------
 
 
 def test_settings_validation_is_strict():

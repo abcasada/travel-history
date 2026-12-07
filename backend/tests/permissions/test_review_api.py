@@ -380,7 +380,7 @@ def test_detection_places_of_another_user_are_never_cleaned_up(scenario):
         assert drop_unused_places(scenario.alice.pk) == 1
 
 
-# --- Detection settings (D-250) ------------------------------------------------------------------
+# --- Detection settings (D-250) -------------------------------------------------------------
 
 
 @pytest.mark.parametrize("actor", ACTORS)

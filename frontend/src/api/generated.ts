@@ -109,6 +109,17 @@ export interface AreaOut {
   name: string;
 }
 
+export interface AttachIn {
+  /** one of the candidate's suggested_for trips */
+  trip_id: number;
+}
+
+export interface AttachOut {
+  legs_added: number;
+  stops_added: number;
+  trip_id: number;
+}
+
 export interface EmptyHourOut {
   /** hours since the local day's start */
   hour: number;
@@ -159,7 +170,7 @@ export interface BakeoffSummaryOut {
   required_days: number;
   required_share: number;
   share: number | null;
-  /** 'pending' until trip detection (item 22) */
+  /** whether the trip comparison (GET /history/bakeoff/trips) can say anything: 'available', 'no_tracking' (no self-hosted points in the range) or 'no_home_reference' (no confirmed home to detect trips from) */
   trip_comparison: string;
 }
 
@@ -304,6 +315,13 @@ export interface ReviewStopOut {
   tz: string;
 }
 
+export interface SuggestedTripOut {
+  end_date: string;
+  id: number;
+  start_date: string;
+  title: string;
+}
+
 export interface CandidateOut {
   created_at: string;
   date_precision: string;
@@ -321,6 +339,8 @@ export interface CandidateOut {
   start_date: string;
   status: string;
   stops: ReviewStopOut[];
+  /** confirmed trips of the caller's it overlaps: its legs and stops can be added to one (POST …/attach) instead of confirming it as a trip of its own */
+  suggested_for: SuggestedTripOut[];
   title: string;
 }
 
@@ -393,6 +413,52 @@ export const DatePrecision = {
 
 export interface DetectOut {
   queued: boolean;
+}
+
+/**
+ * the settings to save (missing ones take the default); every value is checked and any error refuses the whole save (422)
+ */
+export type DetectionSettingsInValues = { [key: string]: unknown };
+
+export interface DetectionSettingsIn {
+  /** queue a detection run over all history after saving */
+  detect?: boolean;
+  /** the settings to save (missing ones take the default); every value is checked and any error refuses the whole save (422) */
+  values: DetectionSettingsInValues;
+}
+
+export interface SettingBounds {
+  max: number;
+  min: number;
+}
+
+/**
+ * accepted range of each number
+ */
+export type DetectionSettingsOutBounds = {[key: string]: SettingBounds};
+
+export interface DetectionSettingsValues {
+  day_trip_min_hours: number;
+  day_trip_min_km: number;
+  home_radius_m: number;
+  min_mode_minutes: number;
+  night_end: string;
+  /** HH:MM local, before night_end (no crossing midnight) */
+  night_start: string;
+  stay_min_minutes: number;
+  stay_radius_m: number;
+}
+
+export interface DetectionSettingsOut {
+  /** accepted range of each number */
+  bounds: DetectionSettingsOutBounds;
+  /** the caller saved settings of their own */
+  customized: boolean;
+  defaults: DetectionSettingsValues;
+  /** a detection run was queued with the save */
+  queued?: boolean;
+  /** what detection uses now */
+  values: DetectionSettingsValues;
 }
 
 export type DeviceClass = typeof DeviceClass[keyof typeof DeviceClass];
@@ -1903,6 +1969,53 @@ export interface TripAccessOut {
   edit: boolean;
 }
 
+export interface TripSpanOut {
+  /** local time in end_tz, with offset */
+  end: string;
+  /** came back home (else the data stops) */
+  end_known: boolean;
+  end_tz: string;
+  /** overnight or day */
+  kind: string;
+  max_distance_km: number;
+  nights_away: number;
+  /** local time in start_tz, with offset */
+  start: string;
+  /** left from home (else after a gap in the data) */
+  start_known: boolean;
+  start_tz: string;
+}
+
+export interface TripComparisonRowOut {
+  /** a delta over boundary_minutes */
+  boundary_differs: boolean;
+  /** tracking's end minus Google's, seconds */
+  end_delta_s: number | null;
+  google: TripSpanOut[];
+  /** tracking's start minus Google's, seconds */
+  start_delta_s: number | null;
+  /** matched, split (both found it, cut differently), only_google, only_tracking (the other source missed it) or outside (reaches beyond the stretch both sources cover: not compared) */
+  status: string;
+  tracking: TripSpanOut[];
+}
+
+export interface TripComparisonOut {
+  boundary_differences: number;
+  boundary_minutes: number;
+  /** rows both found (matched or split) */
+  matched: number;
+  missed_by_google: number;
+  missed_by_tracking: number;
+  /** self-hosted tracking missed no trip Google found */
+  no_trip_missed: boolean;
+  rows: TripComparisonRowOut[];
+  /** when both sources have data */
+  shared_from: string | null;
+  shared_to: string | null;
+  /** ok, no_tracking, no_google, no_overlap (the two never ran at the same time) or no_home_reference */
+  status: string;
+}
+
 /**
  * Public-page settings; only for those who may change them (owner, or the Admin).
  */
@@ -2169,6 +2282,11 @@ import_batch?: number | null;
 };
 
 export type GetBakeoffParams = {
+from: string;
+to: string;
+};
+
+export type GetBakeoffTripsParams = {
 from: string;
 to: string;
 };
@@ -3443,6 +3561,118 @@ export const useRefreshBakeoff = <TError = unknown,
       > => {
       return useMutation(getRefreshBakeoffMutationOptions(options), queryClient);
     }
+
+export const getGetBakeoffTripsUrl = (params: GetBakeoffTripsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/history/bakeoff/trips?${stringifiedParams}` : `/api/v1/history/bakeoff/trips`
+}
+
+/**
+ * The bake-off's trip comparison (tracking.md §9.3): trip detection run on Google's history
+ * and on self-hosted tracking over the same window, with the trips one found and the other
+ * missed and boundary differences over 30 minutes, for local days [from, to] (at most 400).
+ * Read-only: no candidate is written.
+ * @summary History Bakeoff Trips
+ */
+export const getBakeoffTrips = async (params: GetBakeoffTripsParams, options?: Parameters<typeof apiFetch>[1]): Promise<TripComparisonOut> => {
+
+  return apiFetch<TripComparisonOut>(getGetBakeoffTripsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetBakeoffTripsQueryKey = (params?: GetBakeoffTripsParams,) => {
+    return [
+    `/api/v1/history/bakeoff/trips`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetBakeoffTripsQueryOptions = <TData = Awaited<ReturnType<typeof getBakeoffTrips>>, TError = unknown>(params: GetBakeoffTripsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBakeoffTrips>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetBakeoffTripsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getBakeoffTrips>>> = ({ signal }) => getBakeoffTrips(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBakeoffTrips>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetBakeoffTripsQueryResult = NonNullable<Awaited<ReturnType<typeof getBakeoffTrips>>>
+export type GetBakeoffTripsQueryError = unknown
+
+
+export function useGetBakeoffTrips<TData = Awaited<ReturnType<typeof getBakeoffTrips>>, TError = unknown>(
+ params: GetBakeoffTripsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBakeoffTrips>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getBakeoffTrips>>,
+          TError,
+          Awaited<ReturnType<typeof getBakeoffTrips>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetBakeoffTrips<TData = Awaited<ReturnType<typeof getBakeoffTrips>>, TError = unknown>(
+ params: GetBakeoffTripsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBakeoffTrips>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getBakeoffTrips>>,
+          TError,
+          Awaited<ReturnType<typeof getBakeoffTrips>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetBakeoffTrips<TData = Awaited<ReturnType<typeof getBakeoffTrips>>, TError = unknown>(
+ params: GetBakeoffTripsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBakeoffTrips>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary History Bakeoff Trips
+ */
+
+export function useGetBakeoffTrips<TData = Awaited<ReturnType<typeof getBakeoffTrips>>, TError = unknown>(
+ params: GetBakeoffTripsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBakeoffTrips>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetBakeoffTripsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetHistoryCoverageUrl = (params: GetHistoryCoverageParams,) => {
   const normalizedParams = new URLSearchParams();
@@ -8238,6 +8468,98 @@ export function useListCandidates<TData = Awaited<ReturnType<typeof listCandidat
 
 
 
+export const getAttachCandidateUrl = (tripId: number,) => {
+
+
+
+
+  return `/api/v1/review/candidates/${tripId}/attach`
+}
+
+/**
+ * Add the candidate's legs and stops to a confirmed trip it was suggested for (it overlaps
+ * that trip, which has no timed legs there): the trip keeps everything it had; the candidate
+ * is deleted and not proposed again.
+ * @summary Attach Candidate
+ */
+export const attachCandidate = async (tripId: number,
+    attachIn: AttachIn, options?: Parameters<typeof apiFetch>[1]): Promise<AttachOut> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<AttachOut>(getAttachCandidateUrl(tripId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(attachIn)
+  }
+);}
+
+
+
+
+
+export const getAttachCandidateMutationKey = () => ['attachCandidate'] as const;
+
+export const getAttachCandidateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof attachCandidate>>, TError,AttachCandidateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof attachCandidate>>, TError,AttachCandidateMutationVariables, TContext> => {
+
+const mutationKey = getAttachCandidateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof attachCandidate>>, AttachCandidateMutationVariables> = (props) => {
+          const {tripId,data} = props ?? {};
+
+          return  attachCandidate(tripId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AttachCandidateMutationResult = NonNullable<Awaited<ReturnType<typeof attachCandidate>>>
+    export type AttachCandidateMutationBody = AttachIn
+    export type AttachCandidateMutationError = unknown
+    export type AttachCandidateMutationVariables = {tripId: number;data: AttachIn}
+
+    /**
+ * @summary Attach Candidate
+ */
+export const useAttachCandidate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof attachCandidate>>, TError,AttachCandidateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof attachCandidate>>,
+        TError,
+        AttachCandidateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAttachCandidateMutationOptions(options), queryClient);
+    }
+
 export const getConfirmCandidateUrl = (tripId: number,) => {
 
 
@@ -8830,6 +9152,199 @@ export const useMergeCandidates = <TError = unknown,
         TContext
       > => {
       return useMutation(getMergeCandidatesMutationOptions(options), queryClient);
+    }
+
+export const getGetDetectionSettingsUrl = () => {
+
+
+
+
+  return `/api/v1/review/settings`
+}
+
+/**
+ * The caller's trip detection settings, the defaults and each number's accepted range.
+ * @summary Get Detection Settings
+ */
+export const getDetectionSettings = async ( options?: Parameters<typeof apiFetch>[1]): Promise<DetectionSettingsOut> => {
+
+  return apiFetch<DetectionSettingsOut>(getGetDetectionSettingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetDetectionSettingsQueryKey = () => {
+    return [
+    `/api/v1/review/settings`
+    ] as const;
+    }
+
+
+export const getGetDetectionSettingsQueryOptions = <TData = Awaited<ReturnType<typeof getDetectionSettings>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDetectionSettings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDetectionSettingsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDetectionSettings>>> = ({ signal }) => getDetectionSettings({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDetectionSettings>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDetectionSettingsQueryResult = NonNullable<Awaited<ReturnType<typeof getDetectionSettings>>>
+export type GetDetectionSettingsQueryError = unknown
+
+
+export function useGetDetectionSettings<TData = Awaited<ReturnType<typeof getDetectionSettings>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDetectionSettings>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDetectionSettings>>,
+          TError,
+          Awaited<ReturnType<typeof getDetectionSettings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDetectionSettings<TData = Awaited<ReturnType<typeof getDetectionSettings>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDetectionSettings>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDetectionSettings>>,
+          TError,
+          Awaited<ReturnType<typeof getDetectionSettings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDetectionSettings<TData = Awaited<ReturnType<typeof getDetectionSettings>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDetectionSettings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Detection Settings
+ */
+
+export function useGetDetectionSettings<TData = Awaited<ReturnType<typeof getDetectionSettings>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDetectionSettings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDetectionSettingsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSetDetectionSettingsUrl = () => {
+
+
+
+
+  return `/api/v1/review/settings`
+}
+
+/**
+ * Save the caller's detection settings (the `trip_detection` preference) and, by default,
+ * queue detection over all their history: unreviewed candidates are rebuilt under the new
+ * settings; confirmed, locked and edited trips never change (rule 7).
+ * @summary Set Detection Settings
+ */
+export const setDetectionSettings = async (detectionSettingsIn: DetectionSettingsIn, options?: Parameters<typeof apiFetch>[1]): Promise<DetectionSettingsOut> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<DetectionSettingsOut>(getSetDetectionSettingsUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(detectionSettingsIn)
+  }
+);}
+
+
+
+
+
+export const getSetDetectionSettingsMutationKey = () => ['setDetectionSettings'] as const;
+
+export const getSetDetectionSettingsMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setDetectionSettings>>, TError,SetDetectionSettingsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setDetectionSettings>>, TError,SetDetectionSettingsMutationVariables, TContext> => {
+
+const mutationKey = getSetDetectionSettingsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setDetectionSettings>>, SetDetectionSettingsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  setDetectionSettings(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetDetectionSettingsMutationResult = NonNullable<Awaited<ReturnType<typeof setDetectionSettings>>>
+    export type SetDetectionSettingsMutationBody = DetectionSettingsIn
+    export type SetDetectionSettingsMutationError = unknown
+    export type SetDetectionSettingsMutationVariables = {data: DetectionSettingsIn}
+
+    /**
+ * @summary Set Detection Settings
+ */
+export const useSetDetectionSettings = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setDetectionSettings>>, TError,SetDetectionSettingsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setDetectionSettings>>,
+        TError,
+        SetDetectionSettingsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetDetectionSettingsMutationOptions(options), queryClient);
     }
 
 export const getGetRouteUrl = (routeId: number,) => {
