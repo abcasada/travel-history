@@ -9,6 +9,14 @@ const browser = await chromium.connectOverCDP(`http://127.0.0.1:${cdpPort}`);
 const context = await browser.newContext({ viewport: { width: 1400, height: 850 } });
 const page = await context.newPage();
 const log = [];
+// Poll a condition the page can't signal with a locator (responses seen, counts), up to `ms`.
+const until = async (condition, ms, describe) => {
+  const deadline = Date.now() + ms;
+  while (!condition()) {
+    if (Date.now() > deadline) throw new Error(`timed out after ${ms} ms waiting for ${describe()}`);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+};
 // An upstream gap, not ours: OpenFreeMap's Noto Sans stacks have no glyphs for U+10400-U+104FF
 // (Deseret, Osage), which some OSM place names in the basemap use; MapLibre draws those labels
 // without them. Only this exact URL is ignored (checked 2026-11-24: neighbouring ranges are 200).
@@ -374,15 +382,22 @@ page.on("response", (r) => {
   const path = new URL(r.url()).pathname;
   if (path.startsWith("/api/v1/history/")) historyRequests.push([path, r.status()]);
 });
+const sawTiles = () => historyRequests.some(([path]) => path.startsWith("/api/v1/history/tiles/"));
+const sawCoverage = () => historyRequests.some(([path]) => path === "/api/v1/history/coverage");
+const historyStart = Date.now();
 await page.goto(`${base}/app/history?from=2025-03-01&to=2025-03-02`);
 await page.getByRole("img", { name: /Days with location history/ }).waitFor({ timeout: 20000 });
 await page.locator("canvas.maplibregl-canvas").waitFor({ timeout: 20000 });
-await page.waitForTimeout(4000);
+// Item 43f: wait for the first history tile's answer rather than a fixed 4 s. MapLibre asks for
+// the history tiles only after it has loaded the hosted basemap style (OpenFreeMap, over the
+// internet), so on a slow link or a busy host the old sleep could end before any tile request.
+// The limit is generous because the wait ends at the first tile.
+await until(() => sawTiles() && sawCoverage(), 60000, () => `history tiles and coverage: ${JSON.stringify(historyRequests.slice(0, 12))}`);
+const historyTilesMs = Date.now() - historyStart; // reported at the end, to spot slow runs
+await page.waitForTimeout(1500); // let the tiles draw for the screenshot
 await page.screenshot({ path: "out/history-map.png" });
 const failed = historyRequests.filter(([, status]) => status >= 400);
-const sawTiles = historyRequests.some(([path]) => path.startsWith("/api/v1/history/tiles/"));
-const sawCoverage = historyRequests.some(([path]) => path === "/api/v1/history/coverage");
-if (failed.length || !sawTiles || !sawCoverage) {
+if (failed.length) {
   throw new Error(`history map requests: ${JSON.stringify(historyRequests.slice(0, 12))}`);
 }
 const mobile = await browser.newContext({ viewport: { width: 400, height: 800 }, hasTouch: true, isMobile: true, storageState: await context.storageState() });
@@ -775,5 +790,5 @@ await reviewLeftovers();
 // and MapLibre's minified AbortError names logged when tile requests are cancelled.
 const benign = [/status of 401/, /Cross-Origin-Opener-Policy/, /^[A-Za-z]{1,3}$/];
 const unexpected = log.filter((line) => !benign.some((pattern) => pattern.test(line)));
-console.log(JSON.stringify({ ok: true, unexpectedConsoleErrors: unexpected }));
+console.log(JSON.stringify({ ok: true, historyTilesMs, unexpectedConsoleErrors: unexpected }));
 await browser.close();
