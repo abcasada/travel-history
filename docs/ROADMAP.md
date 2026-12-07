@@ -173,13 +173,13 @@ Tiers: [M] builder-medium, [H] builder-high, [X] builder-xhigh, [R] reviewer-xhi
     - **→ Review pause B:** the desktop catalog UI, once 21, 27 and 40e are done (Adam reviews in production).
 22. **[M] T20 polish,** plus the T10 trip comparison.
     - Footprint: `history` and `trips` (detection tuning), fe:review, fe:history (trip comparison on the bake-off page). Flags: api (?).
-    - Status: in progress (2026-12-07, lane 2)
+    - Status: done (2026-12-07; D-250; trips 0011 applied in dev; detection algorithm trips-v2)
 23. **[H] T21:** vehicles.
     - Footprint: `vehicles`, `core.policy`, fe:vehicles (new), fe:trips (leg vehicle picker). Flags: migrations, api.
     - Status: in progress (2026-12-07, lane 1)
 24. **[M] T22:** map-matched routes.
     - Footprint: `routing` (trace_route), `trips` (frozen map-matched versions), `core.jobs`. Flags: migrations (?), api (?).
-    - Status: todo
+    - Status: in progress (2026-12-07, lane 2)
 25. **[M] T23 + T24:** routing proxy and manual trips. Without an ORS key, use Valhalla only and leave the ORS fallback stubbed.
     - Status: done (2026-11-18)
 26. **[H] T25 core:** the drag editor, ported from gpx.studio (MIT, with attribution).
@@ -639,3 +639,4 @@ Nature: mech = mechanical, mod = moderate, hard. Size is S/M/L/XL with approxima
 - 2026-12-06: item 18 done and verified in lane 2, merged (`./dev test-quick` 3272 + 337 passed in the main checkout; the orchestrator regenerated openapi.json and the client mid-rebase onto 29; final schema re-exported identical). D-200. Lane 2 takes 19.
 - 2026-12-07: item 31 done and verified in lane 1, merged (`./dev test-quick` 3539 + 348 passed in the main checkout; e2e green in the lane on a rerun after the known 43f map-wait flake). D-220. The orchestrator merged the photo_sweep and trip_detection job registrations and the api.md rows at the rebase; OpenAPI and client regenerated identical. Lane 1 takes 23 (22 overlaps 19's fe:review).
 - 2026-12-07: item 19 done and verified in lane 2, merged (`./dev test-quick` 3540 + 377 passed in the main checkout; e2e green in the lane after rebasing on 31). D-230. /flights' suggestion list folded into /review. Lane 2 takes 22.
+- 2026-12-07: item 23 failed verification after rebasing on 19 and 31 (an unlabelled-font map layer from item 29 now reached by its e2e; its `MergeIn` schema name clashes with 19's); back to its builder; main held at 19. Item 22 done and verified in lane 2, merged (`./dev test-quick` 3581 + 387 passed in the main checkout; e2e green in the lane). D-250. Lane 2 takes 24 (its leg button touches fe:trips like 23's leg picker: it rebases onto 23 before its frontend part).
