@@ -110,8 +110,11 @@ intersection), `travel/stats/territories.py` (rules, cache refresh), `travel/sta
 - **Who and when:** effective leg participants (`leg_people`, as §15.2; the owner only as a
   participant); the year of a leg is its local start day, else end day, else the trip's start.
   The year filter narrows everything except the by-year list.
-- **Vehicles:** totals per `leg.vehicle_id` where a leg names one (names of vehicles the caller can
-  see); item 23 adds the picker and folds merged vehicles.
+- **Vehicles:** totals per vehicle where a leg names one (item 23, D-240): a merged duplicate
+  counts as the vehicle it was merged into (chains followed), and every vehicle the caller can't
+  see (hidden, or merged into a hidden one) counts in one row with `vehicle_id: null`, "Vehicles
+  you can't see", so a hidden vehicle's id and name never reach the page. Rows link to the
+  vehicle page.
 - **Flights:** count, great-circle distance, longest/shortest, airports (departures, arrivals,
   on the map), airlines, aircraft types, cabin classes ("Not recorded" last), routes (either
   direction together). Airline, aircraft and class from the leg, a blank one filled from the

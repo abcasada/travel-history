@@ -83,8 +83,11 @@ object under §6.2. "Participant" means a Member whose person participates in th
 | Vehicle: read | vis (not hidden, or managing) | managing or not hidden | same | same | not hidden | ❌ |
 | Vehicle: use on own legs | any visible | any visible | any visible | any visible | ❌ | ❌ |
 | A leg's vehicle: read (shown as none if the reader can't see the vehicle) | same as Vehicle: read | same | same | same | same | ❌ |
-| Vehicle: edit / ownership history / merge | if visible | managing user | managing user | managing user | ❌ | ❌ |
+| Vehicle: create, rental quick-add (item 23) | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
+| Vehicle: edit / ownership history / merge (merge: both vehicles; owners only people the editor can see) | if visible | managing user | managing user | managing user | ❌ | ❌ |
+| Vehicle: delete (only while no leg names it, every role; item 23) | ❌ unless managing | managing user | managing user | managing user | ❌ | ❌ |
 | Vehicle plate / VIN: read | ❌ unless managing | managing user | managing user | managing user | ❌ | ❌ |
+| "Is it this one?": plate-ending check (yes/no per visible vehicle, 20 guesses a day; item 23) | visible vehicles | visible vehicles | visible vehicles | visible vehicles | ❌ | ❌ |
 | Account: email, OIDC issuer/subject, role (the `user` row) | ✅ | own | own | own | own | ❌ |
 | Account: display name, linked person, active flag (directory, D-76) | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
 | Account: deactivate / reactivate (no API yet; the server's `deactivate_account`, D-108) | ✅ (others only) | ❌ | ❌ | ❌ | ❌ | ❌ |
@@ -217,6 +220,28 @@ Notes:
     reorder function, Q-16 and the new helpers as `travel_app`), and the matrix (now 95 actions
     × 7 actors; adds note/track/tag/photo/leg rows before and after Bob's removal, tagging, stops
     and their places, leg order).
+
+- Vehicles (work-order item 23, D-240; endpoints in [api.md](api.md) §17):
+  - Every endpoint asks `travel.core.policy` (`can_view_vehicle`, `can_manage_vehicle`,
+    `can_create_vehicle`, `can_merge_vehicles`, `can_delete_vehicle`, `can_check_vehicle_plate`,
+    `can_view_vehicle_private`) and runs under RLS. A hidden or missing vehicle answers 404, a
+    visible one the caller may not change 403. Plate and VIN are returned only to the managing
+    user (null otherwise, in every response); the Admin edits a visible vehicle but never sees
+    its plate.
+  - "Is it this one?" never discloses: a guess is tested only against visible look-alikes (make,
+    model or nickname required), the answer is true/false per candidate, the SQL function
+    answers false for anything the caller can't see, and each user gets 20 guesses a day (429
+    after). Viewers can't guess.
+  - Recording a family member with an account as today's owner makes them the managing user at
+    once (§5.4's rule); the previous manager loses edit and plate access. Owner persons must be
+    visible to the editor (function and trigger), as trip participants.
+  - Merging needs the right to manage both vehicles; it moves legs on trips the caller can't see
+    without telling them anything about those trips, and the audit log keeps the details.
+  - Distance stats show vehicles the caller can't see as one unnamed row without an id.
+  - Tests: `tests/permissions/test_vehicles_api.py` (13 SQL/policy actions × 7 actors, 27 API
+    cases × 7 actors, the plate check as `travel_app`, the rate limit, overlap/gap/owner-less
+    refusals, merge integrity, plate privacy across a merge, delete while used, stats folding and
+    the unnamed row).
 
 - Basic photos (work-order item 31, D-220; endpoints in [api.md](api.md) §17):
   - Starting a photo upload asks `policy.can_contribute` (owner and participants, Members and the
@@ -351,6 +376,7 @@ schema and fails if any user-owned table lacks RLS or a policy for each command.
 | `media_photoupload` (item 31) | `owner = me AND app.is_family()` | `owner = me AND app.can_contribute(trip)` | `owner = me` | `owner = me AND app.is_family()` |
 | `vehicle`, `vehicle_ownership` | `app.can_view_vehicle(v)` | any member | `app.can_manage_vehicle(v)` | managing user |
 | `vehicle_private` | managing user | managing user | managing user | managing user |
+| vehicles functions (item 23, `vehicles` 0003; SECURITY DEFINER) | `app.vehicle_plate_matches(v, last4)`: true/false, false unless `can_create` and `can_view_vehicle` | `app.replace_vehicle_ownership(v, periods)`: `can_manage_vehicle`, every owner person `can_view_person` | `app.merge_vehicle(s, t, …)`: `can_manage_vehicle` on both; moves every leg; audit row | delete trigger: never while a leg names it (every role); `ownership_person_guard`: `travel_app` writes only visible owner persons |
 | `home_period` | `managed_by = me OR (shared_with_family AND app.is_family())` | `managed_by = me AND app.can_create()` and a person I manage (history 0016: Viewers write none) | `managed_by = me AND app.can_create()` | same |
 | `person` | `visibility = family` or creator or linked user or on a trip I can view | any member | managing user or Admin | managing user |
 | `user` | own row (active) or Admin or `auth` context; family reads `accounts_userdirectory` (id, display name, person, active; `app.is_family()`) | `auth` context or Admin | own row, Admin, `auth` context (guard triggers: role, identity, active flag) | none (deactivate instead) |

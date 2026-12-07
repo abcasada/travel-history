@@ -214,6 +214,31 @@ await page.getByRole("heading", { name: "Edit trip" }).waitFor();
 await page.getByLabel("Title", { exact: true }).fill(`${title} (edited)`);
 await page.getByRole("button", { name: "Save", exact: true }).click();
 await page.getByText(/^Saved at /).waitFor();
+// Vehicles (item 23): add a vehicle on /vehicles (after asking "Is it this one?"), pick it on the
+// routed Kansas leg, see its distance in the statistics and open it from there; the vehicle is
+// deleted once the trip is gone.
+const carName = `E2E car ${Date.now()}`;
+await page.goto(`${base}/app/vehicles`);
+await page.getByRole("heading", { name: "Vehicles" }).waitFor();
+await page.getByRole("link", { name: "Add vehicle" }).click();
+await page.getByRole("heading", { name: "New vehicle" }).waitFor();
+await page.getByLabel("Nickname", { exact: true }).fill(carName);
+await page.getByLabel("Make", { exact: true }).fill("Synthetic");
+await page.getByRole("button", { name: "Check" }).click();
+// A run that stopped midway may have left an "E2E car": then it is listed as a candidate.
+await page.getByText("No vehicle like it yet.").or(page.getByText(/^Is it this one\?/).first()).first().waitFor();
+await page.getByLabel("Owned by").selectOption({ label: "Dev Member (me)" });
+await page.getByRole("button", { name: "Add vehicle" }).click();
+await page.getByRole("heading", { name: carName }).waitFor();
+const vehicleUrl = page.url();
+await page.getByRole("list", { name: "Ownership history" }).getByText("Dev Member").waitFor();
+await page.goto(`${base}/app/trips/${tripId}/edit`);
+await page.getByRole("heading", { name: "Edit trip" }).waitFor();
+const legsSection = page.getByRole("region", { name: "Legs" });
+await legsSection.getByRole("button", { name: "Edit", exact: true }).first().click();
+await page.getByRole("form", { name: "Edit leg" }).getByLabel("Vehicle").selectOption({ label: carName });
+await page.getByRole("form", { name: "Edit leg" }).getByRole("button", { name: "Save leg" }).click();
+await page.getByRole("form", { name: "Edit leg" }).waitFor({ state: "detached" });
 // A flight leg (item 21b), added after the drag editor (a wider map would change its anchors): airports and an airline from the reference data (OurAirports and
 // OpenFlights, loaded by ./dev load-reference), a seat and a cabin.
 await page.getByRole("button", { name: "Add leg" }).click();
@@ -252,9 +277,25 @@ await page.getByRole("region", { name: "Itinerary" }).getByText(/MCI → DEN · 
   if (!mapLeg?.routed || mapLeg.coordinates.length < 2) throw new Error("no flight arc on the map");
   await page.screenshot({ path: "out/flight-arc.png" });
 }
+await page.getByRole("region", { name: "Itinerary" }).getByRole("link", { name: carName }).waitFor();
+const tripPageUrl = page.url();
+await page.getByRole("link", { name: "Stats", exact: true }).click();
+const byVehicle = page.getByRole("region", { name: "Distances" }).getByRole("list", { name: "By vehicle" });
+await byVehicle.getByRole("link", { name: carName }).click({ timeout: 20000 });
+await page.getByRole("heading", { name: carName }).waitFor();
+await page.screenshot({ path: "out/vehicle.png" });
+await page.goto(tripPageUrl);
+await page.getByRole("heading", { name: `${title} (edited)` }).waitFor();
 page.once("dialog", (dialog) => dialog.accept());
 await page.getByRole("button", { name: "Delete", exact: true }).click();
 await page.waitForURL(/\/app\/trips$/);
+// No leg uses the vehicle any more, so it can go too.
+await page.goto(vehicleUrl);
+await page.getByRole("heading", { name: carName }).waitFor();
+page.once("dialog", (dialog) => dialog.accept());
+await page.getByRole("button", { name: "Delete", exact: true }).click();
+await page.waitForURL(/\/app\/vehicles$/);
+await page.getByRole("link", { name: carName }).waitFor({ state: "detached" });
 // The trip took its tag along; the tag itself is renamed on /tags (item 21b), then deleted.
 await page.goto(`${base}/app/tags`);
 await page.getByRole("heading", { name: "My tags" }).waitFor();

@@ -25,6 +25,9 @@ frontend/src/
                         slot for items 25-26
   imports/              trip spreadsheets (item 14c-2): ImportsPage (/imports), TripSheetPreviewPage
                         (/imports/:id), TabCard, SheetLayers (map), sheet.ts (pure logic), paths.ts
+  vehicles/             vehicles (item 23): VehiclesPage (/vehicles), VehiclePage (/vehicles/:id:
+                        owners editor, merge, delete), VehicleForm (new/edit, "Is it this one?"),
+                        VehiclePicker (+ RentalForm) for the leg form, ownership.ts (pure rules)
   homes/                home history (item 16): HomesPage (/homes), HomeEditor (/homes/new,
                         /homes/:id/edit), HomeLayers (pins; the editor's draggable Marker),
                         periods.ts (dates with precision, evidence, timeline), store.ts (pin)
@@ -316,7 +319,9 @@ Each dispatch: follow sections 2-7, add tests for every new page and mutation, k
       default visibility (never public), reorder (renumbers the changed rows), archive/restore.
 - [x] The trip status filter (21a's leftover): `TripStatus` in the schema, `status` in
       `filter.ts` and a Status select in the filters.
-- [ ] Leg vehicle picker waits for `GET /vehicles` (item 23, T21); a TODO sits in `toLegPayload`.
+- [x] Leg vehicle picker (item 23, D-240): `vehicles/VehiclePicker.tsx` in `LegForm` (not for
+      flights, trains or walks), with "+ Add a rental"; `toLegPayload(values, loaded)` sends
+      `vehicle_id` only when it changed (a hidden vehicle shows as none and stays).
 - The account menu links My tags, My purposes and People (Members and the Admin).
 - `trips/cache.ts` `invalidateTrip` also refreshes the trip's tags and notes and your tag list.
 

@@ -91,6 +91,24 @@ erDiagram
 Managing user of a vehicle = the account of its *current* owner person if that person has one,
 otherwise `created_by`. Edit rights: managing user, plus the Admin if the Admin can see it.
 
+**As built (item 23, D-240; `vehicles` migration 0003):**
+- `valid_to` is the day the vehicle changed hands (exclusive): the next period's `valid_from`.
+  Only the first period may start open, only the last may end open.
+- The history is written only whole, through `app.replace_vehicle_ownership(v, periods jsonb)`
+  (SECURITY DEFINER: checks the caller manages the vehicle and sees every owner person, then
+  replaces the rows); the API checks the deferred continuity triggers before answering. A trigger
+  lets `travel_app` write an owner person only if the caller can see them.
+- `plate` is stored trimmed and upper-case; `plate_last4` is its last four letters or digits (or
+  typed alone when only the end is known). `app.vehicle_plate_matches(v, last4)` answers only
+  true/false and false for any vehicle the caller can't see.
+- Merge: `app.merge_vehicle(source, target, use_source_ownership)` moves every leg naming the
+  source, repoints earlier merges, sets `merged_into`, fills the target's blank photo (and plate
+  and VIN when one account manages both), optionally copies the source's history, and writes an
+  `audit_log` row (`vehicle_merge`: moved leg ids, the target's replaced history). The source keeps
+  its own rows. A trigger refuses deleting a vehicle that a leg names or that others were merged
+  into (foreign keys would clear other people's legs).
+- Rental quick-add: `is_rental`, one period owned by the company (`outside_owner_kind = rental`).
+
 ### 5.5 Raw history and imports
 
 | Table | Columns |
