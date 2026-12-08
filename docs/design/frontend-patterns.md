@@ -155,11 +155,31 @@ No form library. Every editor follows the same shape (see `TripFieldsForm`, `Sto
   trip doesn't exist or isn't shared with you.", for 403 the server's reason, for 5xx/network a
   message with "Try again". Use it for every by-id page.
 - **Hiding controls** uses the flags the API sends, never role checks re-implemented in the
-  client: `trip.access.edit / delete / contribute / add_leg`, `leg.can_edit / can_delete`,
-  `stop.can_edit`, contribution `can_edit / can_delete`, person `can_edit`. The only role check
-  is `me.role !== "viewer"` for create buttons (Viewers are read-only, D-27).
+  client (item 33, D-300). Every trip (list, detail, bulk answer) carries its permissions block
+  `trip.access`, built by `policy.trip_access` from the same functions the endpoints ask:
+  `edit` (core fields), `delete`, `contribute` (notes, photos, own legs, own tags), `add_leg`
+  (`core` / `contribution` / null), `edit_people`, `edit_stops`, `reorder_legs`, `set_cover`,
+  `set_my_legs` ("I was on this leg"), `review_flags`, and `read_only` (`viewer` /
+  `not_on_trip`: why `contribute` is false). Rows add their own: `leg.can_edit / can_delete`,
+  `stop.can_edit`, contribution `can_edit / can_delete`, a trip tag's `can_remove`, a
+  participant's `can_set_consent`, person `can_edit`, a leg's map-match `can_request`. The only
+  role check is `me.role !== "viewer"` for create buttons and the list's selection (Viewers are
+  read-only, D-27; the API says so too, even on a trip a Viewer owns). New trip controls read a
+  flag of the block; if none fits, add one to `policy.trip_access` (and its test,
+  `tests/permissions/test_trip_access.py`) rather than combining others in the client.
+- **Explain, don't refuse.** A control the caller can't use is hidden, and the page says why
+  when the gap would puzzle: the trip page's note from `read_only` (`trips/access.ts`
+  `readOnlyMessage`: a Viewer, a Viewer who owns the trip, not on the trip, the Admin not on
+  it). Where a selection mixes trips, check the block before sending: the bulk bar names the
+  trips a change can't apply to (`trips/bulk.ts` `blockedTrips`, `PANEL_NEEDS`) with "Leave
+  them out", instead of showing the server's 403 afterwards (which stays as the backstop).
 - A page the user can see but not edit (e.g. `/trips/12/edit` for a participant) says "You
-  can't edit this trip." with a link back, instead of a broken form.
+  can't edit this trip." with a link back, instead of a broken form. The edit page shows each
+  section only with its flag (`edit_people`, `edit_stops`, `reorder_legs`).
+- Tests per role: `trips/TripRoles.test.tsx` renders one trip as the owner, a participant
+  Member, a participant Viewer, a family member who wasn't on it and the Admin, with the
+  `ACCESS` blocks from `test/trips.ts` (the same table as the backend test), and checks every
+  control. A new trip control gets a column there.
 - Mutation errors render in `<MutationError error what>` (role="alert") near the control.
 - Never show emails: other people appear by `display_name` only (D-72); the API never sends
   more.

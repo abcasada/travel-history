@@ -215,3 +215,32 @@ test("capture time is shown in the zone or offset it was taken in", () => {
   expect(takenLabel(makePhoto())).toMatch(/2:30\sPM UTC\+02:00$|14:30 UTC\+02:00$/);
   expect(takenLabel(makePhoto({ captured_tz: "Europe/Paris" }))).toMatch(/2:30|14:30/);
 });
+
+test("only a photo's author decides whether it may appear on a public page; the cover is set_cover", async () => {
+  const user = userEvent.setup();
+  const mine = makePhoto();
+  const theirs = makePhoto({
+    id: 6,
+    author: { id: 2, display_name: "Synthetic Owner" },
+    can_edit: false,
+    can_delete: false,
+  });
+  const { fetchMock } = renderAt("/trips/10", [
+    MAP,
+    trip({ access: ACCESS.participant }),
+    media([mine, theirs]),
+    { method: "PATCH", path: "/api/v1/media/5", body: { ...mine, public_consent: true } },
+  ]);
+  await user.click(await screen.findByRole("button", { name: "Open photo by Synthetic Owner" }));
+  let viewer = screen.getByRole("dialog", { name: "Photo" });
+  expect(within(viewer).queryByLabelText("May appear on a public page")).toBeNull();
+  expect(within(viewer).queryByRole("button", { name: "Make cover" })).toBeNull();
+  await user.click(within(viewer).getByRole("button", { name: "Close photo" }));
+  await user.click(screen.getByRole("button", { name: "Open photo by Synthetic Member" }));
+  viewer = screen.getByRole("dialog", { name: "Photo" });
+  expect(within(viewer).queryByRole("button", { name: "Make cover" })).toBeNull();
+  await user.click(within(viewer).getByLabelText("May appear on a public page"));
+  await waitFor(() =>
+    expect(lastBody(fetchMock, "PATCH", "/api/v1/media/5")).toEqual({ public_consent: true }),
+  );
+});

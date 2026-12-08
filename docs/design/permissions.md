@@ -107,7 +107,11 @@ object under §6.2. "Participant" means a Member whose person participates in th
 Notes:
 - A *core* leg is one created by the owner or the Admin (`is_contribution = false`). A
   contributor's leg (`is_contribution = true`) is edited only by its author.
-- Viewers are read-only. To contribute, a user must be a Member (Open question Q-6).
+- Viewers are read-only. To contribute, a user must be a Member (Open question Q-6). That holds
+  on a trip a Viewer owns too (one made as a Member before being made a Viewer; D-300): the
+  "Member — owner" column needs a Member, and a Viewer-owner edits, deletes and re-covers
+  nothing, nor deletes a removed participant's contributions, until they are a Member again or
+  the trip is transferred (item 35). The Admin still edits it (vis).
 - Imported flights (work-order item 10, D-88): `flight_record` rows are raw history. Policy
   `own_all` (flights migration 0002): read/update/delete only by the owner (`app.is_family()`),
   write checks need `app.can_create()` (Admin/Member). The matrix adds `view_alice_flight`,
@@ -404,6 +408,31 @@ Notes:
     an audit row in her name) and the matrix row `apply_alice_sheet_version` (now 122 actions × 7
     actors).
 
+- Roles and contributions in the UI (work-order item 33, D-300; frontend-patterns.md §4):
+  - Every trip response (list, detail, bulk answer) carries `access`, built by
+    `policy.trip_access` from the functions the endpoints ask: `edit` (`can_edit_trip_core`),
+    `delete`, `contribute`, `add_leg` (`new_leg_kind`), `edit_people`
+    (`can_remove_participant`), `edit_stops`, `reorder_legs`, `set_cover`
+    (`can_set_trip_cover`, new: the cover rule had used `can_edit_trip_core` directly),
+    `set_my_legs` (`can_set_own_leg_participation`, new: `can_set_leg_participation` for the
+    caller's own person), `review_flags` (`can_resolve_review_flag`), and `read_only` ("viewer",
+    "not_on_trip") saying why `contribute` is false. No new action: the matrix rows above
+    are unchanged. The list asks the same functions with one participation lookup per page
+    (`participating_trip_ids`, passed as `on_trip=`).
+  - Viewer-owners (note above): trips migration 0013 adds `app.can_create()` to
+    `app.can_edit_trip_core`, `app.can_delete_left_contribution` and the `trip_update` and
+    `trip_delete` policies; `can_edit_trip_core`, `can_delete_trip` and
+    `can_delete_left_contribution` agree. Every rule built on core edits (stops, legs, people,
+    leg order, cover, sharing) follows.
+  - API gaps checked: no contribution the policy allows lacks an endpoint (notes, photos, own
+    legs, own tags, "I was on this leg", consent for the trip, each note and each photo); GPS
+    tracks and photo captions have endpoints but no UI yet (T22; a later photo item).
+  - Tests: `tests/permissions/test_trip_access.py` (the block per actor on the family trip; list
+    = detail = `policy.trip_access` = each endpoint's own policy function, for every actor and
+    every trip they see, and in the bulk answer; the Viewer-owner as `travel_app`, through the
+    policy and through the API, the Admin still editing, a Member owner still deleting a left
+    contribution).
+
 ### 6.4 Row-level security policies
 
 Every table with an owner/author column has RLS enabled. A test enumerates all tables in the
@@ -412,7 +441,7 @@ schema and fails if any user-owned table lacks RLS or a policy for each command.
 | Table group | SELECT | INSERT | UPDATE | DELETE |
 |---|---|---|---|---|
 | `location_point`, `point_rollup`, `timeline_segment`, `raw_file`, `import_batch`, `flight_record`, `trip_sheet_record`, `trip_sheet_link`, `coverage_report`, `detection_run`, `rejected_candidate`, `device_token`, `push_subscription`, `integration_setting`, `user_preference`, `tag` | `owner = app.user_id()`; `device_token` also by hash in the `ingest` context | same; points: Admin/Member only, and a named device must be the owner's unrevoked token | same (points/raw files: never, trigger; tokens: name and counters only, revocation final) | owner (points: purge only) |
-| `trip` | `app.trip_visible(...)`, and a candidate only for its owner (`status = 'confirmed' OR owner = me`, trips 0010; `app.can_view_trip` likewise, so every part of a candidate is hidden too) | `owner = me AND app.can_create()` | owner, or the Admin on a confirmed trip they can see | `owner = me` |
+| `trip` | `app.trip_visible(...)`, and a candidate only for its owner (`status = 'confirmed' OR owner = me`, trips 0010; `app.can_view_trip` likewise, so every part of a candidate is hidden too) | `owner = me AND app.can_create()` | `app.can_create()` and: owner, or the Admin on a confirmed trip they can see (trips 0013: not a Viewer-owner) | `owner = me AND app.can_create()` |
 | `trip_detection` (item 18) | `owner = me AND app.is_family()` | `owner = me AND app.can_create()` and the trip is mine | same | same |
 | `leg`, `route` | `app.can_view_trip(trip)` | core editor, or contributor with `author = me` | core editor on core legs, author on own (while they may contribute) | same as update; legs also the trip owner once a contributor left the trip (Q-16) |
 | `stats_territoryvisit`, `stats_tripterritorystate` (item 28) | `app.can_view_trip(trip)` | trip owner (`app.trip_owner(trip) = me`) and `app.can_create()` | same | same |

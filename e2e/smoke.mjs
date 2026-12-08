@@ -795,6 +795,84 @@ if (!["ok", "no_tracking", "no_overlap"].includes(comparison.status)) {
 await api("DELETE", `/api/v1/trips/${Number(acceptedHref.match(/trips\/(\d+)/)[1])}`);
 await api("DELETE", `/api/v1/home-periods/${reviewHome.id}`);
 await reviewLeftovers();
+// Roles and contributions (item 33, D-300): dev-admin's trip with dev-member on it. dev-member
+// adds a note and a leg of their own on the trip page and is offered nothing that edits the
+// owner's trip; dev-admin then sees both attributed to dev-member, with no Edit on either. Each
+// signs in in their own browser context; the trip, and everything on it, is deleted at the end.
+const adminContext = await browser.newContext({ viewport: { width: 1400, height: 850 } });
+const a = await adminContext.newPage();
+await a.addInitScript(() => localStorage.setItem("shell_override", "desktop"));
+await a.goto(`${base}/app/`);
+await a.waitForLoadState("networkidle");
+if (!a.url().includes(`:${oidcPort}`)) await a.getByRole("link", { name: "Sign in" }).click();
+await a.waitForURL((u) => u.port === oidcPort);
+await a.locator("input[name=username]").fill("dev-admin");
+await a.locator("input[type=submit]").click();
+await a.waitForURL(/\/app\//);
+const adminNotice = a.getByRole("button", { name: "I understand" });
+await adminNotice.waitFor({ timeout: 10000 }).then(() => adminNotice.click(), () => {});
+const adminApi = async (method, path, data) => {
+  const token = (await adminContext.cookies()).find((c) => c.name === "csrftoken")?.value ?? "";
+  const r = await a.request.fetch(`${base}${path}`, { method, data, headers: { "X-CSRFToken": token } });
+  if (!r.ok()) throw new Error(`dev-admin ${method} ${path}: ${r.status()}`);
+  return r.status() === 204 ? null : r.json();
+};
+const memberMe = await api("GET", "/api/v1/me");
+if (!memberMe.person_id) throw new Error("dev-member has no person (the catalog step's Add me)");
+const shared = await adminApi("POST", "/api/v1/trips", {
+  title: `E2E shared ${Date.now()}`,
+  start_date: "2024-06-01",
+  end_date: "2024-06-03",
+  visibility: "participants",
+});
+const absent = async (locator, what) => {
+  if (await locator.count()) throw new Error(`${what} was offered to a participant`);
+};
+try {
+  await adminApi("POST", `/api/v1/trips/${shared.id}/participants`, { person_id: memberMe.person_id });
+  await adminApi("POST", `/api/v1/trips/${shared.id}/legs`, {
+    mode: "drive",
+    origin_label: "E2E Owner Start",
+    destination_label: "E2E Owner End",
+  });
+  // dev-member, a participant: contributes, and can't touch the owner's trip or leg.
+  await page.goto(`${base}/app/trips/${shared.id}`);
+  await page.getByRole("heading", { name: shared.title }).waitFor({ timeout: 20000 });
+  await page.getByText("E2E Owner Start").first().waitFor();
+  await absent(page.getByRole("link", { name: "Edit", exact: true }), "Edit (the trip)");
+  await absent(page.getByRole("button", { name: "Delete", exact: true }), "Delete (the trip)");
+  await absent(page.getByRole("button", { name: "Edit who went" }), "Edit who went");
+  await absent(page.getByRole("button", { name: /^(Edit|Delete) Drive E2E Owner Start/ }), "the owner's leg");
+  await page.getByRole("button", { name: "Add note" }).click();
+  const noteForm = page.getByRole("form", { name: "New note" });
+  await noteForm.getByLabel("Note", { exact: true }).fill("E2E participant note");
+  await noteForm.getByRole("button", { name: "Add note" }).click();
+  await page.getByText("E2E participant note").waitFor();
+  await page.getByRole("button", { name: "Add my leg" }).click();
+  const legForm = page.getByRole("form", { name: "New leg" });
+  await legForm.getByLabel("From (label)").fill("E2E Member Start");
+  await legForm.getByLabel("To (label)").fill("E2E Member End");
+  await legForm.getByRole("button", { name: "Add leg" }).click();
+  await page.getByText(/E2E Member Start\s+→\s+E2E Member End/).waitFor();
+  await page.getByText(/added by Dev Member/).waitFor();
+  await page.getByRole("button", { name: /^Edit Drive E2E Member Start/ }).waitFor();
+  await page.waitForTimeout(1000);
+  await page.screenshot({ path: "out/participant-trip.png" });
+  // The edit page refuses in words, not with a broken form.
+  await page.goto(`${base}/app/trips/${shared.id}/edit`);
+  await page.getByText("You can't edit this trip.").waitFor({ timeout: 20000 });
+  // dev-admin, the owner: sees both contributions by their author and can't edit them.
+  await a.goto(`${base}/app/trips/${shared.id}`);
+  await a.getByRole("heading", { name: shared.title }).waitFor({ timeout: 20000 });
+  await a.getByText("E2E participant note").waitFor();
+  await a.getByText(/added by Dev Member/).waitFor();
+  await absent(a.getByRole("button", { name: /^Edit note by Dev Member/ }), "Edit on dev-member's note (to the owner)");
+  await absent(a.getByRole("button", { name: /^(Edit|Delete) Drive E2E Member Start/ }), "dev-member's leg (to the owner)");
+  await a.screenshot({ path: "out/owner-sees-contributions.png" });
+} finally {
+  await adminApi("DELETE", `/api/v1/trips/${shared.id}`).catch((e) => log.push(String(e)));
+  await adminContext.close();
+}
 } catch (e) {
   await page.screenshot({ path: "out/failure.png" }).catch(() => {});
   console.log(JSON.stringify({ failedAt: page.url(), consoleErrors: log, body: (await page.locator("body").innerText().catch(() => "")).slice(0, 400), error: String(e).slice(0, 300) }));
