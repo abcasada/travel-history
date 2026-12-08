@@ -2,8 +2,9 @@
 commits (work-order item 14c-2). SYNTHETIC: an invented two-stop trip at typed coordinates in
 Kansas (public city-centre points), one known person (`me`, made by the catalog step's Add me)
 and one unknown person, so the preview offers "create these people". It also builds
-trip-sheet-synthetic-changed.xlsx, the same trip with other notes: the e2e edits the trip in the
-app and imports this one, so the trip gets a review flag (rule 7) for the review queue (item 19).
+trip-sheet-synthetic-changed.xlsx, the same trip with other notes and one more stop: the e2e edits
+the trip in the app and imports this one, so the trip gets a review flag (rule 7) for the review
+queue (item 19), where it applies the notes but not the stop (item 43g).
 
 Run in a throwaway container of the pinned Python image from backend/Dockerfile (nothing is
 installed on the host):
@@ -41,6 +42,9 @@ STOPS = [
     ["lake", "38.8403, -97.6114", "E2E Sheet Lake", "lodging", "2023-04-10 10:00",
      "2023-04-12 09:00", "America/Chicago"],
 ]  # fmt: skip
+# Only in the changed sheet: a stop the e2e leaves out when it applies the sheet's notes.
+EXTRA_STOP = ["overlook", "38.3500, -97.4500", "E2E Sheet Overlook", "visit", "2023-04-11 12:00",
+              "2023-04-11 13:00", "America/Chicago"]  # fmt: skip
 LEG_HEADERS = ["Leg", "From", "To", "Mode", "Depart", "Arrive"]
 LEGS = [
     ["out", "start", "lake", "drive", "2023-04-10 08:00", "2023-04-10 10:00"],
@@ -48,7 +52,7 @@ LEGS = [
 ]
 
 
-def build(out: Path, notes_text: str) -> None:
+def build(out: Path, notes_text: str, extra_stops: list[list] | None = None) -> None:
     book = Workbook()
     notes = book.active
     notes.title = "Instructions"
@@ -58,7 +62,7 @@ def build(out: Path, notes_text: str) -> None:
         sheet.append([label, notes_text if label == "Notes" else value])
     sheet.append([])
     sheet.append(STOP_HEADERS)
-    for row in STOPS:
+    for row in [*STOPS, *(extra_stops or [])]:
         sheet.append(row)
     sheet.append([])
     sheet.append(LEG_HEADERS)
@@ -75,7 +79,7 @@ def build(out: Path, notes_text: str) -> None:
 
 def main() -> None:
     build(OUT, dict(TRIP)["Notes"])
-    build(CHANGED, CHANGED_NOTES)
+    build(CHANGED, CHANGED_NOTES, [EXTRA_STOP])
 
 
 if __name__ == "__main__":

@@ -598,9 +598,10 @@ await m.goto(`${base}/app/imports/${sheetBatchId}`);
 await m.getByRole("region", { name: "Tab E2E sheet trip" }).waitFor({ timeout: 20000 });
 await m.waitForTimeout(2000);
 await m.screenshot({ path: "out/mobile-trip-sheet.png" });
-// A review flag (rule 7, item 19): edit the trip in the app, import a changed copy of the sheet,
-// and the trip is sent to review instead of changed; the review page lists the flag and
-// "Mark reviewed" resolves it. The trip, both batches and the flag go with the cleanup below.
+// A review flag (rule 7, item 19): edit the trip in the app, import a changed copy of the sheet
+// (other notes, one more stop), and the trip is sent to review instead of changed; the trip page
+// links to the flag, whose panel applies part of the sheet (item 43g: the notes, not the stop)
+// and resolves it. The trip, both batches and the flag go with the cleanup below.
 const sheetTripId = Number(sheetTripUrl.match(/trips\/(\d+)/)[1]);
 await api("PATCH", `/api/v1/trips/${sheetTripId}`, { notes: "Edited in the app by the e2e." });
 await page.goto(`${base}/app/imports`);
@@ -617,16 +618,24 @@ if (await openPreview.isVisible()) {
 await sheetCard.getByText("Review: edited in the app").waitFor({ timeout: 30000 });
 await page.getByRole("button", { name: "Import 1 trip" }).click();
 await sheetCard.getByText("Sent to review").waitFor({ timeout: 30000 });
-await page.getByRole("link", { name: "Review", exact: true }).click();
+await page.goto(sheetTripUrl);
+await page.getByRole("heading", { name: "E2E sheet trip" }).waitFor();
+await page.getByRole("link", { name: "Review the changes" }).click();
 const flagRow = page
   .getByRole("region", { name: "Changed since you confirmed" })
   .getByRole("listitem", { name: "Flag on E2E sheet trip" });
 await flagRow.getByText(/A trip spreadsheet you imported says something else/).waitFor({ timeout: 20000 });
+const applyPanel = flagRow.getByTestId("sheet-apply");
+await applyPanel.getByRole("checkbox", { name: /E2E Sheet Overlook/ }).waitFor({ timeout: 20000 });
+await applyPanel.getByRole("checkbox", { name: /E2E Sheet Overlook/ }).uncheck();
 await page.screenshot({ path: "out/review-flag.png" });
-await flagRow.getByRole("button", { name: "Mark reviewed: E2E sheet trip" }).click();
-await flagRow.waitFor({ state: "detached" });
+await applyPanel.getByRole("button", { name: "Apply 1 change" }).click();
+await flagRow.waitFor({ state: "detached", timeout: 20000 });
 await page.goto(sheetTripUrl);
 await page.getByRole("heading", { name: "E2E sheet trip" }).waitFor();
+await page.getByText("Changed in the sheet.").waitFor({ timeout: 20000 });
+if (await page.getByText("E2E Sheet Overlook").count()) throw new Error("the unticked stop was applied");
+if (await page.getByRole("link", { name: "Review the changes" }).count()) throw new Error("the flag is still open");
 page.once("dialog", (dialog) => dialog.accept());
 await page.getByRole("button", { name: "Delete" }).click();
 await page.waitForURL(/\/app\/trips$/);
