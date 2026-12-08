@@ -214,10 +214,10 @@ Tiers: [M] builder-medium, [H] builder-high, [X] builder-xhigh, [R] reviewer-xhi
       - Status: done (2026-12-07; D-290; per-device `upl_` tokens on /devices, photo upload only)
 33. **[H] T34:** roles and contributions.
     - Footprint: fe:trips, `trips`, `core.policy`. Flags: api (?), migrations (?).
-    - Status: in progress (2026-12-07, lane 1)
+    - Status: done (2026-12-08; D-300; trips 0013 makes Viewer-owned trips read-only, applied in dev)
 34. **[X] T35:** the merge tool.
     - Footprint: `trips`, `core.policy`, fe:trips. Flags: api, migrations (?).
-    - Status: todo
+    - Status: in progress (2026-12-08, lane 1)
 35. **[H] T36:** transfers.
     - Footprint: `trips`, `vehicles`, `core.policy`, fe:transfers (new) (?). Flags: migrations, api.
     - Status: todo
@@ -647,3 +647,4 @@ Nature: mech = mechanical, mod = moderate, hard. Size is S/M/L/XL with approxima
 - 2026-12-07: item 24's first verification hit load-induced Vitest timeouts in unrelated tests (43f's deliberate stress loops, load 17 on 4 cores); main held. Item 43f done and verified in lane 1, merged (`./dev test-quick` 3869 + 408 passed; 30/30 flaky-set runs and 5/5 e2e under load in the lane). D-260. Item 24 then verified on top of it, merged (`./dev test-quick` 3940 + 414 passed). D-270; trips 0012 applied in dev. Lane 2 takes 43g, lane 1 takes 32b.
 - 2026-12-07: item 43g done and verified in lane 1, merged (`./dev test-quick` 3969 + 425 passed in the main checkout; e2e green in the lane). D-280. Lane 1 takes 33.
 - 2026-12-07: item 32b done and verified in lane 2, merged (`./dev test-quick` 4057 + 430 passed in the main checkout; e2e green in the lane). D-290; accounts 0006, media 0005 applied in dev. Outside its brief it made `BrowserSession` skip the CSRF check when no session cookie is sent (bearer writes got 403): added to the delta review's list. Lane 2 takes 44 (34–36 overlap 33's trips/core.policy; 44 is android/ and docs only).
+- 2026-12-08: item 33 done and verified in lane 1, merged (`./dev test-quick` 4081 + 439 passed in the main checkout; e2e green in the lane). D-300: per-trip `access` block from `policy.trip_access`; found and closed a real gap (a Viewer who owns a trip could edit and delete it; trips 0013, matrix aligned). Lane 1 takes 34 [X].
