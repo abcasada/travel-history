@@ -62,11 +62,35 @@ def is_person_on_trip(trip: Trip, person_id: int | None) -> bool:
     )
 
 
-def is_trip_participant(user, trip: Trip) -> bool:
-    return is_family(user) and is_person_on_trip(trip, user.person_id)
+def is_trip_participant(user, trip: Trip, *, on_trip: bool | None = None) -> bool:
+    """`on_trip`, when given, is `is_person_on_trip(trip, user.person_id)` already looked up
+    for many trips at once (`participating_trip_ids`), so a list asks the same rules without a
+    query per trip."""
+    if not is_family(user):
+        return False
+    if on_trip is not None:
+        return on_trip
+    return is_person_on_trip(trip, user.person_id)
 
 
-def can_view_trip(user, trip: Trip) -> bool:
+def participating_trip_ids(user, trip_ids) -> set[int]:
+    """The trips among `trip_ids` the user's person is an effective participant of (§6.2):
+    the batch form of `is_trip_participant`, for `trip_access` over a page of trips."""
+    from travel.trips.models import LegParticipantOverride, TripParticipant
+
+    if not is_family(user) or user.person_id is None:
+        return set()
+    ids = list(trip_ids)
+    trip_level = TripParticipant.objects.filter(trip_id__in=ids, person_id=user.person_id)
+    on_legs = LegParticipantOverride.objects.filter(
+        leg__trip_id__in=ids, person_id=user.person_id, include=True
+    )
+    return set(trip_level.values_list("trip_id", flat=True)) | set(
+        on_legs.values_list("leg__trip_id", flat=True)
+    )
+
+
+def can_view_trip(user, trip: Trip, *, on_trip: bool | None = None) -> bool:
     """§6.2 by visibility, except that a candidate (a guess made from its owner's history, not
     yet reviewed) is its owner's alone whatever its visibility (D-200; trips migration 0010)."""
     if not is_family(user):
@@ -77,7 +101,9 @@ def can_view_trip(user, trip: Trip) -> bool:
         return False
     if trip.visibility in (Visibility.FAMILY, Visibility.PUBLIC):
         return True
-    return trip.visibility == Visibility.PARTICIPANTS and is_trip_participant(user, trip)
+    return trip.visibility == Visibility.PARTICIPANTS and is_trip_participant(
+        user, trip, on_trip=on_trip
+    )
 
 
 def visible_trips(user) -> QuerySet[Trip]:
@@ -101,11 +127,15 @@ def visible_trips(user) -> QuerySet[Trip]:
     return Trip.objects.filter(Q(owner_id=user.pk) | (Q(status="confirmed") & shared))
 
 
-def can_edit_trip_core(user, trip: Trip) -> bool:
-    """Owner, or the Admin on any trip the Admin can see."""
-    if not is_family(user):
+def can_edit_trip_core(user, trip: Trip, *, on_trip: bool | None = None) -> bool:
+    """Owner, or the Admin on any trip the Admin can see. Viewers are read-only even on a trip
+    they own (one they made as a Member before becoming a Viewer: it stays as it is until they
+    are a Member again or it is transferred; D-27, D-300; `app.can_edit_trip_core` agrees)."""
+    if not can_create(user):
         return False
-    return trip.owner_id == user.pk or (is_admin(user) and can_view_trip(user, trip))
+    return trip.owner_id == user.pk or (
+        is_admin(user) and can_view_trip(user, trip, on_trip=on_trip)
+    )
 
 
 def can_set_trip_visibility(user, trip: Trip, visibility: str) -> bool:
@@ -131,8 +161,14 @@ def can_set_trip_purpose(user, trip: Trip, purpose: Purpose) -> bool:
     return can_edit_trip_core(user, trip) and purpose.owner_id == trip.owner_id
 
 
+def can_set_trip_cover(user, trip: Trip) -> bool:
+    """Choose the cover among the trip's photos, or clear it: a core edit (D-220)."""
+    return can_edit_trip_core(user, trip)
+
+
 def can_delete_trip(user, trip: Trip) -> bool:
-    return is_family(user) and trip.owner_id == user.pk  # PLAN.md D-17
+    """The owner only (PLAN.md D-17), and not while a Viewer (D-300)."""
+    return can_create(user) and trip.owner_id == user.pk
 
 
 def can_add_participant(user, trip: Trip, person: Person) -> bool:
@@ -150,12 +186,12 @@ def can_set_participant_consent(user, trip: Trip, person: Person) -> bool:
     return can_view_trip(user, trip) and can_set_public_consent(user, person)
 
 
-def can_contribute(user, trip: Trip) -> bool:
+def can_contribute(user, trip: Trip, *, on_trip: bool | None = None) -> bool:
     """Notes, photos, own legs, own tags, own GPS track: the owner or a participant (Members and
     the Admin only)."""
-    if not can_create(user) or not can_view_trip(user, trip):
+    if not can_create(user) or not can_view_trip(user, trip, on_trip=on_trip):
         return False
-    return trip.owner_id == user.pk or is_trip_participant(user, trip)
+    return trip.owner_id == user.pk or is_trip_participant(user, trip, on_trip=on_trip)
 
 
 def can_edit_contribution(user, obj) -> bool:
@@ -179,7 +215,7 @@ def can_delete_left_contribution(user, trip: Trip, author_id: int) -> bool:
     """Q-16 (Adam, 2026-11-17): the trip owner may delete what a removed participant left on
     the trip (legs, notes, tracks, tags, photos), so nothing is left that nobody may delete."""
     return (
-        is_family(user)
+        can_create(user)
         and trip.owner_id == user.pk
         and author_id != user.pk
         and author_left_trip(trip, author_id)
@@ -195,12 +231,12 @@ def can_delete_contribution(user, obj) -> bool:
     )
 
 
-def new_leg_kind(user, trip: Trip) -> str | None:
+def new_leg_kind(user, trip: Trip, *, on_trip: bool | None = None) -> str | None:
     """What a new leg by this user becomes: core editors add core legs; other contributors add
     their own legs (`is_contribution`, participant_scope author, D-22); anyone else: None."""
-    if can_edit_trip_core(user, trip):
+    if can_edit_trip_core(user, trip, on_trip=on_trip):
         return "core"
-    if can_contribute(user, trip):
+    if can_contribute(user, trip, on_trip=on_trip):
         return "contribution"
     return None
 
@@ -297,8 +333,46 @@ def can_set_leg_participation(user, leg: Leg, person: Person) -> bool:
     return manages_person(user, person) and can_contribute(user, leg.trip)
 
 
+def can_set_own_leg_participation(user, trip: Trip, *, on_trip: bool | None = None) -> bool:
+    """ "I was on this leg" (`PUT /legs/{id}/my-participation`) on any of the trip's legs:
+    `can_set_leg_participation` for the caller's own person, who is always visible to them and
+    managed by them. Without a person there is nobody to put on a leg."""
+    if not is_family(user) or user.person_id is None:
+        return False
+    return can_edit_trip_core(user, trip, on_trip=on_trip) or can_contribute(
+        user, trip, on_trip=on_trip
+    )
+
+
 def can_set_public_consent(user, person: Person) -> bool:
     return manages_person(user, person)
+
+
+def trip_access(user, trip: Trip, *, on_trip: bool | None = None) -> dict:
+    """What the caller may do with one trip, for the UI to show exactly those controls (item 33,
+    D-300): every flag is one of the rules above, so the client never re-implements them and the
+    two can't drift. `read_only` says why `contribute` is false ("viewer": Viewers add nothing;
+    "not_on_trip": only the owner and the people on the trip add to it), so a page can explain
+    instead of offering a control the server would refuse. Pass `on_trip` from
+    `participating_trip_ids` when building it for many trips."""
+    edit = can_edit_trip_core(user, trip, on_trip=on_trip)
+    contribute = can_contribute(user, trip, on_trip=on_trip)
+    read_only = None
+    if not contribute:
+        read_only = "viewer" if not can_create(user) else "not_on_trip"
+    return {
+        "edit": edit,
+        "delete": can_delete_trip(user, trip),
+        "contribute": contribute,
+        "add_leg": new_leg_kind(user, trip, on_trip=on_trip),
+        "edit_people": edit and can_remove_participant(user, trip),
+        "edit_stops": edit and can_edit_stops(user, trip),
+        "reorder_legs": edit and can_reorder_legs(user, trip),
+        "set_cover": edit and can_set_trip_cover(user, trip),
+        "set_my_legs": can_set_own_leg_participation(user, trip, on_trip=on_trip),
+        "review_flags": can_resolve_review_flag(user, trip),
+        "read_only": read_only,
+    }
 
 
 # --- Accounts and people -------------------------------------------------------------------

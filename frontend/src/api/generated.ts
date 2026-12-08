@@ -2155,6 +2155,9 @@ export interface TrackPatchIn {
   start_utc?: string | null;
 }
 
+/**
+ * what a leg the caller adds becomes; null: they can't add one
+ */
 export type TripAccessOutAddLeg = typeof TripAccessOutAddLeg[keyof typeof TripAccessOutAddLeg] | null;
 
 
@@ -2164,13 +2167,39 @@ export const TripAccessOutAddLeg = {
 } as const;
 
 /**
- * What the caller may do with this trip (the UI hides what it can't do).
+ * why contribute is false: a Viewer, or not on the trip; null when it is true
+ */
+export type TripAccessOutReadOnly = typeof TripAccessOutReadOnly[keyof typeof TripAccessOutReadOnly] | null;
+
+
+export const TripAccessOutReadOnly = {
+  viewer: 'viewer',
+  not_on_trip: 'not_on_trip',
+} as const;
+
+/**
+ * What the caller may do with this trip, from `policy.trip_access` (item 33, D-300): the UI
+ * shows exactly these controls and never re-implements a rule.
  */
 export interface TripAccessOut {
+  /** what a leg the caller adds becomes; null: they can't add one */
   add_leg: TripAccessOutAddLeg;
+  /** add notes, photos, own legs and own tags */
   contribute: boolean;
   delete: boolean;
+  /** title, dates, purpose, visibility, notes (the trip's core) */
   edit: boolean;
+  /** add or remove people, and anyone's per-leg people */
+  edit_people: boolean;
+  edit_stops: boolean;
+  /** why contribute is false: a Viewer, or not on the trip; null when it is true */
+  read_only: TripAccessOutReadOnly;
+  reorder_legs: boolean;
+  /** see and resolve this trip's review flags */
+  review_flags: boolean;
+  set_cover: boolean;
+  /** "I was on this leg" for the caller's own person */
+  set_my_legs: boolean;
 }
 
 export interface TripSpanOut {
@@ -2369,6 +2398,7 @@ export interface TripMapOut {
 }
 
 export interface TripOut {
+  access: TripAccessOut;
   cover_media_id: number | null;
   created_at: string;
   date_precision: string;

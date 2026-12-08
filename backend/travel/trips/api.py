@@ -109,12 +109,24 @@ class TripTagOut(Schema):
 
 
 class TripAccessOut(Schema):
-    """What the caller may do with this trip (the UI hides what it can't do)."""
+    """What the caller may do with this trip, from `policy.trip_access` (item 33, D-300): the UI
+    shows exactly these controls and never re-implements a rule."""
 
-    edit: bool
+    edit: bool = Field(description="title, dates, purpose, visibility, notes (the trip's core)")
     delete: bool
-    contribute: bool
-    add_leg: Literal["core", "contribution"] | None
+    contribute: bool = Field(description="add notes, photos, own legs and own tags")
+    add_leg: Literal["core", "contribution"] | None = Field(
+        description="what a leg the caller adds becomes; null: they can't add one"
+    )
+    edit_people: bool = Field(description="add or remove people, and anyone's per-leg people")
+    edit_stops: bool
+    reorder_legs: bool
+    set_cover: bool
+    set_my_legs: bool = Field(description='"I was on this leg" for the caller\'s own person')
+    review_flags: bool = Field(description="see and resolve this trip's review flags")
+    read_only: Literal["viewer", "not_on_trip"] | None = Field(
+        description="why contribute is false: a Viewer, or not on the trip; null when it is true"
+    )
 
 
 class TripSharingOut(Schema):
@@ -146,6 +158,7 @@ class TripOut(Schema):
     tags: list[TripTagOut]
     created_at: dt.datetime
     updated_at: dt.datetime
+    access: TripAccessOut
 
 
 class TripPageOut(Schema):
@@ -232,7 +245,6 @@ class TripDetailOut(TripOut):
     photo_limit_per_contributor: int
     edited_in_app_at: dt.datetime | None
     sharing: TripSharingOut | None
-    access: TripAccessOut
     participants: list[ParticipantOut]
     legs: list[LegOut]
     stops: list[StopOut]
@@ -750,7 +762,15 @@ def _trip_tags(trips: list[Trip]) -> dict[int, list[dict]]:
     return tags
 
 
-def _trip_summary(user, trip: Trip, owners: dict[int, dict], tags: dict[int, list[dict]]) -> dict:
+def _trip_summary(
+    user,
+    trip: Trip,
+    owners: dict[int, dict],
+    tags: dict[int, list[dict]],
+    on_trip: set[int] | None = None,
+) -> dict:
+    """`on_trip`: the page's trips the caller is on (`policy.participating_trip_ids`), so the
+    access block of a list costs no query per trip; omitted, the policy looks it up."""
     purpose = trip.purpose  # row-level security leaves it None if the caller can't see it
     return {
         "id": trip.pk,
@@ -770,6 +790,9 @@ def _trip_summary(user, trip: Trip, owners: dict[int, dict], tags: dict[int, lis
         "tags": tags.get(trip.pk, []),
         "created_at": trip.created_at,
         "updated_at": trip.updated_at,
+        "access": policy.trip_access(
+            user, trip, on_trip=None if on_trip is None else trip.pk in on_trip
+        ),
     }
 
 
@@ -956,12 +979,6 @@ class _TripView:
             "photo_limit_per_contributor": trip.photo_limit_per_contributor,
             "edited_in_app_at": trip.edited_in_app_at,
             "sharing": sharing,
-            "access": {
-                "edit": policy.can_edit_trip_core(user, trip),
-                "delete": policy.can_delete_trip(user, trip),
-                "contribute": policy.can_contribute(user, trip),
-                "add_leg": policy.new_leg_kind(user, trip),
-            },
             "participants": self.participants(),
             "legs": [self.leg(g) for g in self.legs],
             "stops": [_stop(stop, stop_authors, can_edit_stops) for stop in stops],
@@ -1020,7 +1037,11 @@ def list_trips(request, params: Query[TripListIn]):
     page = list(qs.order_by("-start_date", "-pk")[params.offset : params.offset + params.limit])
     owners = _directory({t.owner_id for t in page})
     tags = _trip_tags(page)
-    return {"count": count, "items": [_trip_summary(request.user, t, owners, tags) for t in page]}
+    on_trip = policy.participating_trip_ids(request.user, [t.pk for t in page])
+    return {
+        "count": count,
+        "items": [_trip_summary(request.user, t, owners, tags, on_trip) for t in page],
+    }
 
 
 MAP_TRIP_LIMIT = 2000
@@ -1156,9 +1177,10 @@ def bulk_edit_trips(request, payload: BulkTripsIn):
     page.sort(key=lambda t: ids.index(t.pk))
     owners = _directory({t.owner_id for t in page})
     tags = _trip_tags(page)
+    on_trip = policy.participating_trip_ids(request.user, [t.pk for t in page])
     return {
         "count": len(page),
-        "items": [_trip_summary(request.user, t, owners, tags) for t in page],
+        "items": [_trip_summary(request.user, t, owners, tags, on_trip) for t in page],
     }
 
 

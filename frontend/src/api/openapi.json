@@ -8444,7 +8444,7 @@
         "type": "string"
       },
       "TripAccessOut": {
-        "description": "What the caller may do with this trip (the UI hides what it can't do).",
+        "description": "What the caller may do with this trip, from `policy.trip_access` (item 33, D-300): the UI\nshows exactly these controls and never re-implements a rule.",
         "properties": {
           "add_leg": {
             "anyOf": [
@@ -8459,9 +8459,11 @@
                 "type": "null"
               }
             ],
+            "description": "what a leg the caller adds becomes; null: they can't add one",
             "title": "Add Leg"
           },
           "contribute": {
+            "description": "add notes, photos, own legs and own tags",
             "title": "Contribute",
             "type": "boolean"
           },
@@ -8470,7 +8472,51 @@
             "type": "boolean"
           },
           "edit": {
+            "description": "title, dates, purpose, visibility, notes (the trip's core)",
             "title": "Edit",
+            "type": "boolean"
+          },
+          "edit_people": {
+            "description": "add or remove people, and anyone's per-leg people",
+            "title": "Edit People",
+            "type": "boolean"
+          },
+          "edit_stops": {
+            "title": "Edit Stops",
+            "type": "boolean"
+          },
+          "read_only": {
+            "anyOf": [
+              {
+                "enum": [
+                  "viewer",
+                  "not_on_trip"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "why contribute is false: a Viewer, or not on the trip; null when it is true",
+            "title": "Read Only"
+          },
+          "reorder_legs": {
+            "title": "Reorder Legs",
+            "type": "boolean"
+          },
+          "review_flags": {
+            "description": "see and resolve this trip's review flags",
+            "title": "Review Flags",
+            "type": "boolean"
+          },
+          "set_cover": {
+            "title": "Set Cover",
+            "type": "boolean"
+          },
+          "set_my_legs": {
+            "description": "\"I was on this leg\" for the caller's own person",
+            "title": "Set My Legs",
             "type": "boolean"
           }
         },
@@ -8478,7 +8524,14 @@
           "edit",
           "delete",
           "contribute",
-          "add_leg"
+          "add_leg",
+          "edit_people",
+          "edit_stops",
+          "reorder_legs",
+          "set_cover",
+          "set_my_legs",
+          "review_flags",
+          "read_only"
         ],
         "title": "TripAccessOut",
         "type": "object"
@@ -8787,11 +8840,11 @@
           "tags",
           "created_at",
           "updated_at",
+          "access",
           "notes",
           "photo_limit_per_contributor",
           "edited_in_app_at",
           "sharing",
-          "access",
           "participants",
           "legs",
           "stops"
@@ -9293,6 +9346,9 @@
       },
       "TripOut": {
         "properties": {
+          "access": {
+            "$ref": "#/components/schemas/TripAccessOut"
+          },
           "cover_media_id": {
             "anyOf": [
               {
@@ -9397,7 +9453,8 @@
           "cover_media_id",
           "tags",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "access"
         ],
         "title": "TripOut",
         "type": "object"

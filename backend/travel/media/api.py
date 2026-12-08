@@ -242,7 +242,7 @@ def set_trip_cover(request, trip_id: int, payload: CoverIn):
     edit the trip's core (its owner; the Admin as for other core edits): a participant's photo
     becomes the cover only if the owner picks it."""
     trip = _trip(request, trip_id)
-    if not policy.can_edit_trip_core(request.user, trip):
+    if not policy.can_set_trip_cover(request.user, trip):
         raise HttpError(403, "only the trip's owner chooses its cover")
     if payload.media_id is not None:
         media = Media.objects.filter(pk=payload.media_id, trip_id=trip.pk).first()
