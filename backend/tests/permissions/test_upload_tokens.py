@@ -16,8 +16,8 @@ from django.utils import timezone
 from tests.factories import upload_token
 from tests.helpers import as_owner
 from tests.permissions.test_matrix import _rolled_back, deletes, inserts, sees, uid, updates
-from tests.permissions.test_trips_api import ACTORS, API, as_actor, call
 from tests.permissions.test_rls_coverage import UPLOAD_TOKEN_OPEN, _tables
+from tests.permissions.test_trips_api import ACTORS, API, as_actor, call
 from travel.accounts.models import Role, UploadToken, User
 from travel.core import policy
 from travel.core.rls import set_context

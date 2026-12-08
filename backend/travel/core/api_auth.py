@@ -16,7 +16,7 @@ from travel.core.ratelimit import Rate
 from travel.core.rls import set_context
 
 WINDOW_SECONDS = 60
-UPLOAD_TOKEN_REFUSED = "a valid upload token is required"
+UPLOAD_TOKEN_REFUSED = "a valid upload token is required"  # noqa: S105 (a message)
 
 
 class BrowserSession(SessionAuth):
@@ -126,7 +126,7 @@ class UploadTokenAuth(HttpBearer):
         request.upload_token = device
         return user
 
-    def authenticate(self, request, token):  # pragma: no cover (__call__ never asks)
+    def authenticate(self, _request, _token):  # pragma: no cover (__call__ never asks)
         return None
 
 

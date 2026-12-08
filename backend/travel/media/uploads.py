@@ -232,9 +232,7 @@ def _token_revoked(session: PhotoUpload) -> bool:
     """The companion's token was revoked while the worker had its photo (D-290)."""
     if session.upload_token_id is None:
         return False
-    return UploadToken.objects.filter(
-        pk=session.upload_token_id, revoked_at__isnull=False
-    ).exists()
+    return UploadToken.objects.filter(pk=session.upload_token_id, revoked_at__isnull=False).exists()
 
 
 def _capture(

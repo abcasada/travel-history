@@ -168,7 +168,8 @@ def test_the_token_opens_nothing_but_the_upload_endpoints(family):
             path
             for path in sample_paths()
             # Not the API's root (nothing there) nor the trackers' endpoints (their own tokens).
-            if path.startswith("/api/v1/") and path != "/api/v1/"
+            if path.startswith("/api/v1/")
+            and path != "/api/v1/"
             and not path.startswith("/api/v1/ingest/")
         }
     )
@@ -308,7 +309,7 @@ def test_a_revocation_while_the_worker_has_the_photo_keeps_it_out(family, bulk):
 
 
 def test_a_removed_participants_token_adds_nothing_to_that_trip(family):
-    alice, bob, _carol, trip = family
+    _alice, bob, _carol, trip = family
     _t, secret = upload_token(bob)
     phone = companion(secret)
     data = photo_data.jpeg(size=(400, 300))

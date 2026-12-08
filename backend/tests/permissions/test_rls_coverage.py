@@ -128,7 +128,7 @@ def test_every_rls_table_is_closed_to_upload_tokens():
         )
         rows = cursor.fetchall()
     closed = {t for t, name, cmd, qual, check in rows if name == "upload_token_scope"}
-    for table, name, cmd, qual, check in rows:
+    for _table, name, cmd, qual, check in rows:
         if name == "upload_token_scope":
             assert cmd == "ALL"
             assert qual == check == "(( SELECT app.upload_token() AS upload_token) IS NULL)"

@@ -31,6 +31,8 @@ export function accountLinks(role: string): { to: string; text: string }[] {
         ]
       : []),
     { to: "/trackers", text: "Location trackers" },
+    // The companion app's upload tokens (D-290); Viewers see the ones left from before.
+    { to: "/devices", text: "Upload devices" },
     { to: "/about", text: "About and data sources" },
   ];
 }

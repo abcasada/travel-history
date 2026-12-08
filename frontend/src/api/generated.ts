@@ -2472,6 +2472,32 @@ export interface UploadOut {
   total_size: number;
 }
 
+export interface UploadTokenOut {
+  created_at: string;
+  id: number;
+  last_used_at: string | null;
+  name: string;
+  revoked_at: string | null;
+  scope: string;
+  token_prefix: string;
+}
+
+export interface UploadTokenCreatedOut {
+  device: UploadTokenOut;
+  pair_link: string;
+  pair_qr: string;
+  server: string;
+  token: string;
+}
+
+export interface UploadTokenIn {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  name: string;
+}
+
 export interface ValidationOut {
   /** open-ended confirmed homes */
   current_ids: number[];
@@ -13472,7 +13498,8 @@ export const getCreatePhotoUploadUrl = (tripId: number,) => {
  * Start a photo upload to the trip (the owner and participants; Viewers can't). Then send
  * the file in chunks as for imports (`PUT /photos/uploads/{id}/chunks/{index}`, header
  * `X-Chunk-SHA256`) and complete it; the worker turns it into a photo, which `GET
- * /photos/uploads/{id}` then names (`status` done, `media_id`).
+ * /photos/uploads/{id}` then names (`status` done, `media_id`). The companion's upload token
+ * gets 404 for a trip it can't add photos to (docs/companion-upload.md).
  * @summary Create Photo Upload
  */
 export const createPhotoUpload = async (tripId: number,
@@ -14203,6 +14230,269 @@ export const useAddTrack = <TError = unknown,
         TContext
       > => {
       return useMutation(getAddTrackMutationOptions(options), queryClient);
+    }
+
+export const getListUploadTokensUrl = () => {
+
+
+
+
+  return `/api/v1/upload-tokens`
+}
+
+/**
+ * @summary List Upload Tokens
+ */
+export const listUploadTokens = async ( options?: Parameters<typeof apiFetch>[1]): Promise<UploadTokenOut[]> => {
+
+  return apiFetch<UploadTokenOut[]>(getListUploadTokensUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListUploadTokensQueryKey = () => {
+    return [
+    `/api/v1/upload-tokens`
+    ] as const;
+    }
+
+
+export const getListUploadTokensQueryOptions = <TData = Awaited<ReturnType<typeof listUploadTokens>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUploadTokens>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListUploadTokensQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listUploadTokens>>> = ({ signal }) => listUploadTokens({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listUploadTokens>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListUploadTokensQueryResult = NonNullable<Awaited<ReturnType<typeof listUploadTokens>>>
+export type ListUploadTokensQueryError = unknown
+
+
+export function useListUploadTokens<TData = Awaited<ReturnType<typeof listUploadTokens>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUploadTokens>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listUploadTokens>>,
+          TError,
+          Awaited<ReturnType<typeof listUploadTokens>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListUploadTokens<TData = Awaited<ReturnType<typeof listUploadTokens>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUploadTokens>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listUploadTokens>>,
+          TError,
+          Awaited<ReturnType<typeof listUploadTokens>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListUploadTokens<TData = Awaited<ReturnType<typeof listUploadTokens>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUploadTokens>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Upload Tokens
+ */
+
+export function useListUploadTokens<TData = Awaited<ReturnType<typeof listUploadTokens>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUploadTokens>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListUploadTokensQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateUploadTokenUrl = () => {
+
+
+
+
+  return `/api/v1/upload-tokens`
+}
+
+/**
+ * @summary Create Upload Token
+ */
+export const createUploadToken = async (uploadTokenIn: UploadTokenIn, options?: Parameters<typeof apiFetch>[1]): Promise<UploadTokenCreatedOut> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<UploadTokenCreatedOut>(getCreateUploadTokenUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(uploadTokenIn)
+  }
+);}
+
+
+
+
+
+export const getCreateUploadTokenMutationKey = () => ['createUploadToken'] as const;
+
+export const getCreateUploadTokenMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createUploadToken>>, TError,CreateUploadTokenMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createUploadToken>>, TError,CreateUploadTokenMutationVariables, TContext> => {
+
+const mutationKey = getCreateUploadTokenMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createUploadToken>>, CreateUploadTokenMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createUploadToken(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateUploadTokenMutationResult = NonNullable<Awaited<ReturnType<typeof createUploadToken>>>
+    export type CreateUploadTokenMutationBody = UploadTokenIn
+    export type CreateUploadTokenMutationError = unknown
+    export type CreateUploadTokenMutationVariables = {data: UploadTokenIn}
+
+    /**
+ * @summary Create Upload Token
+ */
+export const useCreateUploadToken = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createUploadToken>>, TError,CreateUploadTokenMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createUploadToken>>,
+        TError,
+        CreateUploadTokenMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateUploadTokenMutationOptions(options), queryClient);
+    }
+
+export const getRevokeUploadTokenUrl = (tokenId: number,) => {
+
+
+
+
+  return `/api/v1/upload-tokens/${tokenId}/revoke`
+}
+
+/**
+ * @summary Revoke Upload Token
+ */
+export const revokeUploadToken = async (tokenId: number, options?: Parameters<typeof apiFetch>[1]): Promise<UploadTokenOut> => {
+
+  return apiFetch<UploadTokenOut>(getRevokeUploadTokenUrl(tokenId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRevokeUploadTokenMutationKey = () => ['revokeUploadToken'] as const;
+
+export const getRevokeUploadTokenMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeUploadToken>>, TError,RevokeUploadTokenMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof revokeUploadToken>>, TError,RevokeUploadTokenMutationVariables, TContext> => {
+
+const mutationKey = getRevokeUploadTokenMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof revokeUploadToken>>, RevokeUploadTokenMutationVariables> = (props) => {
+          const {tokenId} = props ?? {};
+
+          return  revokeUploadToken(tokenId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RevokeUploadTokenMutationResult = NonNullable<Awaited<ReturnType<typeof revokeUploadToken>>>
+
+    export type RevokeUploadTokenMutationError = unknown
+    export type RevokeUploadTokenMutationVariables = {tokenId: number}
+
+    /**
+ * @summary Revoke Upload Token
+ */
+export const useRevokeUploadToken = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeUploadToken>>, TError,RevokeUploadTokenMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof revokeUploadToken>>,
+        TError,
+        RevokeUploadTokenMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRevokeUploadTokenMutationOptions(options), queryClient);
     }
 
 export const getCreateUploadUrl = () => {

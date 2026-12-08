@@ -94,6 +94,7 @@ test("the Me page holds the account menu: pages, layout, install and sign-out", 
     "Flights",
     "Homes",
     "Location trackers",
+    "Upload devices",
     "About and data sources",
   ]);
   expect(screen.getByRole("heading", { name: ME.display_name })).toBeInTheDocument();
@@ -124,7 +125,7 @@ test("viewers' Me page lists only the read-only pages", async () => {
     within(account)
       .getAllByRole("link")
       .map((l) => l.textContent),
-  ).toEqual(["Statistics", "Location trackers", "About and data sources"]);
+  ).toEqual(["Statistics", "Location trackers", "Upload devices", "About and data sources"]);
 });
 
 test("the map is large on the map home, smaller on a trip, hidden on account pages", async () => {

@@ -10011,6 +10011,113 @@
         "title": "UploadOut",
         "type": "object"
       },
+      "UploadTokenCreatedOut": {
+        "properties": {
+          "device": {
+            "$ref": "#/components/schemas/UploadTokenOut"
+          },
+          "pair_link": {
+            "title": "Pair Link",
+            "type": "string"
+          },
+          "pair_qr": {
+            "title": "Pair Qr",
+            "type": "string"
+          },
+          "server": {
+            "title": "Server",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "device",
+          "token",
+          "server",
+          "pair_link",
+          "pair_qr"
+        ],
+        "title": "UploadTokenCreatedOut",
+        "type": "object"
+      },
+      "UploadTokenIn": {
+        "properties": {
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "UploadTokenIn",
+        "type": "object"
+      },
+      "UploadTokenOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At"
+          },
+          "scope": {
+            "title": "Scope",
+            "type": "string"
+          },
+          "token_prefix": {
+            "title": "Token Prefix",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "scope",
+          "token_prefix",
+          "created_at",
+          "last_used_at",
+          "revoked_at"
+        ],
+        "title": "UploadTokenOut",
+        "type": "object"
+      },
       "UserRef": {
         "description": "Another account as the family sees it (the directory, D-76).",
         "properties": {
@@ -10718,6 +10825,10 @@
         "type": "apiKey"
       },
       "OidcBearer": {
+        "scheme": "bearer",
+        "type": "http"
+      },
+      "UploadTokenAuth": {
         "scheme": "bearer",
         "type": "http"
       }
@@ -13038,6 +13149,9 @@
             "BrowserSession": []
           },
           {
+            "UploadTokenAuth": []
+          },
+          {
             "OidcBearer": []
           }
         ],
@@ -13075,6 +13189,9 @@
         "security": [
           {
             "BrowserSession": []
+          },
+          {
+            "UploadTokenAuth": []
           },
           {
             "OidcBearer": []
@@ -13128,6 +13245,9 @@
             "BrowserSession": []
           },
           {
+            "UploadTokenAuth": []
+          },
+          {
             "OidcBearer": []
           }
         ],
@@ -13167,6 +13287,9 @@
         "security": [
           {
             "BrowserSession": []
+          },
+          {
+            "UploadTokenAuth": []
           },
           {
             "OidcBearer": []
@@ -16413,7 +16536,7 @@
     },
     "/api/v1/trips/{trip_id}/photos/uploads": {
       "post": {
-        "description": "Start a photo upload to the trip (the owner and participants; Viewers can't). Then send\nthe file in chunks as for imports (`PUT /photos/uploads/{id}/chunks/{index}`, header\n`X-Chunk-SHA256`) and complete it; the worker turns it into a photo, which `GET\n/photos/uploads/{id}` then names (`status` done, `media_id`).",
+        "description": "Start a photo upload to the trip (the owner and participants; Viewers can't). Then send\nthe file in chunks as for imports (`PUT /photos/uploads/{id}/chunks/{index}`, header\n`X-Chunk-SHA256`) and complete it; the worker turns it into a photo, which `GET\n/photos/uploads/{id}` then names (`status` done, `media_id`). The companion's upload token\ngets 404 for a trip it can't add photos to (docs/companion-upload.md).",
         "operationId": "createPhotoUpload",
         "parameters": [
           {
@@ -16451,6 +16574,9 @@
         "security": [
           {
             "BrowserSession": []
+          },
+          {
+            "UploadTokenAuth": []
           },
           {
             "OidcBearer": []
@@ -16785,6 +16911,118 @@
         "summary": "Add Track",
         "tags": [
           "trips"
+        ]
+      }
+    },
+    "/api/v1/upload-tokens": {
+      "get": {
+        "operationId": "listUploadTokens",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/UploadTokenOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "List Upload Tokens",
+        "tags": [
+          "upload-tokens"
+        ]
+      },
+      "post": {
+        "operationId": "createUploadToken",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadTokenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadTokenCreatedOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Create Upload Token",
+        "tags": [
+          "upload-tokens"
+        ]
+      }
+    },
+    "/api/v1/upload-tokens/{token_id}/revoke": {
+      "post": {
+        "operationId": "revokeUploadToken",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token_id",
+            "required": true,
+            "schema": {
+              "title": "Token Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadTokenOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Revoke Upload Token",
+        "tags": [
+          "upload-tokens"
         ]
       }
     },

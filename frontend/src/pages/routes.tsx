@@ -22,6 +22,7 @@ import { HistoryPage } from "./History";
 import { MePage } from "./Me";
 import { Placeholder } from "./Placeholder";
 import { TrackersPage } from "./Trackers";
+import { UploadDevicesPage } from "./UploadDevices";
 
 /** List-pane content per route; both shells render the same routes. Paths are built with
  * trips/paths.ts; the map layers read the same URL (map/MapLayers.tsx). */
@@ -52,6 +53,7 @@ export function ListRoutes() {
       <Route path="homes/new" element={<HomeNewPage />} />
       <Route path="homes/:periodId/edit" element={<HomeEditPage />} />
       <Route path="trackers" element={<TrackersPage />} />
+      <Route path="devices" element={<UploadDevicesPage />} />
       <Route path="about" element={<AboutPage />} />
       <Route path="me" element={<MePage />} />
       <Route path="*" element={<Placeholder title="Not found" phase="—" />} />
