@@ -1,6 +1,6 @@
 # NEXT-32b (item 32b, lane 1, branch item/32b)
 
-Status: built; docs written; final test-quick / lint / e2e results below.
+Status: done 2026-12-08. `./dev test-quick` exit 0 (4028 backend + 419 frontend passed; a first run hit a one-off timing flake in `test_routing_api.py::test_busy_fallback_answers_503_with_retry_after`, 1-second fallback window under load, passes alone, untouched by 32b), `./dev lint` exit 0, `./dev e2e` exit 0 (smoke ok, PWA ok).
 
 - **What landed (D-290):** `accounts_uploadtoken` (accounts 0006: RLS own-only, `upload` lookup
   context, guard trigger, `app.upload_token()`, `app.upload_token_live()`), media 0005
