@@ -29,6 +29,11 @@ UI (a button opens the PWA).
   - API 26–33: WorkManager expedited work with `setForeground` (dataSync foreground service).
 - **Photos:** uploaded as-is; the server strips metadata (keeps capture time). No media-location
   permission is requested.
+- **Until the OIDC sign-in exists (D-290, item 32b):** the app can pair with a per-device
+  upload token from the web app's Upload devices page (QR or link
+  `com.adamcasada.travel:/pair?server=…&token=…`) and upload photos with it
+  ([companion-upload.md](../companion-upload.md)). The token reads no trips, so the trip picker
+  and Timeline uploads need the OIDC sign-in (or a later scope).
 - **Distribution:** a signed APK for sideloading, built in a container (Android SDK command-line
   tools image). Signing key kept out of git. Publishing to any store needs Adam's approval.
 

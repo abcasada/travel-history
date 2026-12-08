@@ -94,8 +94,11 @@ object under §6.2. "Participant" means a Member whose person participates in th
 | Account: deactivate / reactivate (no API yet; the server's `deactivate_account`, D-108) | ✅ (others only) | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Device tokens: list own | own | own | own | own | own (inert, see notes) | ❌ |
 | Device tokens: create / revoke own | own | own | own | own | ❌ | ❌ |
+| Upload tokens (companion, D-290): list own | own | own | own | own | own (inert) | ❌ |
+| Upload tokens: create / revoke own (never deleted) | own | own | own | own | ❌ | ❌ |
 | Push subscriptions, integrations, preferences | own | own | own | own | own (prefs, push) | ❌ |
 | Tracker ingestion (write points) | — | — | — | — | — | device token only: into its owner's history, while the token is live and the owner an active Admin/Member |
+| Photos: upload with an upload token (start, chunks, complete, status, abort) | — | — | — | — | — | upload token only: its own uploads, to trips its owner may add photos to (owner or participant, active Admin/Member), while the token is live; nothing else readable or writable |
 | Access requests, allowlist, invites, roles | ✅ | ❌ | ❌ | ❌ | ❌ | submit request only |
 | Transfer offers | create/confirm | accept/decline own | — | — | — | ❌ |
 | Public profile | own | own | own | own | own | read if enabled |
@@ -129,6 +132,27 @@ Notes:
   family check), written only by triggers on the points as the caller. The same test file checks,
   as `travel_app`, that each actor reads only their own roll-up rows and cells (whole history and
   date windows, every zoom band), and that one user can't insert, change or delete another's.
+- Companion upload tokens (work-order item 32b, D-290; [companion-upload.md](../companion-upload.md)):
+  - Item 7's rules for the token itself: own only (not even the Admin sees another's), shown
+    once, SHA-256 stored, revocation final, identity fixed (accounts migration 0006). No DELETE
+    policy: uploads keep a reference to the token that started them.
+  - The API takes the token on the five photo-upload endpoints only, for that token's uploads;
+    a trip it can't add photos to is 404 for it, every other route 401.
+  - A token request runs as its owner with `app.upload_token_id` set. A restrictive policy
+    (`upload_token_scope`) on every table with row-level security closes that context; per
+    command it opens, while the token is live, only the account's own row (read), the token's
+    own row (read, update), its own uploads, trips it may add photos to (read,
+    `app.can_contribute`) and the account's own photos (read). The family directory view
+    returns nothing to it. A revoked token, or an inactive or Viewer account's, sees nothing.
+  - `media_photoupload`: a browser or bearer request can't start an upload in a token's name;
+    a revoked token's upload can be failed or aborted, never marked done.
+  - Tests: `tests/permissions/test_upload_tokens.py` (matrix rows for viewing, creating,
+    revoking and deleting tokens; the API for every actor; every RLS table empty to a token;
+    trips, account, photos and uploads it reads; writes refused; revoked, inactive, Viewer and
+    removed-participant cases), `tests/permissions/test_rls_coverage.py` (every RLS table carries
+    the scope policy), `tests/test_companion_upload.py` (the flow without session or CSRF,
+    every other route 401, revocation mid-upload and during processing, rate limits, body
+    limit, nothing logged or stored in clear).
 - Device tokens and tracker ingestion (work-order item 7, D-82; [tracking.md](tracking.md) §9.1):
   - Nobody sees another user's tokens, not even the Admin. A token is shown once, at creation;
     only its SHA-256 is stored. Revoking is final (a trigger refuses un-revoking and any change
