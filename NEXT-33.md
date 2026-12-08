@@ -26,7 +26,10 @@ Lane 1, branch `item/33`. Fold into NEXT.md at merge, then delete this file.
   PLAN.md D-300 line, decisions.md D-300.
 
 ## Results
-- See the commit "33: NEXT-33 test results" (test-quick, lint, e2e exit codes).
+- 2026-12-08 in the lane: `./dev test-quick` exit 0 (backend 3993 passed, 35 deselected;
+  frontend 434 passed, typecheck clean), `./dev lint` exit 0, `./dev e2e` exit 0 (`ok: true`,
+  no unexpected console errors; screenshots `participant-trip.png`,
+  `owner-sees-contributions.png`).
 
 ## Open / for later
 - GPS track contributions (`/trips/{id}/tracks`) and photo captions have API but no UI.
