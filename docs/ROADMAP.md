@@ -211,7 +211,7 @@ Tiers: [M] builder-medium, [H] builder-high, [X] builder-xhigh, [R] reviewer-xhi
       - Status: done (2026-12-06; D-130; real-device install test for Adam after a production deploy, docs/pwa.md)
     - **32b [H] T32 upload docs and bearer-token photo upload** (after item 31). [H]: auth surface, reusing item 7's hashed, revocable token pattern.
       - Footprint: `history` (uploads), `media`, `accounts` (tokens) (?), docs. Flags: api, migrations (?).
-      - Status: in progress (2026-12-07, lane 2)
+      - Status: done (2026-12-07; D-290; per-device `upl_` tokens on /devices, photo upload only)
 33. **[H] T34:** roles and contributions.
     - Footprint: fe:trips, `trips`, `core.policy`. Flags: api (?), migrations (?).
     - Status: in progress (2026-12-07, lane 1)
@@ -445,7 +445,7 @@ P1. **[H] Parallel readiness (Adam, 2026-11-23; D-98).** Runs alone, in the main
     - Status: todo
 44. **[H] T39 session 1:** Android architecture plus a patterns doc.
     - Footprint: `android` (new top-level dir), docs/design (patterns doc). Flags: none. Can run beside items 33–39 once 32b is done.
-    - Status: todo
+    - Status: in progress (2026-12-07, lane 2)
 45. **[M] The rest of T39.**
     - Footprint: `android`. Flags: none.
     - Status: todo
@@ -646,3 +646,4 @@ Nature: mech = mechanical, mod = moderate, hard. Size is S/M/L/XL with approxima
 - 2026-12-07: item 23 done and verified in lane 1 after its fix round (text-font on the airport labels plus a scan test; `VehicleMergeIn` plus a unique-schema-name test), rebased twice, merged (`./dev test-quick` 3869 + 408 passed in the main checkout; e2e green in the lane). D-240. Added 43g [H] (apply the sheet version; Adam is about to enter many historical trips). Lane 1 takes 43f; 43g follows 24.
 - 2026-12-07: item 24's first verification hit load-induced Vitest timeouts in unrelated tests (43f's deliberate stress loops, load 17 on 4 cores); main held. Item 43f done and verified in lane 1, merged (`./dev test-quick` 3869 + 408 passed; 30/30 flaky-set runs and 5/5 e2e under load in the lane). D-260. Item 24 then verified on top of it, merged (`./dev test-quick` 3940 + 414 passed). D-270; trips 0012 applied in dev. Lane 2 takes 43g, lane 1 takes 32b.
 - 2026-12-07: item 43g done and verified in lane 1, merged (`./dev test-quick` 3969 + 425 passed in the main checkout; e2e green in the lane). D-280. Lane 1 takes 33.
+- 2026-12-07: item 32b done and verified in lane 2, merged (`./dev test-quick` 4057 + 430 passed in the main checkout; e2e green in the lane). D-290; accounts 0006, media 0005 applied in dev. Outside its brief it made `BrowserSession` skip the CSRF check when no session cookie is sent (bearer writes got 403): added to the delta review's list. Lane 2 takes 44 (34–36 overlap 33's trips/core.policy; 44 is android/ and docs only).
