@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Travel</string>
+
+    <string name="pair_title">Pair this phone</string>
+    <string name="pair_intro">On the Travel website, open Upload devices, add this phone, then scan the code it shows or paste its pairing link here.</string>
+    <string name="scan_start">Scan the pairing code</string>
+    <string name="scan_stop">Stop scanning</string>
+    <string name="scan_preview_description">Camera view. Point it at the pairing code on the Upload devices page.</string>
+    <string name="camera_refused">The camera wasn\'t allowed. Paste the pairing link instead, or allow the camera in the phone\'s settings.</string>
+    <string name="paste_label">Pairing link</string>
+    <string name="paste_pair">Pair with this link</string>
+
+    <string name="confirm_title">Pair with this server?</string>
+    <string name="confirm_body">Photos you send from this phone will go to %1$s. Pair only with a link you made yourself on the Upload devices page.</string>
+    <string name="confirm_replace">This phone is paired with %2$s. Pair it with %1$s instead? Pair only with a link you made yourself on the Upload devices page.</string>
+    <string name="confirm_pair">Pair</string>
+    <string name="cancel">Cancel</string>
+
+    <string name="error_not_pair_link">That isn\'t a Travel pairing link. It starts with com.adamcasada.travel:/pair.</string>
+    <string name="error_bad_server">The link\'s server address isn\'t valid. Add the phone again on the Upload devices page.</string>
+    <string name="error_cleartext">The link\'s server doesn\'t use HTTPS, so the token would travel unencrypted. This build only pairs with HTTPS servers, or plain HTTP on your own network.</string>
+    <string name="error_bad_token">The link\'s token isn\'t complete. Scan the code, or copy the whole link.</string>
+
+    <string name="paired_title">Paired</string>
+    <string name="paired_body">Uploads go to %1$s with the token %2$s…</string>
+    <string name="check_checking">Checking the connection…</string>
+    <string name="check_ok">The server accepts this phone.</string>
+    <string name="check_refused">The server refused this phone\'s token. It was probably revoked on the Upload devices page. Unpair, then pair again with a new link.</string>
+    <string name="check_unreachable">Couldn\'t reach the server. Uploads will wait until it can be reached.</string>
+    <string name="check_again">Check again</string>
+    <string name="uploads_later">Sharing photos to a trip comes in the next version of this app.</string>
+    <string name="open_app">Open Travel in the browser</string>
+    <string name="unpair">Unpair this phone</string>
+</resources>

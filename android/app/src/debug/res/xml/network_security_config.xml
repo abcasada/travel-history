@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds may talk plain HTTP, for the dev stack on the LAN or VPN before go-live. The
+     app itself still refuses plain HTTP to anything but a private address or LAN name
+     (PairLink.isPrivateHost); the platform can't express that rule. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

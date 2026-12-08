@@ -40,12 +40,17 @@ frontend/dev-dist/
 frontend/coverage/
 frontend/playwright-report/
 frontend/test-results/
-# Android
+# Android (build outputs, caches, signing; the Gradle cache and debug key live in var/android/)
 android/.gradle/
+android/.kotlin/
 android/build/
-android/app/build/
+android/*/build/
 android/local.properties
-android/*.apk
+android/keystore.properties
+android/signing.properties
+*.apk
+*.aab
+*.idsig
 # Valhalla data (tiles, pbf extracts)
 valhalla/data/
 *.osm.pbf
