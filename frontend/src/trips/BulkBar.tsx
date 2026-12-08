@@ -3,7 +3,6 @@ import { useState } from "react";
 import {
   type BulkTripsIn,
   getListTagsQueryKey,
-  type TripOut,
   useBulkEditTrips,
   useCreateTag,
   useListPersons,
@@ -13,11 +12,20 @@ import {
 } from "../api/generated";
 import { useUnsavedInput } from "../auth/unsaved";
 import { MutationError } from "../ui/QueryState";
-import { MAX_BULK, purposeKeys, refusals, trips } from "./bulk";
+import {
+  type BulkPanel,
+  type BulkTrip,
+  blockedReason,
+  blockedTrips,
+  MAX_BULK,
+  purposeKeys,
+  refusals,
+  trips,
+} from "./bulk";
 import { invalidateTrips } from "./cache";
 import { EDITABLE_VISIBILITIES, label, VISIBILITY_LABELS } from "./labels";
 
-export type BulkPanel = "tag" | "purpose" | "people" | "visibility";
+export type { BulkPanel } from "./bulk";
 
 const PANELS: { id: BulkPanel; label: string; key: string }[] = [
   { id: "tag", label: "Tag", key: "t" },
@@ -57,7 +65,9 @@ export function useBulkChange(tripIds: number[]) {
 /**
  * The bar shown while trips are selected (ui.md §18.4, frontend-patterns.md §8): tag, purpose,
  * people and visibility for every selected trip at once. The server applies a change to all of
- * them or to none (D-89); when it refuses, each refused trip is listed with the reason.
+ * them or to none (D-89); when it refuses, each refused trip is listed with the reason. A panel
+ * whose change some selected trips can't take (their permissions block says so) shows which and
+ * why instead of its controls, with "Leave them out" to deselect them.
  */
 export function BulkBar({
   tripIds,
@@ -66,16 +76,20 @@ export function BulkBar({
   setPanel,
   change,
   onClear,
+  onLeaveOut,
 }: {
   tripIds: number[];
-  /** The loaded trips, to name refused ones. */
-  listed: Pick<TripOut, "id" | "title">[];
+  /** The loaded trips, to name refused ones and read their permissions. */
+  listed: BulkTrip[];
   panel: BulkPanel | null;
   setPanel: (panel: BulkPanel | null) => void;
   change: ReturnType<typeof useBulkChange>;
   onClear: () => void;
+  /** Deselect these trips (the ones a change can't apply to). */
+  onLeaveOut?: (tripIds: number[]) => void;
 }) {
   const tooMany = tripIds.length > MAX_BULK;
+  const blocked = panel ? blockedTrips(panel, tripIds, listed) : [];
   const refused = refusals(change.mutation.error);
   const titles = new Map(listed.map((t) => [t.id, t.title]));
   return (
@@ -109,10 +123,33 @@ export function BulkBar({
           selected).
         </p>
       )}
-      {panel === "tag" && <TagPanel change={change} disabled={tooMany} />}
-      {panel === "purpose" && <PurposePanel change={change} disabled={tooMany} />}
-      {panel === "people" && <PeoplePanel change={change} disabled={tooMany} />}
-      {panel === "visibility" && <VisibilityPanel change={change} disabled={tooMany} />}
+      {panel && blocked.length > 0 ? (
+        <div role="note" aria-label="Can't take this change" className="text-amber-900">
+          <p>{blockedReason(panel, blocked.length)}</p>
+          <ul className="ml-4 list-disc">
+            {blocked.slice(0, 5).map((t) => (
+              <li key={t.id}>{t.title}</li>
+            ))}
+            {blocked.length > 5 && <li>and {trips(blocked.length - 5)} more</li>}
+          </ul>
+          {onLeaveOut && (
+            <button
+              type="button"
+              className="mt-1 text-blue-700 hover:underline"
+              onClick={() => onLeaveOut(blocked.map((t) => t.id))}
+            >
+              Leave them out
+            </button>
+          )}
+        </div>
+      ) : (
+        <>
+          {panel === "tag" && <TagPanel change={change} disabled={tooMany} />}
+          {panel === "purpose" && <PurposePanel change={change} disabled={tooMany} />}
+          {panel === "people" && <PeoplePanel change={change} disabled={tooMany} />}
+          {panel === "visibility" && <VisibilityPanel change={change} disabled={tooMany} />}
+        </>
+      )}
       {change.done && <p role="status">{change.done}</p>}
       {refused.length > 0 ? (
         <div role="alert" className="text-red-700">

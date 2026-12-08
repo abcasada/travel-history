@@ -145,7 +145,8 @@ export function LegsEditor({ trip }: { trip: TripDetailOut }) {
     <Section
       title="Legs"
       actions={
-        editing === null && (
+        editing === null &&
+        trip.access.add_leg === "core" && (
           <Button onClick={() => setEditing("new")} aria-label="Add leg">
             + Leg
           </Button>
@@ -178,35 +179,41 @@ export function LegsEditor({ trip }: { trip: TripDetailOut }) {
               </span>
               {editing === null && (
                 <span className="flex shrink-0 items-center gap-2">
-                  <Button
-                    variant="link"
-                    aria-label={`Move ${name} up`}
-                    disabled={index === 0 || reorder.isPending}
-                    onClick={() => move(index, -1)}
-                  >
-                    ↑
-                  </Button>
-                  <Button
-                    variant="link"
-                    aria-label={`Move ${name} down`}
-                    disabled={index === trip.legs.length - 1 || reorder.isPending}
-                    onClick={() => move(index, 1)}
-                  >
-                    ↓
-                  </Button>
+                  {trip.access.reorder_legs && (
+                    <>
+                      <Button
+                        variant="link"
+                        aria-label={`Move ${name} up`}
+                        disabled={index === 0 || reorder.isPending}
+                        onClick={() => move(index, -1)}
+                      >
+                        ↑
+                      </Button>
+                      <Button
+                        variant="link"
+                        aria-label={`Move ${name} down`}
+                        disabled={index === trip.legs.length - 1 || reorder.isPending}
+                        onClick={() => move(index, 1)}
+                      >
+                        ↓
+                      </Button>
+                    </>
+                  )}
                   <Link
                     to={paths.legRoute(trip.id, leg.id)}
                     className="text-sm text-blue-700 hover:underline"
                   >
                     Route
                   </Link>
-                  <Button
-                    variant="link"
-                    aria-label={`People on ${name}`}
-                    onClick={() => setPeople(people === leg.id ? null : leg.id)}
-                  >
-                    People
-                  </Button>
+                  {trip.access.edit_people && (
+                    <Button
+                      variant="link"
+                      aria-label={`People on ${name}`}
+                      onClick={() => setPeople(people === leg.id ? null : leg.id)}
+                    >
+                      People
+                    </Button>
+                  )}
                   {leg.can_edit && (
                     <Button variant="link" onClick={() => setEditing(leg.id)}>
                       Edit

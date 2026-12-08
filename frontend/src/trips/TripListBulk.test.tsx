@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ME } from "../test/fetch";
 import { lastBody, renderAt, requests } from "../test/render";
-import { EMPTY_MAP, makeTrip } from "../test/trips";
+import { ACCESS, EMPTY_MAP, makeTrip } from "../test/trips";
 import { EMPTY_SELECTION, useSelectionStore } from "./selection";
 import { PAGE_SIZE } from "./TripListPage";
 
@@ -261,4 +261,55 @@ test("more than a page of trips loads with Show more and keeps the count", async
   expect(screen.getByText(`${PAGE_SIZE + 1} trips`)).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /Show \d+ more/ })).not.toBeInTheDocument();
   expect(requests(fetchMock)).toContain(`GET /api/v1/trips?limit=${PAGE_SIZE}&offset=200`);
+});
+
+test("trips a change can't apply to are named before sending, and can be left out (D-300)", async () => {
+  const user = userEvent.setup();
+  // The caller owns the lake weekend, was on the coast drive, and wasn't on the city break.
+  const mixed = [
+    TRIPS[0],
+    makeTrip({
+      id: 11,
+      title: "Synthetic coast drive",
+      is_owner: false,
+      access: ACCESS.participant,
+    }),
+    makeTrip({ id: 12, title: "Synthetic city break", is_owner: false, access: ACCESS.other }),
+  ];
+  const { fetchMock } = renderAt("/trips", [
+    ...LISTS.filter((r) => r.path !== "/api/v1/trips"),
+    { path: "/api/v1/trips", body: { count: 3, items: mixed } },
+    BULK_OK,
+  ]);
+  await ready();
+  await user.keyboard("jx{Shift>}JJ{/Shift}");
+  const bar = screen.getByRole("region", { name: "Selected trips" });
+  expect(within(bar).getByText("3 selected")).toBeInTheDocument();
+
+  // Purpose is the trip's core: two of them aren't the caller's to change. A digit doesn't send.
+  await user.keyboard("1");
+  const purpose = within(bar).getByRole("note", { name: "Can't take this change" });
+  expect(purpose).toHaveTextContent("2 selected trips can't take this change");
+  expect(purpose).toHaveTextContent("Synthetic coast drive");
+  expect(purpose).toHaveTextContent("Synthetic city break");
+  expect(within(bar).queryByLabelText("Purpose")).toBeNull();
+
+  // Tags are the caller's own contribution: only the trip they weren't on is held back.
+  await user.click(within(bar).getByRole("button", { name: "Tag" }));
+  const tag = within(bar).getByRole("note", { name: "Can't take this change" });
+  expect(tag).toHaveTextContent("1 selected trip can't take your tags");
+  expect(tag).not.toHaveTextContent("Synthetic coast drive");
+  await user.click(within(tag).getByRole("button", { name: "Leave them out" }));
+  expect(within(bar).getByText("2 selected")).toBeInTheDocument();
+  await user.selectOptions(within(bar).getByLabelText("Your tag"), "5");
+  await user.click(within(bar).getByRole("button", { name: "Add tag" }));
+  await waitFor(() =>
+    expect(lastBody(fetchMock, "POST", "/api/v1/trips/bulk")).toEqual({
+      trip_ids: [10, 11],
+      add_tag_ids: [5],
+    }),
+  );
+  expect(requests(fetchMock).filter((r) => r.startsWith("POST /api/v1/trips/bulk"))).toHaveLength(
+    1,
+  );
 });

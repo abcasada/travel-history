@@ -15,12 +15,20 @@ import { useMapStore } from "../map/store";
 import { isTypingTarget, useShortcuts } from "../platform/shortcuts";
 import { QueryState } from "../ui/QueryState";
 import { BulkBar, type BulkPanel, useBulkChange } from "./BulkBar";
-import { purposeKeys, trips } from "./bulk";
+import { blockedTrips, purposeKeys, trips } from "./bulk";
 import { apiParams, isFiltered, readTripFilter } from "./filter";
 import { label, VISIBILITY_LABELS } from "./labels";
 import { photoUrl } from "./PhotosSection";
 import { paths } from "./paths";
-import { extend, moveCursor, prune, targets, toggle, useSelectionStore } from "./selection";
+import {
+  extend,
+  leaveOut,
+  moveCursor,
+  prune,
+  targets,
+  toggle,
+  useSelectionStore,
+} from "./selection";
 import { TripFilters } from "./TripFilters";
 
 /** Trips per request; "Show more" loads the next page (the API allows up to 500). */
@@ -100,11 +108,14 @@ export function TripListPage({ title = "Trips" }: { title?: string }) {
     const purpose = purposeKeys(purposes.data)[n - 1];
     if (!canEdit || !purpose) return;
     const ids = selectCursorIfNone();
-    if (ids.length)
-      change.runFor(ids, { purpose_id: purpose.id }, `Purpose set to ${purpose.name}`);
+    if (!ids.length) return;
+    // Some of them can't take a purpose: the panel says which instead of a refusal.
+    if (blockedTrips("purpose", ids, items ?? []).length) setPanel("purpose");
+    else change.runFor(ids, { purpose_id: purpose.id }, `Purpose set to ${purpose.name}`);
   };
   const open = (to: (id: number) => string) =>
     selection.cursor !== null && navigate(to(selection.cursor));
+  const cursorTrip = items?.find((t) => t.id === selection.cursor);
 
   useShortcuts(
     {
@@ -115,7 +126,7 @@ export function TripListPage({ title = "Trips" }: { title?: string }) {
       x: () => selection.apply((s) => toggle(s, s.cursor)),
       Enter: () => open(paths.trip),
       o: () => open(paths.trip),
-      e: () => open(paths.edit),
+      e: () => cursorTrip?.access.edit && open(paths.edit),
       "* a": () => selection.selectAll(ids),
       "* n": () => selection.clear(),
       f: () => selection.requestFit(),
@@ -162,6 +173,7 @@ export function TripListPage({ title = "Trips" }: { title?: string }) {
           setPanel={setPanel}
           change={change}
           onClear={selection.clear}
+          onLeaveOut={(out) => selection.apply((s) => leaveOut(s, out))}
         />
       )}
       <QueryState query={query as UseQueryResult<Loaded>} what="trip list">

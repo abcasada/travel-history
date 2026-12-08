@@ -4,12 +4,88 @@ import type {
   LegOut,
   ParticipantOut,
   StopOut,
+  TripAccessOut,
   TripDetailOut,
   TripMapOut,
   TripOut,
 } from "../api/generated";
 
 const USER = { id: 1, display_name: "Synthetic Member" };
+
+/** The permissions block (`policy.trip_access`, D-300) as the API sends it to each kind of
+ * caller on a trip that is shared with them; the same table as the backend's
+ * tests/permissions/test_trip_access.py `FAMILY_TRIP`. */
+export const ACCESS = {
+  owner: {
+    edit: true,
+    delete: true,
+    contribute: true,
+    add_leg: "core",
+    edit_people: true,
+    edit_stops: true,
+    reorder_legs: true,
+    set_cover: true,
+    set_my_legs: true,
+    review_flags: true,
+    read_only: null,
+  },
+  /** A Member on the trip. */
+  participant: {
+    edit: false,
+    delete: false,
+    contribute: true,
+    add_leg: "contribution",
+    edit_people: false,
+    edit_stops: false,
+    reorder_legs: false,
+    set_cover: false,
+    set_my_legs: true,
+    review_flags: false,
+    read_only: null,
+  },
+  /** A Viewer, on the trip or not (or owning it: Viewers are read-only, D-300). */
+  viewer: {
+    edit: false,
+    delete: false,
+    contribute: false,
+    add_leg: null,
+    edit_people: false,
+    edit_stops: false,
+    reorder_legs: false,
+    set_cover: false,
+    set_my_legs: false,
+    review_flags: false,
+    read_only: "viewer",
+  },
+  /** A Member of the family who wasn't on the trip. */
+  other: {
+    edit: false,
+    delete: false,
+    contribute: false,
+    add_leg: null,
+    edit_people: false,
+    edit_stops: false,
+    reorder_legs: false,
+    set_cover: false,
+    set_my_legs: false,
+    review_flags: false,
+    read_only: "not_on_trip",
+  },
+  /** The Admin on someone else's trip they weren't on. */
+  admin: {
+    edit: true,
+    delete: false,
+    contribute: false,
+    add_leg: "core",
+    edit_people: true,
+    edit_stops: true,
+    reorder_legs: true,
+    set_cover: true,
+    set_my_legs: true,
+    review_flags: false,
+    read_only: "not_on_trip",
+  },
+} satisfies Record<string, TripAccessOut>;
 
 export function makeTrip(over: Partial<TripOut> = {}): TripOut {
   return {
@@ -30,6 +106,7 @@ export function makeTrip(over: Partial<TripOut> = {}): TripOut {
     tags: [],
     created_at: "2024-05-04T10:00:00Z",
     updated_at: "2024-05-04T10:00:00Z",
+    access: ACCESS.owner,
     ...over,
   };
 }
@@ -122,7 +199,6 @@ export function makeDetail(over: Partial<TripDetailOut> = {}): TripDetailOut {
     photo_limit_per_contributor: 50,
     edited_in_app_at: null,
     sharing: null,
-    access: { edit: true, delete: true, contribute: true, add_leg: "core" },
     participants: [],
     legs: [],
     stops: [],

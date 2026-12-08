@@ -1,7 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderAt, requests } from "../test/render";
-import { EMPTY_MAP, makeDetail, makeLeg, makeParticipant, makeStop } from "../test/trips";
+import { ACCESS, EMPTY_MAP, makeDetail, makeLeg, makeParticipant, makeStop } from "../test/trips";
 
 const MAP = { path: "/api/v1/trips/map", body: EMPTY_MAP };
 
@@ -75,7 +75,7 @@ test("a trip with changes waiting for review links its owner to them (item 43g)"
 });
 
 test("others don't get the review link (the flags are the owner's)", async () => {
-  const shared = { ...TRIP, needs_review: true, is_owner: false };
+  const shared = { ...TRIP, needs_review: true, is_owner: false, access: ACCESS.participant };
   renderAt("/trips/10", [MAP, { path: "/api/v1/trips/10", body: shared }]);
   await screen.findByRole("heading", { name: "Synthetic lake weekend" });
   expect(screen.queryByRole("link", { name: "Review the changes" })).not.toBeInTheDocument();
@@ -84,7 +84,7 @@ test("others don't get the review link (the flags are the owner's)", async () =>
 test("without edit or delete access there are no Edit or Delete controls", async () => {
   const readOnly = makeDetail({
     is_owner: false,
-    access: { edit: false, delete: false, contribute: false, add_leg: null },
+    access: ACCESS.other,
   });
   renderAt("/trips/10", [MAP, { path: "/api/v1/trips/10", body: readOnly }]);
   await screen.findByRole("heading", { name: "Synthetic lake weekend" });

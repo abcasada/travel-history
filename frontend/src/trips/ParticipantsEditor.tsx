@@ -106,7 +106,7 @@ export function ParticipantsEditor({
         {trip.participants.length === 0 && <li className="text-slate-600">Nobody yet.</li>}
       </ul>
       <div className="flex flex-wrap items-center gap-2">
-        {!meOnTrip && me.role !== "viewer" && (
+        {!meOnTrip && (
           <Button onClick={quietly(addMe)} disabled={busy}>
             Add me
           </Button>

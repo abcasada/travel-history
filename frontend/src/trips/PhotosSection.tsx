@@ -6,6 +6,7 @@ import {
   useDeleteMedia,
   useListTripMedia,
   useSetTripCover,
+  useUpdateMedia,
 } from "../api/generated";
 import { useMe } from "../auth/AuthGate";
 import { useUnsavedInput } from "../auth/unsaved";
@@ -229,9 +230,11 @@ export function PhotosSection({ trip }: { trip: TripDetailOut }) {
       <MutationError error={cover.error} what="trip" />
       {viewing && (
         <PhotoViewer
-          photo={viewing}
+          // The list's copy, so a change made in the viewer shows once the list refreshes.
+          photo={rows.find((p) => p.id === viewing.id) ?? viewing}
+          tripId={trip.id}
           isCover={trip.cover_media_id === viewing.id}
-          canCover={trip.access.edit}
+          canCover={trip.access.set_cover}
           onCover={onCover}
           onDelete={onDelete}
           onClose={() => setViewing(null)}
@@ -243,6 +246,7 @@ export function PhotosSection({ trip }: { trip: TripDetailOut }) {
 
 function PhotoViewer({
   photo,
+  tripId,
   isCover,
   canCover,
   onCover,
@@ -250,6 +254,7 @@ function PhotoViewer({
   onClose,
 }: {
   photo: MediaOut;
+  tripId: number;
   isCover: boolean;
   canCover: boolean;
   onCover: (mediaId: number | null) => void;
@@ -257,6 +262,8 @@ function PhotoViewer({
   onClose: () => void;
 }) {
   const taken = takenLabel(photo);
+  const invalidate = useInvalidateTrip();
+  const update = useUpdateMedia();
   return (
     <div
       role="dialog"
@@ -270,6 +277,23 @@ function PhotoViewer({
           {photo.author.display_name}
           {taken && ` · ${taken}`}
         </span>
+        {photo.can_edit && (
+          <label className="flex items-center gap-1">
+            <input
+              type="checkbox"
+              checked={photo.public_consent}
+              disabled={update.isPending}
+              onChange={(e) =>
+                update.mutate(
+                  { mediaId: photo.id, data: { public_consent: e.target.checked } },
+                  { onSuccess: () => invalidate(tripId) },
+                )
+              }
+            />
+            May appear on a public page
+          </label>
+        )}
+        <MutationError error={update.error} what="photo" />
         {canCover &&
           (isCover ? (
             <Button onClick={() => onCover(null)}>Remove as cover</Button>

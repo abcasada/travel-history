@@ -18,7 +18,8 @@ export function validateNote(body: string): Record<string, string> {
 }
 
 /** Notes on a trip: everyone who sees the trip reads them; the owner and participants (Members)
- * add their own, and edit or delete them as the API's flags allow. */
+ * add their own, and edit or delete them as the API's flags allow. Each note says who wrote it,
+ * and its author decides whether it may appear on a public page (§6.6; none exist before T37). */
 export function NotesSection({ trip }: { trip: TripDetailOut }) {
   const notes = useListNotes(trip.id);
   const [editing, setEditing] = useState<number | "new" | null>(null);
@@ -59,6 +60,7 @@ export function NotesSection({ trip }: { trip: TripDetailOut }) {
               <p className="mt-1 flex gap-3 text-xs text-slate-500">
                 <span>
                   {note.author.display_name} · {new Date(note.created_at).toLocaleDateString()}
+                  {note.public_consent && " · may be public"}
                 </span>
                 {note.can_edit && editing === null && (
                   <Button
@@ -100,7 +102,8 @@ function NoteForm({
   onDone: () => void;
 }) {
   const [body, setBody] = useState(note?.body ?? "");
-  useUnsavedInput(body !== (note?.body ?? ""));
+  const [consent, setConsent] = useState(note?.public_consent ?? false);
+  useUnsavedInput(body !== (note?.body ?? "") || consent !== (note?.public_consent ?? false));
   const [shown, setShown] = useState<Record<string, string>>({});
   const invalidate = useInvalidateTrip();
   const add = useAddNote();
@@ -119,8 +122,9 @@ function NoteForm({
         onDone();
       },
     };
-    if (note) update.mutate({ noteId: note.id, data: { body } }, done);
-    else add.mutate({ tripId: trip.id, data: { body } }, done);
+    const data = { body, public_consent: consent };
+    if (note) update.mutate({ noteId: note.id, data }, done);
+    else add.mutate({ tripId: trip.id, data }, done);
   };
 
   return (
@@ -140,6 +144,10 @@ function NoteForm({
           onChange={(e) => setBody(e.target.value)}
         />
       </Field>
+      <label className="mb-2 flex items-center gap-1 text-xs text-slate-600">
+        <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+        May appear on a public page of this trip
+      </label>
       <MutationError
         error={Object.keys(fieldErrors(mutation.error)).length ? null : mutation.error}
         what="note"

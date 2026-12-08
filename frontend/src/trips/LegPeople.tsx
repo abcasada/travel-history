@@ -75,8 +75,8 @@ export function LegPeople({ trip, leg }: { trip: TripDetailOut; leg: LegOut }) {
   );
 }
 
-/** "I was on this leg": a participant's own override. Shown when the caller may contribute and
- * has a person (the API answers 409 without one). */
+/** "I was on this leg": the caller's own override. Shown when the trip's permissions block says
+ * they may set it (`set_my_legs`: they have a person, and may contribute or edit the trip). */
 export function MyLegToggle({
   trip,
   leg,
@@ -89,7 +89,7 @@ export function MyLegToggle({
   const me = useMe();
   const invalidate = useInvalidateTrip();
   const set = useSetMyLegParticipation();
-  if (me.person_id === null || !trip.access.contribute) return null;
+  if (me.person_id === null || !trip.access.set_my_legs) return null;
   const on = leg.participant_ids.includes(me.person_id);
   return (
     <>

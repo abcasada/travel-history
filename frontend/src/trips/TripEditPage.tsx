@@ -74,8 +74,8 @@ function TripEditor({ trip }: { trip: TripDetailOut }) {
         </p>
       )}
       <hr className="my-4" />
-      <ParticipantsEditor trip={trip} />
-      <StopsEditor trip={trip} />
+      {trip.access.edit_people && <ParticipantsEditor trip={trip} />}
+      {trip.access.edit_stops && <StopsEditor trip={trip} />}
       <LegsEditor trip={trip} />
     </div>
   );

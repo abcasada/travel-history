@@ -14,7 +14,6 @@ import {
   useProposeRoute,
   useSaveProposedRoute,
 } from "../api/generated";
-import { useMe } from "../auth/AuthGate";
 import { useUnsavedInput } from "../auth/unsaved";
 import { type LngLat, useMapStore } from "../map/store";
 import { useShellMode } from "../shells/useShellMode";
@@ -65,8 +64,8 @@ export function LegRoutePage() {
 
 function LegRoute({ leg }: { leg: LegOut }) {
   const versions = useListLegRoutes(leg.id);
-  const me = useMe();
-  const canRoute = leg.can_edit && me.role !== "viewer";
+  // `can_edit` is the policy's "save a new route version" (Viewers never have it, D-300).
+  const canRoute = leg.can_edit;
   const { mode } = useShellMode();
   const editing = useRoutingStore((s) => s.editingLegId === leg.id);
   return (

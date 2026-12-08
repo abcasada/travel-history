@@ -2,7 +2,6 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { act } from "react";
 import { useMapStore } from "../map/store";
-import { ME } from "../test/fetch";
 import { preloadRouteEditor } from "../test/lazy";
 import { setDesktopMedia } from "../test/media";
 import { lastBody, renderAt, requests } from "../test/render";
@@ -229,7 +228,13 @@ test("flights don't get road routes", async () => {
 });
 
 test("viewers and people who can't edit the leg see versions only", async () => {
-  renderAt("/trips/10/legs/200/route", routeRoutes([]), { ...ME, role: "viewer" } as typeof ME);
+  // The leg's own flag decides (the API says false for Viewers, D-300), not the role.
+  renderAt("/trips/10/legs/200/route", [
+    MAP,
+    TRIP,
+    { path: "/api/v1/legs/200", body: { ...ROAD_LEG, can_edit: false, can_delete: false } },
+    { path: "/api/v1/legs/200/routes", body: [] },
+  ]);
   expect(await screen.findByText("No route saved yet.")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Propose a route" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Reshape on the map" })).not.toBeInTheDocument();

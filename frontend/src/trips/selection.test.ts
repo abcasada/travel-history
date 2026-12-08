@@ -2,6 +2,7 @@ import {
   EMPTY_SELECTION,
   extend,
   highlighted,
+  leaveOut,
   moveCursor,
   prune,
   type Selection,
@@ -70,4 +71,10 @@ test("actions apply to the selection, else the cursor; the map highlights both",
   expect(highlighted(at(12, [10]))).toEqual([10, 12]);
   expect(highlighted(at(10, [10]))).toEqual([10]);
   expect(highlighted(EMPTY_SELECTION)).toEqual([]);
+});
+
+test("leaveOut deselects the given trips and keeps the cursor", () => {
+  const state = { cursor: 12, selected: [10, 11, 12], anchor: 11 };
+  expect(leaveOut(state, [11, 12])).toEqual({ cursor: 12, selected: [10], anchor: null });
+  expect(leaveOut(state, [99])).toBe(state);
 });

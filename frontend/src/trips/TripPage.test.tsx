@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import type { MeOut } from "../api/generated";
 import { ME } from "../test/fetch";
 import { lastBody, renderAt, requests } from "../test/render";
-import { EMPTY_MAP, makeDetail, makeLeg, makeParticipant } from "../test/trips";
+import { ACCESS, EMPTY_MAP, makeDetail, makeLeg, makeParticipant } from "../test/trips";
 
 const MAP = { path: "/api/v1/trips/map", body: EMPTY_MAP };
 const OTHER = { id: 2, display_name: "Synthetic Owner" };
@@ -53,7 +53,7 @@ const MY_LEG = makeLeg({
 const TRIP = makeDetail({
   is_owner: false,
   owner: OTHER,
-  access: { edit: false, delete: false, contribute: true, add_leg: "contribution" },
+  access: ACCESS.participant,
   participants: [
     makeParticipant(7, "Synthetic Member", { is_me: true, can_set_consent: true }),
     makeParticipant(8, "Synthetic Kid"),
@@ -145,6 +145,7 @@ test("notes: everyone reads them; the author edits and deletes their own", async
   await waitFor(() =>
     expect(lastBody(fetchMock, "POST", "/api/v1/trips/10/notes")).toEqual({
       body: "Synthetic: a new note",
+      public_consent: false,
     }),
   );
 
@@ -154,10 +155,13 @@ test("notes: everyone reads them; the author edits and deletes their own", async
   const edit = within(notes).getByRole("form", { name: "Edit note" });
   await user.clear(within(edit).getByLabelText("Note"));
   await user.type(within(edit).getByLabelText("Note"), "Synthetic: changed");
+  // The author decides whether their note may appear on a public page (§6.6).
+  await user.click(within(edit).getByLabelText("May appear on a public page of this trip"));
   await user.click(within(edit).getByRole("button", { name: "Save note" }));
   await waitFor(() =>
     expect(lastBody(fetchMock, "PATCH", "/api/v1/notes/51")).toEqual({
       body: "Synthetic: changed",
+      public_consent: true,
     }),
   );
   await user.click(
@@ -240,7 +244,7 @@ test("participants say which legs they were on and set their own public consent"
 test("someone who can't contribute gets no tag box, note button, own legs or leg switches", async () => {
   const readOnly = makeDetail({
     is_owner: false,
-    access: { edit: false, delete: false, contribute: false, add_leg: null },
+    access: ACCESS.other,
     legs: [CORE_LEG],
   });
   renderAt(

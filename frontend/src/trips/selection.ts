@@ -78,6 +78,15 @@ export function prune(state: Selection, ids: number[]): Selection {
   return { cursor, selected, anchor };
 }
 
+/** Deselect these trips (the bulk bar's "Leave them out"); the cursor stays where it is. */
+export function leaveOut(state: Selection, ids: number[]): Selection {
+  const out = new Set(ids);
+  const selected = state.selected.filter((id) => !out.has(id));
+  if (selected.length === state.selected.length) return state;
+  const anchor = state.anchor !== null && out.has(state.anchor) ? null : state.anchor;
+  return { ...state, selected, anchor };
+}
+
 /** The trips an action applies to: the selection, else the cursor's trip, else none. */
 export function targets(state: Selection): number[] {
   if (state.selected.length) return state.selected;

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import type { MediaOut, PhotoUploadOut } from "../api/generated";
 import { hasUnsavedInput } from "../auth/unsaved";
 import { lastBody, renderAt, requests } from "../test/render";
-import { EMPTY_MAP, makeDetail } from "../test/trips";
+import { ACCESS, EMPTY_MAP, makeDetail } from "../test/trips";
 import { photoPolling } from "../upload/chunkedUpload";
 import { takenLabel } from "./PhotosSection";
 
@@ -104,7 +104,7 @@ test("a participant sees no cover controls but deletes their own photo", async (
     MAP,
     trip({
       is_owner: false,
-      access: { edit: false, delete: false, contribute: true, add_leg: "contribution" },
+      access: ACCESS.participant,
     }),
     media([makePhoto()]),
     { method: "DELETE", path: "/api/v1/media/5", status: 204 },
@@ -121,7 +121,7 @@ test("a reader without contribution rights gets no add button", async () => {
     MAP,
     trip({
       is_owner: false,
-      access: { edit: false, delete: false, contribute: false, add_leg: null },
+      access: ACCESS.other,
     }),
     media([]),
   ]);

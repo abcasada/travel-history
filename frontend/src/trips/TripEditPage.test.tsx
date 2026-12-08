@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { useMapStore } from "../map/store";
 import { ME } from "../test/fetch";
 import { lastBody, renderAt, requests } from "../test/render";
-import { EMPTY_MAP, makeDetail, makeLeg, makeParticipant, makeStop } from "../test/trips";
+import { ACCESS, EMPTY_MAP, makeDetail, makeLeg, makeParticipant, makeStop } from "../test/trips";
 
 const COMMON = [
   { path: "/api/v1/trips/map", body: EMPTY_MAP },
@@ -429,7 +429,7 @@ test("a trip the caller can see but not edit says so", async () => {
     {
       path: "/api/v1/trips/10",
       body: makeDetail({
-        access: { edit: false, delete: false, contribute: true, add_leg: "contribution" },
+        access: ACCESS.participant,
       }),
     },
   ]);

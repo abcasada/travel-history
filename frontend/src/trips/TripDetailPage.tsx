@@ -16,6 +16,7 @@ import { tripFlagsUrl } from "../review/paths";
 import { Button, Section } from "../ui/form";
 import { MutationError, QueryState } from "../ui/QueryState";
 import { vehiclePaths } from "../vehicles/paths";
+import { readOnlyMessage } from "./access";
 import { useInvalidateTrip } from "./cache";
 import { airlineLabel } from "./inputs";
 import { MyLegToggle } from "./LegPeople";
@@ -132,7 +133,7 @@ function TripDetail({ trip }: { trip: TripDetailOut }) {
           {!trip.is_owner && ` · by ${trip.owner.display_name}`}
         </p>
         <TripTags trip={trip} />
-        {trip.needs_review && trip.is_owner && (
+        {trip.needs_review && trip.access.review_flags && (
           <p className="mt-2 rounded bg-amber-50 p-2 text-sm text-amber-900" role="status">
             Something this trip was imported from changed since you edited it.{" "}
             <Link to={tripFlagsUrl(trip.id)} className="font-medium underline">
@@ -141,6 +142,7 @@ function TripDetail({ trip }: { trip: TripDetailOut }) {
           </p>
         )}
         <MutationError error={remove.error} what="trip" />
+        <ReadOnlyNote trip={trip} />
       </header>
       {trip.notes && <p className="mb-4 whitespace-pre-wrap text-sm">{trip.notes}</p>}
       <WhoWent trip={trip} />
@@ -171,6 +173,17 @@ function TripDetail({ trip }: { trip: TripDetailOut }) {
   );
 }
 
+/** Why the page offers no "+ Note", "+ Photos", "+ My leg" or tag box (D-300). */
+function ReadOnlyNote({ trip }: { trip: TripDetailOut }) {
+  const message = readOnlyMessage(trip);
+  if (!message) return null;
+  return (
+    <p className="mt-2 rounded bg-slate-100 p-2 text-sm text-slate-700" role="note">
+      {message}
+    </p>
+  );
+}
+
 /** Who went. People are edited right here by whoever may edit the trip (the same editor as the
  * edit page), so a phone needs no trip to open the full editor for it (D-150). */
 function WhoWent({ trip }: { trip: TripDetailOut }) {
@@ -190,7 +203,7 @@ function WhoWent({ trip }: { trip: TripDetailOut }) {
     <Section
       title="Who went"
       actions={
-        trip.access.edit && (
+        trip.access.edit_people && (
           <Button onClick={() => setEditing(true)} aria-label="Edit who went">
             Edit
           </Button>
@@ -301,15 +314,15 @@ function LegRow({ leg, trip, onEdit }: { leg: LegOut; trip: TripDetailOut; onEdi
     .map((p) => p.person.display_name);
   // Core legs are changed on the edit page; contributed legs right here, by their author.
   const own = leg.is_contribution;
+  // Who added it, when it wasn't the trip's owner (a participant's own leg, or the Admin's).
+  const addedBy = leg.author.id !== trip.owner.id || leg.is_contribution;
   const flight = flightDetails(leg);
   return (
     <li className="rounded border px-3 py-2 text-sm">
       <div className="flex items-baseline justify-between gap-2">
         <span>
           <span className="font-medium">{label(MODE_LABELS, leg.mode)}</span> {from} → {to}
-          {leg.is_contribution && (
-            <span className="text-slate-500"> · added by {leg.author.display_name}</span>
-          )}
+          {addedBy && <span className="text-slate-500"> · added by {leg.author.display_name}</span>}
         </span>
         <span className="flex shrink-0 items-center gap-2 text-xs">
           <Link to={paths.legRoute(trip.id, leg.id)} className="text-blue-700 hover:underline">
