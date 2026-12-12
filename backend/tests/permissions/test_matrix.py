@@ -40,6 +40,7 @@ from travel.trips.models import (
     Tag,
     TrackContribution,
     Trip,
+    TripDuplicateDismissal,
     TripNote,
     TripParticipant,
     TripSheetLink,
@@ -187,6 +188,56 @@ def _trip_sheet_actions():
                 and updates(Trip, f.trips["family"].pk, title="edited")
             ),
             lambda f, u: policy.can_apply_sheet_version(u, f.trips["family"]),
+        ),
+    }
+
+
+def _merge_call(sql: str, params) -> bool:
+    with connection.cursor() as cursor:
+        cursor.execute(sql, params)
+        return cursor.fetchone()[0] is not None
+
+
+def _join_own_trip(f, a) -> bool:
+    """Make a trip of one's own (as the actor, under RLS) and join it into alice's family trip."""
+
+    def run():
+        own = Trip.objects.create(
+            owner_id=uid(f, a),
+            title="Synthetic own copy",
+            start_date=dt.date(2024, 5, 1),
+            end_date=dt.date(2024, 5, 2),
+            visibility="family",
+        )
+        return _merge_call("SELECT app.join_trip(%s, %s)", [f.trips["family"].pk, own.pk])
+
+    return _rolled_back(run)
+
+
+def _duplicate_actions():
+    """Item 34 (D-320): merging two of alice's trips, joining one's own trip into her family
+    trip (only bob is on it as a Member), and recording "not the same trip"."""
+    family, public = (lambda f: f.trips["family"]), (lambda f: f.trips["public"])
+    return {
+        "merge_alice_trips": (
+            lambda f, a: _rolled_back(
+                lambda: _merge_call("SELECT app.merge_trips(%s, %s)", [family(f).pk, public(f).pk])
+            ),
+            lambda f, u: policy.can_merge_trips(u, family(f), public(f)),
+        ),
+        "join_own_trip_into_family_trip": (
+            _join_own_trip,
+            lambda f, u: policy.can_join_into(u, family(f)),
+        ),
+        "dismiss_duplicate": (
+            lambda f, a: inserts(
+                lambda: TripDuplicateDismissal.objects.create(
+                    owner_id=uid(f, a),
+                    trip_a_id=min(family(f).pk, public(f).pk),
+                    trip_b_id=max(family(f).pk, public(f).pk),
+                )
+            ),
+            lambda f, u: policy.can_check_duplicates(u) and policy.can_view_trip(u, family(f)),
         ),
     }
 
@@ -868,6 +919,7 @@ ACTIONS = {
     **_trips_api_actions(),
     **_contribution_actions(),
     **_trip_sheet_actions(),
+    **_duplicate_actions(),
 }
 
 T, F = True, False
@@ -998,6 +1050,9 @@ MATRIX = {
     "reimport_other_users_trip":                (F, F, F, F, F, F, F),
     "edit_alice_sheet_content":                 (F, F, F, F, F, F, F),
     "apply_alice_sheet_version":                (F, T, F, F, F, F, F),
+    "merge_alice_trips":                        (T, T, F, F, F, F, F),
+    "join_own_trip_into_family_trip":           (F, F, T, F, F, F, F),
+    "dismiss_duplicate":                        (T, T, T, T, F, F, F),
 }  # fmt: skip
 
 CASES = [
