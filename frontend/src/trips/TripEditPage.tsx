@@ -4,6 +4,7 @@ import { type TripDetailOut, useGetTrip } from "../api/generated";
 import { useMe } from "../auth/AuthGate";
 import { useShortcuts } from "../platform/shortcuts";
 import { QueryState } from "../ui/QueryState";
+import { DuplicateOffers } from "./DuplicateOffers";
 import { LegsEditor } from "./LegsEditor";
 import { ParticipantsEditor } from "./ParticipantsEditor";
 import { paths } from "./paths";
@@ -66,6 +67,8 @@ function TripEditor({ trip }: { trip: TripDetailOut }) {
           Done
         </Link>
       </div>
+      {/* A new trip lands here: say at once if it looks like one already in the app (D-320). */}
+      <DuplicateOffers trip={trip} />
       {/* Remount on a trip change so the form starts from the saved values. */}
       <TripFieldsForm key={trip.id} trip={trip} onSaved={() => setSavedAt(new Date())} />
       {savedAt && (

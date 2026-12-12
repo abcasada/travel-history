@@ -6,21 +6,25 @@
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import {
+  getGetTripDuplicatesQueryKey,
   getGetTripMapQueryKey,
   getGetTripQueryKey,
   getListNotesQueryKey,
   getListTagsQueryKey,
+  getListTripDuplicatesQueryKey,
   getListTripMediaQueryKey,
   getListTripsQueryKey,
   getListTripTagsQueryKey,
 } from "../api/generated";
 
 export function invalidateTrip(client: QueryClient, tripId?: number) {
-  // Own tags' trip counts change with tagging, so the tag list is refreshed too.
+  // Own tags' trip counts change with tagging, so the tag list is refreshed too; new dates or
+  // people change which trips look like duplicates (D-320).
   const keys: readonly unknown[][] = [
     [...getListTripsQueryKey()],
     [...getGetTripMapQueryKey()],
     [...getListTagsQueryKey()],
+    [...getListTripDuplicatesQueryKey()],
   ];
   const all =
     tripId === undefined
@@ -31,6 +35,7 @@ export function invalidateTrip(client: QueryClient, tripId?: number) {
           [...getListTripTagsQueryKey(tripId)],
           [...getListNotesQueryKey(tripId)],
           [...getListTripMediaQueryKey(tripId)],
+          [...getGetTripDuplicatesQueryKey(tripId)],
         ];
   return Promise.all(all.map((queryKey) => client.invalidateQueries({ queryKey })));
 }
