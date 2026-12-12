@@ -17,6 +17,7 @@ from travel.routing.api import router as routing_router
 from travel.stats.api import router as stats_router
 from travel.tracking.api import router as tracking_router
 from travel.trips.api import router as trips_router
+from travel.trips.merge_api import router as trips_merge_router
 from travel.vehicles.api import router as vehicles_router
 
 
@@ -51,6 +52,8 @@ ratelimit.install(api)  # RateLimited raised in an endpoint -> 429 + Retry-After
 api.add_router("/", accounts_router)
 api.add_router("/", people_router)
 api.add_router("/", history_router)
+# Before the trips router: its `/trips/{trip_id}` would take `/trips/merge` and `/trips/duplicates`.
+api.add_router("/", trips_merge_router)
 api.add_router("/", trips_router)
 api.add_router("/", tracking_router)
 api.add_router("/", upload_tokens_router)

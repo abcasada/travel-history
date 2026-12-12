@@ -124,6 +124,12 @@ class TripAccessOut(Schema):
     set_cover: bool
     set_my_legs: bool = Field(description='"I was on this leg" for the caller\'s own person')
     review_flags: bool = Field(description="see and resolve this trip's review flags")
+    merge: bool = Field(
+        description="merge this trip with another of its owner's trips (item 34, D-320)"
+    )
+    join: bool = Field(
+        description="add one of the caller's own trips to this one, as their contributions"
+    )
     read_only: Literal["viewer", "not_on_trip"] | None = Field(
         description="why contribute is false: a Viewer, or not on the trip; null when it is true"
     )

@@ -613,6 +613,30 @@ class TripSheetLink(models.Model):
         return f"sheet key {self.key!r} -> trip {self.trip_id}"
 
 
+class TripDuplicateDismissal(models.Model):
+    """'Not the same trip': a pair of overlapping trips the duplicate check (D-320) stops
+    offering to this user. Per user, since each person decides about their own offers; the
+    pair is stored with the smaller trip id first. Goes with either trip."""
+
+    owner = models.ForeignKey(User, on_delete=models.DB_CASCADE, related_name="+")
+    trip_a = models.ForeignKey(Trip, on_delete=models.DB_CASCADE, related_name="+")
+    trip_b = models.ForeignKey(Trip, on_delete=models.DB_CASCADE, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["owner", "trip_a", "trip_b"], name="tripduplicatedismissal_unique"
+            ),
+            models.CheckConstraint(
+                condition=Q(trip_a__lt=models.F("trip_b")), name="tripduplicatedismissal_ordered"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.trip_a_id} and {self.trip_b_id} aren't the same trip for {self.owner_id}"
+
+
 class MapMatch(models.Model):
     """One attempt to match a drive leg to roads (routing.md §13.3, D-270). The match runs over
     the raw points of the leg's *points owner* (the trip owner for a core leg, the author for a

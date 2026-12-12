@@ -348,6 +348,58 @@ def can_set_public_consent(user, person: Person) -> bool:
     return manages_person(user, person)
 
 
+# Duplicate trips (item 34, D-320). Merging folds one trip of an owner into another of the same
+# owner; joining moves the caller's own trip into someone else's trip they are on, as their
+# contributions. Candidates are merged in the review queue instead (`can_review_candidate`).
+# SQL: `app.can_merge_trips`, `app.can_join_trip` (trips 0014).
+
+
+def can_check_duplicates(user) -> bool:
+    """The duplicate offers and their dismissals: only people who could act on them."""
+    return can_create(user)
+
+
+def can_merge_trip(user, trip: Trip, *, on_trip: bool | None = None) -> bool:
+    """This trip may take part in a merge by the caller: a confirmed trip whose core they may
+    edit (its owner, or the Admin on a trip they see; never a Viewer)."""
+    return trip.status == "confirmed" and can_edit_trip_core(user, trip, on_trip=on_trip)
+
+
+def can_merge_trips(user, survivor: Trip, other: Trip) -> bool:
+    """Two trips of the same owner, both of which the caller may edit (matrix row "Merge
+    duplicate trips": the Admin if they can edit both; a Member who owns them). Never two
+    owners' trips: that would take a trip from its owner without their say (D-17)."""
+    return (
+        survivor.pk != other.pk
+        and survivor.owner_id == other.owner_id
+        and can_merge_trip(user, survivor)
+        and can_merge_trip(user, other)
+    )
+
+
+def can_join_into(user, trip: Trip, *, on_trip: bool | None = None) -> bool:
+    """One of the caller's own trips may be joined into this one: someone else's confirmed trip
+    the caller may contribute to (they are on it)."""
+    return (
+        trip.status == "confirmed"
+        and trip.owner_id != user.pk
+        and can_contribute(user, trip, on_trip=on_trip)
+    )
+
+
+def can_join_trip(user, survivor: Trip, other: Trip) -> bool:
+    """Move `other`, the caller's own trip, into `survivor` as their contributions ("join
+    existing trip"). Only the owner gives up their trip; nothing goes onto a public trip from a
+    trip that wasn't public (D-109)."""
+    return (
+        survivor.pk != other.pk
+        and other.status == "confirmed"
+        and can_delete_trip(user, other)
+        and can_join_into(user, survivor)
+        and (survivor.visibility != Visibility.PUBLIC or other.visibility == Visibility.PUBLIC)
+    )
+
+
 def trip_access(user, trip: Trip, *, on_trip: bool | None = None) -> dict:
     """What the caller may do with one trip, for the UI to show exactly those controls (item 33,
     D-300): every flag is one of the rules above, so the client never re-implements them and the
@@ -371,6 +423,8 @@ def trip_access(user, trip: Trip, *, on_trip: bool | None = None) -> dict:
         "set_cover": edit and can_set_trip_cover(user, trip),
         "set_my_legs": can_set_own_leg_participation(user, trip, on_trip=on_trip),
         "review_flags": can_resolve_review_flag(user, trip),
+        "merge": can_merge_trip(user, trip, on_trip=on_trip),
+        "join": can_join_into(user, trip, on_trip=on_trip),
         "read_only": read_only,
     }
 

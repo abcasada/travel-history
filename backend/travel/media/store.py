@@ -59,6 +59,31 @@ def write_photo(trip_id: int, name: str, display: bytes, thumb: bytes) -> tuple[
     return paths
 
 
+def adopt(old_relative: str, new_relative: str) -> bool:
+    """Give a photo's file its new name in another trip's folder (merging or joining trips,
+    D-320): a hard link where the filesystem allows it, else a copy, made under a temporary
+    name and renamed into place. The old name goes with its trip's folder once the merge has
+    committed; if it rolls back, the new name is an unreferenced file the nightly sweep
+    deletes. A file that is already missing stays missing (False; the sweep reports its row)."""
+    old, new = resolve(old_relative), resolve(new_relative)
+    if old is None or new is None:
+        raise ValueError("a photo path outside the media root")
+    if old == new:
+        return True
+    if not old.is_file():
+        log.warning("photo file %s is missing; its row moves without it", old_relative)
+        return False
+    new.parent.mkdir(parents=True, exist_ok=True)
+    temporary = new.with_name(new.name + ".tmp")
+    temporary.unlink(missing_ok=True)
+    try:
+        os.link(old, temporary)
+    except OSError:
+        shutil.copy2(old, temporary)
+    temporary.rename(new)
+    return True
+
+
 def delete_files(*relative: str) -> None:
     for item in relative:
         path = resolve(item)
