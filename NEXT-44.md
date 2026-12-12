@@ -60,3 +60,11 @@ docs, `.gitignore`, THIRD_PARTY_NOTICES.md. No backend or frontend change.
   "peak anon" is the real figure.
 - Adam's steps: the release key (docs/android.md "Release signing"); installing the debug APK
   on his phone to try pairing.
+
+## Test results (2026-12-12, lane 2)
+
+- `./dev android test`: 48 passed (42 `:core`, 6 `:app`), with dependency verification on.
+- `./dev android build`: debug APK 18.8 MB; cold build 246 s, peak anon 1,992 MiB (cap 2,560).
+- `./dev android gradle :app:assembleRelease` (unsigned, R8): built, 335 s.
+- `./dev test-quick`: 4057 passed, 35 deselected (backend); 430 passed (frontend). `./dev lint`: clean.
+- pre-commit (gitleaks): no leaks on every commit.
