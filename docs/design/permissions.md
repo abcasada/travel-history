@@ -463,7 +463,9 @@ Notes:
     and as `travel_app`; the Admin can't merge two owners' trips; the functions refuse whoever
     the rule refuses; dismissals own-only), `tests/test_trip_merge.py` (integrity, the
     foreign-key catalog check, join), `tests/test_trip_duplicates.py` (the heuristic, visibility,
-    dismissals), `tests/permissions/test_trip_access.py` (`merge`, `join` per actor).
+    dismissals), `tests/permissions/test_trip_access.py` (`merge`, `join` per actor) and the
+    matrix rows `merge_alice_trips`, `join_own_trip_into_family_trip`, `dismiss_duplicate` (now
+    125 actions × 7 actors).
 
 ### 6.4 Row-level security policies
 
