@@ -1653,6 +1653,56 @@
         "title": "DrawnPiece",
         "type": "object"
       },
+      "DuplicateTripOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_owner": {
+            "title": "Is Owner",
+            "type": "boolean"
+          },
+          "owner": {
+            "$ref": "#/components/schemas/UserRef"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "visibility": {
+            "title": "Visibility",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "start_date",
+          "end_date",
+          "visibility",
+          "owner",
+          "is_owner",
+          "created_at"
+        ],
+        "title": "DuplicateTripOut",
+        "type": "object"
+      },
       "EditedRouteIn": {
         "properties": {
           "note": {
@@ -3095,6 +3145,26 @@
         "title": "IssueOut",
         "type": "object"
       },
+      "JoinIn": {
+        "properties": {
+          "from_trip_id": {
+            "description": "the caller's own trip, moved into this one",
+            "title": "From Trip Id",
+            "type": "integer"
+          },
+          "seen": {
+            "maxLength": 64,
+            "title": "Seen",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from_trip_id",
+          "seen"
+        ],
+        "title": "JoinIn",
+        "type": "object"
+      },
       "Kind": {
         "enum": [
           "google_timeline",
@@ -3920,6 +3990,27 @@
         "title": "LegPatchIn",
         "type": "object"
       },
+      "LegPeopleDroppedOut": {
+        "properties": {
+          "leg_id": {
+            "title": "Leg Id",
+            "type": "integer"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/PersonRef"
+            },
+            "title": "People",
+            "type": "array"
+          }
+        },
+        "required": [
+          "leg_id",
+          "people"
+        ],
+        "title": "LegPeopleDroppedOut",
+        "type": "object"
+      },
       "MapLegOut": {
         "properties": {
           "coordinates": {
@@ -4424,6 +4515,46 @@
         "title": "MediaPatchIn",
         "type": "object"
       },
+      "MergeAudienceOut": {
+        "properties": {
+          "other_gains": {
+            "items": {
+              "$ref": "#/components/schemas/UserRef"
+            },
+            "title": "Other Gains",
+            "type": "array"
+          },
+          "other_loses": {
+            "items": {
+              "$ref": "#/components/schemas/UserRef"
+            },
+            "title": "Other Loses",
+            "type": "array"
+          },
+          "survivor_gains": {
+            "items": {
+              "$ref": "#/components/schemas/UserRef"
+            },
+            "title": "Survivor Gains",
+            "type": "array"
+          },
+          "survivor_loses": {
+            "items": {
+              "$ref": "#/components/schemas/UserRef"
+            },
+            "title": "Survivor Loses",
+            "type": "array"
+          }
+        },
+        "required": [
+          "survivor_gains",
+          "survivor_loses",
+          "other_gains",
+          "other_loses"
+        ],
+        "title": "MergeAudienceOut",
+        "type": "object"
+      },
       "MergeIn": {
         "properties": {
           "ids": {
@@ -4441,6 +4572,476 @@
           "ids"
         ],
         "title": "MergeIn",
+        "type": "object"
+      },
+      "MergeLegOut": {
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/UserRef",
+            "description": "who the leg belongs to afterwards"
+          },
+          "becomes": {
+            "enum": [
+              "core",
+              "contribution"
+            ],
+            "title": "Becomes",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "route_versions": {
+            "description": "saved route versions; they move unchanged",
+            "title": "Route Versions",
+            "type": "integer"
+          },
+          "start_utc": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Utc"
+          }
+        },
+        "required": [
+          "id",
+          "mode",
+          "label",
+          "start_utc",
+          "author",
+          "becomes",
+          "route_versions"
+        ],
+        "title": "MergeLegOut",
+        "type": "object"
+      },
+      "MergeMovedOut": {
+        "properties": {
+          "legs": {
+            "title": "Legs",
+            "type": "integer"
+          },
+          "notes": {
+            "title": "Notes",
+            "type": "integer"
+          },
+          "participants": {
+            "title": "Participants",
+            "type": "integer"
+          },
+          "photo_uploads": {
+            "title": "Photo Uploads",
+            "type": "integer"
+          },
+          "photos": {
+            "title": "Photos",
+            "type": "integer"
+          },
+          "review_flags": {
+            "title": "Review Flags",
+            "type": "integer"
+          },
+          "stops": {
+            "title": "Stops",
+            "type": "integer"
+          },
+          "tags": {
+            "title": "Tags",
+            "type": "integer"
+          },
+          "tracks": {
+            "title": "Tracks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "legs",
+          "stops",
+          "notes",
+          "photos",
+          "tracks",
+          "tags",
+          "participants",
+          "review_flags",
+          "photo_uploads"
+        ],
+        "title": "MergeMovedOut",
+        "type": "object"
+      },
+      "MergePreviewIn": {
+        "properties": {
+          "other_id": {
+            "title": "Other Id",
+            "type": "integer"
+          },
+          "survivor_id": {
+            "title": "Survivor Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "survivor_id",
+          "other_id"
+        ],
+        "title": "MergePreviewIn",
+        "type": "object"
+      },
+      "MergePreviewOut": {
+        "description": "Exactly what a merge (one owner's two trips) or a join (one's own trip into someone\nelse's) will do, as the caller sees it; `seen` goes back with the request.",
+        "properties": {
+          "allowed": {
+            "title": "Allowed",
+            "type": "boolean"
+          },
+          "audience": {
+            "$ref": "#/components/schemas/MergeAudienceOut"
+          },
+          "can_swap": {
+            "description": "the other trip may be kept instead",
+            "title": "Can Swap",
+            "type": "boolean"
+          },
+          "duplicate_legs": {
+            "description": "[survivor leg, other leg] pairs that look like the same journey",
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Duplicate Legs",
+            "type": "array"
+          },
+          "frozen_authors": {
+            "description": "authors of moved contributions who won't be on the survivor (Q-16)",
+            "items": {
+              "$ref": "#/components/schemas/UserRef"
+            },
+            "title": "Frozen Authors",
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "merge",
+              "join"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "leg_people_dropped": {
+            "items": {
+              "$ref": "#/components/schemas/LegPeopleDroppedOut"
+            },
+            "title": "Leg People Dropped",
+            "type": "array"
+          },
+          "legs": {
+            "description": "the other trip's legs, in order",
+            "items": {
+              "$ref": "#/components/schemas/MergeLegOut"
+            },
+            "title": "Legs",
+            "type": "array"
+          },
+          "notes": {
+            "title": "Notes",
+            "type": "integer"
+          },
+          "other": {
+            "$ref": "#/components/schemas/MergeTripRef"
+          },
+          "people_added": {
+            "description": "merge: added to the survivor's people",
+            "items": {
+              "$ref": "#/components/schemas/PersonRef"
+            },
+            "title": "People Added",
+            "type": "array"
+          },
+          "people_not_carried": {
+            "description": "join: not on the survivor",
+            "items": {
+              "$ref": "#/components/schemas/PersonRef"
+            },
+            "title": "People Not Carried",
+            "type": "array"
+          },
+          "photos": {
+            "title": "Photos",
+            "type": "integer"
+          },
+          "refusal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "why not, in plain words, when not allowed",
+            "title": "Refusal"
+          },
+          "result": {
+            "$ref": "#/components/schemas/MergeResultTripOut"
+          },
+          "review_flags": {
+            "description": "open review flags on the other trip",
+            "title": "Review Flags",
+            "type": "integer"
+          },
+          "review_flags_fate": {
+            "enum": [
+              "moved",
+              "dropped"
+            ],
+            "title": "Review Flags Fate",
+            "type": "string"
+          },
+          "seen": {
+            "title": "Seen",
+            "type": "string"
+          },
+          "sheet_links": {
+            "description": "the caller's spreadsheet tabs linked to the other trip",
+            "title": "Sheet Links",
+            "type": "integer"
+          },
+          "sheet_links_fate": {
+            "enum": [
+              "moved",
+              "cleared"
+            ],
+            "title": "Sheet Links Fate",
+            "type": "string"
+          },
+          "stops_left_behind": {
+            "description": "join: the survivor's owner's",
+            "items": {
+              "$ref": "#/components/schemas/MergeStopOut"
+            },
+            "title": "Stops Left Behind",
+            "type": "array"
+          },
+          "stops_moved": {
+            "title": "Stops Moved",
+            "type": "integer"
+          },
+          "survivor": {
+            "$ref": "#/components/schemas/MergeTripRef"
+          },
+          "tags": {
+            "items": {
+              "$ref": "#/components/schemas/MergeTagOut"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "tags_already_there": {
+            "title": "Tags Already There",
+            "type": "integer"
+          },
+          "tracks": {
+            "title": "Tracks",
+            "type": "integer"
+          },
+          "trip_notes": {
+            "description": "the other trip's own notes: appended to the survivor's, or a note (join)",
+            "enum": [
+              "none",
+              "appended",
+              "note"
+            ],
+            "title": "Trip Notes",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "allowed",
+          "refusal",
+          "can_swap",
+          "survivor",
+          "other",
+          "result",
+          "legs",
+          "duplicate_legs",
+          "stops_moved",
+          "stops_left_behind",
+          "notes",
+          "trip_notes",
+          "photos",
+          "tracks",
+          "tags",
+          "tags_already_there",
+          "people_added",
+          "people_not_carried",
+          "leg_people_dropped",
+          "review_flags",
+          "review_flags_fate",
+          "sheet_links",
+          "sheet_links_fate",
+          "frozen_authors",
+          "audience",
+          "seen"
+        ],
+        "title": "MergePreviewOut",
+        "type": "object"
+      },
+      "MergeResultOut": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "merge",
+              "join"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "moved": {
+            "$ref": "#/components/schemas/MergeMovedOut"
+          },
+          "other_id": {
+            "title": "Other Id",
+            "type": "integer"
+          },
+          "survivor_id": {
+            "title": "Survivor Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "survivor_id",
+          "other_id",
+          "moved"
+        ],
+        "title": "MergeResultOut",
+        "type": "object"
+      },
+      "MergeResultTripOut": {
+        "properties": {
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "visibility": {
+            "title": "Visibility",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "start_date",
+          "end_date",
+          "visibility"
+        ],
+        "title": "MergeResultTripOut",
+        "type": "object"
+      },
+      "MergeStopOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "MergeStopOut",
+        "type": "object"
+      },
+      "MergeTagOut": {
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/UserRef"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "author"
+        ],
+        "title": "MergeTagOut",
+        "type": "object"
+      },
+      "MergeTripRef": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "owner": {
+            "$ref": "#/components/schemas/UserRef"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "visibility": {
+            "title": "Visibility",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "start_date",
+          "end_date",
+          "visibility",
+          "owner",
+          "created_at"
+        ],
+        "title": "MergeTripRef",
         "type": "object"
       },
       "ModeCountOut": {
@@ -8485,6 +9086,16 @@
             "title": "Edit Stops",
             "type": "boolean"
           },
+          "join": {
+            "description": "add one of the caller's own trips to this one, as their contributions",
+            "title": "Join",
+            "type": "boolean"
+          },
+          "merge": {
+            "description": "merge this trip with another of its owner's trips (item 34, D-320)",
+            "title": "Merge",
+            "type": "boolean"
+          },
           "read_only": {
             "anyOf": [
               {
@@ -8531,6 +9142,8 @@
           "set_cover",
           "set_my_legs",
           "review_flags",
+          "merge",
+          "join",
           "read_only"
         ],
         "title": "TripAccessOut",
@@ -8850,6 +9463,70 @@
           "stops"
         ],
         "title": "TripDetailOut",
+        "type": "object"
+      },
+      "TripDuplicateOut": {
+        "description": "A pair that looks like one trip: `trip` is the one the offer is shown on.",
+        "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "enum": [
+                  "merge",
+                  "join",
+                  "join_here"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "merge: one owner's trips, the caller may edit both; join: the caller may add `trip` (theirs) to `other`; join_here: the caller may add `other` (theirs) to `trip`; null: only someone else can act",
+            "title": "Action"
+          },
+          "earlier": {
+            "description": "`other` was made before `trip`",
+            "title": "Earlier",
+            "type": "boolean"
+          },
+          "other": {
+            "$ref": "#/components/schemas/DuplicateTripOut"
+          },
+          "overlap_days": {
+            "title": "Overlap Days",
+            "type": "integer"
+          },
+          "reason": {
+            "description": "people: they share people; owner: nobody listed on one, same owner",
+            "enum": [
+              "people",
+              "owner"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "shared_people": {
+            "items": {
+              "$ref": "#/components/schemas/PersonRef"
+            },
+            "title": "Shared People",
+            "type": "array"
+          },
+          "trip": {
+            "$ref": "#/components/schemas/DuplicateTripOut"
+          }
+        },
+        "required": [
+          "trip",
+          "other",
+          "overlap_days",
+          "reason",
+          "shared_people",
+          "action",
+          "earlier"
+        ],
+        "title": "TripDuplicateOut",
         "type": "object"
       },
       "TripFilterIn": {
@@ -9342,6 +10019,30 @@
           "truncated"
         ],
         "title": "TripMapOut",
+        "type": "object"
+      },
+      "TripMergeIn": {
+        "properties": {
+          "other_id": {
+            "title": "Other Id",
+            "type": "integer"
+          },
+          "seen": {
+            "maxLength": 64,
+            "title": "Seen",
+            "type": "string"
+          },
+          "survivor_id": {
+            "title": "Survivor Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "survivor_id",
+          "other_id",
+          "seen"
+        ],
+        "title": "TripMergeIn",
         "type": "object"
       },
       "TripOut": {
@@ -15669,6 +16370,41 @@
         ]
       }
     },
+    "/api/v1/trips/duplicates": {
+      "get": {
+        "description": "Every trip of the caller's that looks like another trip they can see (the review page's\n\"Possible duplicates\"), minus pairs they said aren't the same trip.",
+        "operationId": "listTripDuplicates",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TripDuplicateOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "List Duplicates",
+        "tags": [
+          "trips"
+        ]
+      }
+    },
     "/api/v1/trips/map": {
       "get": {
         "description": "The filtered trips' stops and legs for the map home (work-order item 20). A leg with a\ncurrent route is drawn from its simplified copy (zoom bucket 9, item 25); others are\nstraight lines between their end points (stop places, else airports). Trip vector tiles\nfrom `route_simplified` replace this later (docs/design/frontend-patterns.md \"Map layers\").",
@@ -15909,6 +16645,97 @@
         ]
       }
     },
+    "/api/v1/trips/merge": {
+      "post": {
+        "description": "Merge two trips of one owner: everything on `other_id` moves to `survivor_id`, which\nkeeps its id, and `other_id` is deleted. 409 when the trips changed since the preview.",
+        "operationId": "mergeTrips",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TripMergeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MergeResultOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Merge Trips",
+        "tags": [
+          "trips"
+        ]
+      }
+    },
+    "/api/v1/trips/merge/preview": {
+      "get": {
+        "description": "What merging (or joining) `other_id` into `survivor_id` would do. Read-only; answers for\nany two trips the caller can see, with `allowed` and, if not, `refusal`.",
+        "operationId": "previewTripMerge",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "survivor_id",
+            "required": true,
+            "schema": {
+              "title": "Survivor Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "other_id",
+            "required": true,
+            "schema": {
+              "title": "Other Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MergePreviewOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Preview Merge",
+        "tags": [
+          "trips"
+        ]
+      }
+    },
     "/api/v1/trips/sheet-template.xlsx": {
       "get": {
         "description": "The trip spreadsheet template (docs/trips/trip-template.xlsx, SYNTHETIC example tab;\ndocs/design/trip-sheet.md \u00a728).",
@@ -16105,6 +16932,145 @@
         "summary": "Set Trip Cover",
         "tags": [
           "photos"
+        ]
+      }
+    },
+    "/api/v1/trips/{trip_id}/duplicates": {
+      "get": {
+        "description": "Trips that look like this one (the trip page's offer).",
+        "operationId": "getTripDuplicates",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TripDuplicateOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Trip Duplicates",
+        "tags": [
+          "trips"
+        ]
+      }
+    },
+    "/api/v1/trips/{trip_id}/duplicates/{other_id}/dismiss": {
+      "post": {
+        "description": "'Not the same trip': this pair isn't offered to the caller again.",
+        "operationId": "dismissTripDuplicate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "other_id",
+            "required": true,
+            "schema": {
+              "title": "Other Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Dismiss Duplicate",
+        "tags": [
+          "trips"
+        ]
+      }
+    },
+    "/api/v1/trips/{trip_id}/join": {
+      "post": {
+        "description": "'Join existing trip': move the caller's own trip `from_trip_id` into this trip (someone\nelse's, which the caller is on) as their contributions; their trip is then deleted.",
+        "operationId": "joinTrip",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MergeResultOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Join Trip",
+        "tags": [
+          "trips"
         ]
       }
     },

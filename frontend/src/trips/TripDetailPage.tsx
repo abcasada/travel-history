@@ -18,6 +18,7 @@ import { MutationError, QueryState } from "../ui/QueryState";
 import { vehiclePaths } from "../vehicles/paths";
 import { readOnlyMessage } from "./access";
 import { useInvalidateTrip } from "./cache";
+import { DuplicateOffers } from "./DuplicateOffers";
 import { airlineLabel } from "./inputs";
 import { MyLegToggle } from "./LegPeople";
 import { LegForm } from "./LegsEditor";
@@ -120,6 +121,14 @@ function TripDetail({ trip }: { trip: TripDetailOut }) {
                 Edit
               </Link>
             )}
+            {(trip.access.merge || trip.access.join) && (
+              <Link
+                to={paths.merge(trip.id)}
+                className="rounded-md border px-3 py-1.5 text-sm hover:bg-slate-100"
+              >
+                Merge…
+              </Link>
+            )}
             {trip.access.delete && (
               <Button variant="danger" onClick={onDelete} disabled={remove.isPending}>
                 Delete
@@ -141,6 +150,7 @@ function TripDetail({ trip }: { trip: TripDetailOut }) {
             </Link>
           </p>
         )}
+        <DuplicateOffers trip={trip} />
         <MutationError error={remove.error} what="trip" />
         <ReadOnlyNote trip={trip} />
       </header>

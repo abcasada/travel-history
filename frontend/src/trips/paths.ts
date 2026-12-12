@@ -7,6 +7,9 @@ export const paths = {
   create: "/trips/new",
   trip: (tripId: number) => `/trips/${tripId}`,
   edit: (tripId: number) => `/trips/${tripId}/edit`,
+  /** Merge this trip with another, or add one to the other (item 34); `withId` preselects it. */
+  merge: (tripId: number, withId?: number) =>
+    `/trips/${tripId}/merge${withId ? `?with=${withId}` : ""}`,
   /** The leg's route view; the routing editor (items 25-26) mounts here. */
   legRoute: (tripId: number, legId: number) => `/trips/${tripId}/legs/${legId}/route`,
   tags: "/tags",

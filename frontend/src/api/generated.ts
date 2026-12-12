@@ -608,6 +608,25 @@ export interface DrawnPiece {
 }
 
 /**
+ * Another account as the family sees it (the directory, D-76).
+ */
+export interface UserRef {
+  display_name: string;
+  id: number;
+}
+
+export interface DuplicateTripOut {
+  created_at: string;
+  end_date: string;
+  id: number;
+  is_owner: boolean;
+  owner: UserRef;
+  start_date: string;
+  title: string;
+  visibility: string;
+}
+
+/**
  * Points start..end (inclusive) of the caller's cached proposal for these waypoints.
  */
 export interface ProposalPiece {
@@ -951,6 +970,13 @@ export interface ImportBatchOut {
   summary: ImportBatchOutSummary;
 }
 
+export interface JoinIn {
+  /** the caller's own trip, moved into this one */
+  from_trip_id: number;
+  /** @maxLength 64 */
+  seen: string;
+}
+
 export type Kind = typeof Kind[keyof typeof Kind];
 
 
@@ -1025,14 +1051,6 @@ export interface LegOrderIn {
      * @maxItems 1000
      */
   leg_ids: number[];
-}
-
-/**
- * Another account as the family sees it (the directory, D-76).
- */
-export interface UserRef {
-  display_name: string;
-  id: number;
 }
 
 export interface VehicleRef {
@@ -1118,6 +1136,16 @@ export interface LegPatchIn {
   time_precision?: DatePrecision | null;
   /** a vehicle the caller can see */
   vehicle_id?: number | null;
+}
+
+export interface PersonRef {
+  display_name: string;
+  id: number;
+}
+
+export interface LegPeopleDroppedOut {
+  leg_id: number;
+  people: PersonRef[];
 }
 
 export interface MapLegOut {
@@ -1237,6 +1265,13 @@ export interface MediaPatchIn {
   stop_id?: number | null;
 }
 
+export interface MergeAudienceOut {
+  other_gains: UserRef[];
+  other_loses: UserRef[];
+  survivor_gains: UserRef[];
+  survivor_loses: UserRef[];
+}
+
 export interface MergeIn {
   /**
      * two candidates to merge
@@ -1244,6 +1279,166 @@ export interface MergeIn {
      * @maxItems 2
      */
   ids: number[];
+}
+
+export type MergeLegOutBecomes = typeof MergeLegOutBecomes[keyof typeof MergeLegOutBecomes];
+
+
+export const MergeLegOutBecomes = {
+  core: 'core',
+  contribution: 'contribution',
+} as const;
+
+export interface MergeLegOut {
+  /** who the leg belongs to afterwards */
+  author: UserRef;
+  becomes: MergeLegOutBecomes;
+  id: number;
+  label: string;
+  mode: string;
+  /** saved route versions; they move unchanged */
+  route_versions: number;
+  start_utc: string | null;
+}
+
+export interface MergeMovedOut {
+  legs: number;
+  notes: number;
+  participants: number;
+  photo_uploads: number;
+  photos: number;
+  review_flags: number;
+  stops: number;
+  tags: number;
+  tracks: number;
+}
+
+export interface MergePreviewIn {
+  other_id: number;
+  survivor_id: number;
+}
+
+export type MergePreviewOutKind = typeof MergePreviewOutKind[keyof typeof MergePreviewOutKind];
+
+
+export const MergePreviewOutKind = {
+  merge: 'merge',
+  join: 'join',
+} as const;
+
+export type MergePreviewOutReviewFlagsFate = typeof MergePreviewOutReviewFlagsFate[keyof typeof MergePreviewOutReviewFlagsFate];
+
+
+export const MergePreviewOutReviewFlagsFate = {
+  moved: 'moved',
+  dropped: 'dropped',
+} as const;
+
+export type MergePreviewOutSheetLinksFate = typeof MergePreviewOutSheetLinksFate[keyof typeof MergePreviewOutSheetLinksFate];
+
+
+export const MergePreviewOutSheetLinksFate = {
+  moved: 'moved',
+  cleared: 'cleared',
+} as const;
+
+/**
+ * the other trip's own notes: appended to the survivor's, or a note (join)
+ */
+export type MergePreviewOutTripNotes = typeof MergePreviewOutTripNotes[keyof typeof MergePreviewOutTripNotes];
+
+
+export const MergePreviewOutTripNotes = {
+  none: 'none',
+  appended: 'appended',
+  note: 'note',
+} as const;
+
+export interface MergeTripRef {
+  created_at: string;
+  end_date: string;
+  id: number;
+  owner: UserRef;
+  start_date: string;
+  title: string;
+  visibility: string;
+}
+
+export interface MergeResultTripOut {
+  end_date: string;
+  start_date: string;
+  title: string;
+  visibility: string;
+}
+
+export interface MergeStopOut {
+  id: number;
+  name: string;
+}
+
+export interface MergeTagOut {
+  author: UserRef;
+  name: string;
+}
+
+/**
+ * Exactly what a merge (one owner's two trips) or a join (one's own trip into someone
+ * else's) will do, as the caller sees it; `seen` goes back with the request.
+ */
+export interface MergePreviewOut {
+  allowed: boolean;
+  audience: MergeAudienceOut;
+  /** the other trip may be kept instead */
+  can_swap: boolean;
+  /** [survivor leg, other leg] pairs that look like the same journey */
+  duplicate_legs: number[][];
+  /** authors of moved contributions who won't be on the survivor (Q-16) */
+  frozen_authors: UserRef[];
+  kind: MergePreviewOutKind;
+  leg_people_dropped: LegPeopleDroppedOut[];
+  /** the other trip's legs, in order */
+  legs: MergeLegOut[];
+  notes: number;
+  other: MergeTripRef;
+  /** merge: added to the survivor's people */
+  people_added: PersonRef[];
+  /** join: not on the survivor */
+  people_not_carried: PersonRef[];
+  photos: number;
+  /** why not, in plain words, when not allowed */
+  refusal: string | null;
+  result: MergeResultTripOut;
+  /** open review flags on the other trip */
+  review_flags: number;
+  review_flags_fate: MergePreviewOutReviewFlagsFate;
+  seen: string;
+  /** the caller's spreadsheet tabs linked to the other trip */
+  sheet_links: number;
+  sheet_links_fate: MergePreviewOutSheetLinksFate;
+  /** join: the survivor's owner's */
+  stops_left_behind: MergeStopOut[];
+  stops_moved: number;
+  survivor: MergeTripRef;
+  tags: MergeTagOut[];
+  tags_already_there: number;
+  tracks: number;
+  /** the other trip's own notes: appended to the survivor's, or a note (join) */
+  trip_notes: MergePreviewOutTripNotes;
+}
+
+export type MergeResultOutKind = typeof MergeResultOutKind[keyof typeof MergeResultOutKind];
+
+
+export const MergeResultOutKind = {
+  merge: 'merge',
+  join: 'join',
+} as const;
+
+export interface MergeResultOut {
+  kind: MergeResultOutKind;
+  moved: MergeMovedOut;
+  other_id: number;
+  survivor_id: number;
 }
 
 /**
@@ -1378,11 +1573,6 @@ export interface OwnershipReplaceIn {
 
 export interface ParticipantIn {
   person_id: number;
-}
-
-export interface PersonRef {
-  display_name: string;
-  id: number;
 }
 
 export interface ParticipantOut {
@@ -2192,6 +2382,10 @@ export interface TripAccessOut {
   /** add or remove people, and anyone's per-leg people */
   edit_people: boolean;
   edit_stops: boolean;
+  /** add one of the caller's own trips to this one, as their contributions */
+  join: boolean;
+  /** merge this trip with another of its owner's trips (item 34, D-320) */
+  merge: boolean;
   /** why contribute is false: a Viewer, or not on the trip; null when it is true */
   read_only: TripAccessOutReadOnly;
   reorder_legs: boolean;
@@ -2311,6 +2505,45 @@ export interface TripDetailOut {
 }
 
 /**
+ * merge: one owner's trips, the caller may edit both; join: the caller may add `trip` (theirs) to `other`; join_here: the caller may add `other` (theirs) to `trip`; null: only someone else can act
+ */
+export type TripDuplicateOutAction = typeof TripDuplicateOutAction[keyof typeof TripDuplicateOutAction] | null;
+
+
+export const TripDuplicateOutAction = {
+  merge: 'merge',
+  join: 'join',
+  join_here: 'join_here',
+} as const;
+
+/**
+ * people: they share people; owner: nobody listed on one, same owner
+ */
+export type TripDuplicateOutReason = typeof TripDuplicateOutReason[keyof typeof TripDuplicateOutReason];
+
+
+export const TripDuplicateOutReason = {
+  people: 'people',
+  owner: 'owner',
+} as const;
+
+/**
+ * A pair that looks like one trip: `trip` is the one the offer is shown on.
+ */
+export interface TripDuplicateOut {
+  /** merge: one owner's trips, the caller may edit both; join: the caller may add `trip` (theirs) to `other`; join_here: the caller may add `other` (theirs) to `trip`; null: only someone else can act */
+  action: TripDuplicateOutAction;
+  /** `other` was made before `trip` */
+  earlier: boolean;
+  other: DuplicateTripOut;
+  overlap_days: number;
+  /** people: they share people; owner: nobody listed on one, same owner */
+  reason: TripDuplicateOutReason;
+  shared_people: PersonRef[];
+  trip: DuplicateTripOut;
+}
+
+/**
  * Each list filter (repeat the parameter) matches any of its values; different filters
  * must all match.
  */
@@ -2395,6 +2628,13 @@ export interface TripMapOut {
   trips: MapTripOut[];
   /** more trips matched than MAP_TRIP_LIMIT; newest kept */
   truncated: boolean;
+}
+
+export interface TripMergeIn {
+  other_id: number;
+  /** @maxLength 64 */
+  seen: string;
+  survivor_id: number;
 }
 
 export interface TripOut {
@@ -2982,6 +3222,11 @@ mode?: TravelMode[] | null;
  * minLon,minLat,maxLon,maxLat (WGS84; minLon > maxLon crosses the antimeridian): a current route, airport or stop inside
  */
 bbox?: string | null;
+};
+
+export type PreviewTripMergeParams = {
+survivor_id: number;
+other_id: number;
 };
 
 export type MatchVehiclesParams = {
@@ -11996,6 +12241,109 @@ export const useBulkEditTrips = <TError = BulkRefusedOut,
       return useMutation(getBulkEditTripsMutationOptions(options), queryClient);
     }
 
+export const getListTripDuplicatesUrl = () => {
+
+
+
+
+  return `/api/v1/trips/duplicates`
+}
+
+/**
+ * Every trip of the caller's that looks like another trip they can see (the review page's
+ * "Possible duplicates"), minus pairs they said aren't the same trip.
+ * @summary List Duplicates
+ */
+export const listTripDuplicates = async ( options?: Parameters<typeof apiFetch>[1]): Promise<TripDuplicateOut[]> => {
+
+  return apiFetch<TripDuplicateOut[]>(getListTripDuplicatesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListTripDuplicatesQueryKey = () => {
+    return [
+    `/api/v1/trips/duplicates`
+    ] as const;
+    }
+
+
+export const getListTripDuplicatesQueryOptions = <TData = Awaited<ReturnType<typeof listTripDuplicates>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTripDuplicates>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListTripDuplicatesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listTripDuplicates>>> = ({ signal }) => listTripDuplicates({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listTripDuplicates>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListTripDuplicatesQueryResult = NonNullable<Awaited<ReturnType<typeof listTripDuplicates>>>
+export type ListTripDuplicatesQueryError = unknown
+
+
+export function useListTripDuplicates<TData = Awaited<ReturnType<typeof listTripDuplicates>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTripDuplicates>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listTripDuplicates>>,
+          TError,
+          Awaited<ReturnType<typeof listTripDuplicates>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListTripDuplicates<TData = Awaited<ReturnType<typeof listTripDuplicates>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTripDuplicates>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listTripDuplicates>>,
+          TError,
+          Awaited<ReturnType<typeof listTripDuplicates>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListTripDuplicates<TData = Awaited<ReturnType<typeof listTripDuplicates>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTripDuplicates>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Duplicates
+ */
+
+export function useListTripDuplicates<TData = Awaited<ReturnType<typeof listTripDuplicates>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTripDuplicates>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListTripDuplicatesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getGetTripMapUrl = (params?: GetTripMapParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -12104,6 +12452,206 @@ export function useGetTripMap<TData = Awaited<ReturnType<typeof getTripMap>>, TE
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetTripMapQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getMergeTripsUrl = () => {
+
+
+
+
+  return `/api/v1/trips/merge`
+}
+
+/**
+ * Merge two trips of one owner: everything on `other_id` moves to `survivor_id`, which
+ * keeps its id, and `other_id` is deleted. 409 when the trips changed since the preview.
+ * @summary Merge Trips
+ */
+export const mergeTrips = async (tripMergeIn: TripMergeIn, options?: Parameters<typeof apiFetch>[1]): Promise<MergeResultOut> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<MergeResultOut>(getMergeTripsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(tripMergeIn)
+  }
+);}
+
+
+
+
+
+export const getMergeTripsMutationKey = () => ['mergeTrips'] as const;
+
+export const getMergeTripsMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof mergeTrips>>, TError,MergeTripsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof mergeTrips>>, TError,MergeTripsMutationVariables, TContext> => {
+
+const mutationKey = getMergeTripsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof mergeTrips>>, MergeTripsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  mergeTrips(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MergeTripsMutationResult = NonNullable<Awaited<ReturnType<typeof mergeTrips>>>
+    export type MergeTripsMutationBody = TripMergeIn
+    export type MergeTripsMutationError = unknown
+    export type MergeTripsMutationVariables = {data: TripMergeIn}
+
+    /**
+ * @summary Merge Trips
+ */
+export const useMergeTrips = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof mergeTrips>>, TError,MergeTripsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof mergeTrips>>,
+        TError,
+        MergeTripsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getMergeTripsMutationOptions(options), queryClient);
+    }
+
+export const getPreviewTripMergeUrl = (params: PreviewTripMergeParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/trips/merge/preview?${stringifiedParams}` : `/api/v1/trips/merge/preview`
+}
+
+/**
+ * What merging (or joining) `other_id` into `survivor_id` would do. Read-only; answers for
+ * any two trips the caller can see, with `allowed` and, if not, `refusal`.
+ * @summary Preview Merge
+ */
+export const previewTripMerge = async (params: PreviewTripMergeParams, options?: Parameters<typeof apiFetch>[1]): Promise<MergePreviewOut> => {
+
+  return apiFetch<MergePreviewOut>(getPreviewTripMergeUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getPreviewTripMergeQueryKey = (params?: PreviewTripMergeParams,) => {
+    return [
+    `/api/v1/trips/merge/preview`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getPreviewTripMergeQueryOptions = <TData = Awaited<ReturnType<typeof previewTripMerge>>, TError = unknown>(params: PreviewTripMergeParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewTripMerge>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPreviewTripMergeQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof previewTripMerge>>> = ({ signal }) => previewTripMerge(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof previewTripMerge>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type PreviewTripMergeQueryResult = NonNullable<Awaited<ReturnType<typeof previewTripMerge>>>
+export type PreviewTripMergeQueryError = unknown
+
+
+export function usePreviewTripMerge<TData = Awaited<ReturnType<typeof previewTripMerge>>, TError = unknown>(
+ params: PreviewTripMergeParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewTripMerge>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof previewTripMerge>>,
+          TError,
+          Awaited<ReturnType<typeof previewTripMerge>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function usePreviewTripMerge<TData = Awaited<ReturnType<typeof previewTripMerge>>, TError = unknown>(
+ params: PreviewTripMergeParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewTripMerge>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof previewTripMerge>>,
+          TError,
+          Awaited<ReturnType<typeof previewTripMerge>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function usePreviewTripMerge<TData = Awaited<ReturnType<typeof previewTripMerge>>, TError = unknown>(
+ params: PreviewTripMergeParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewTripMerge>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Preview Merge
+ */
+
+export function usePreviewTripMerge<TData = Awaited<ReturnType<typeof previewTripMerge>>, TError = unknown>(
+ params: PreviewTripMergeParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewTripMerge>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getPreviewTripMergeQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -12575,6 +13123,276 @@ export const useSetTripCover = <TError = unknown,
         TContext
       > => {
       return useMutation(getSetTripCoverMutationOptions(options), queryClient);
+    }
+
+export const getGetTripDuplicatesUrl = (tripId: number,) => {
+
+
+
+
+  return `/api/v1/trips/${tripId}/duplicates`
+}
+
+/**
+ * Trips that look like this one (the trip page's offer).
+ * @summary Trip Duplicates
+ */
+export const getTripDuplicates = async (tripId: number, options?: Parameters<typeof apiFetch>[1]): Promise<TripDuplicateOut[]> => {
+
+  return apiFetch<TripDuplicateOut[]>(getGetTripDuplicatesUrl(tripId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetTripDuplicatesQueryKey = (tripId: number,) => {
+    return [
+    `/api/v1/trips/${tripId}/duplicates`
+    ] as const;
+    }
+
+
+export const getGetTripDuplicatesQueryOptions = <TData = Awaited<ReturnType<typeof getTripDuplicates>>, TError = unknown>(tripId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTripDuplicates>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTripDuplicatesQueryKey(tripId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTripDuplicates>>> = ({ signal }) => getTripDuplicates(tripId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: tripId !== null && tripId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTripDuplicates>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTripDuplicatesQueryResult = NonNullable<Awaited<ReturnType<typeof getTripDuplicates>>>
+export type GetTripDuplicatesQueryError = unknown
+
+
+export function useGetTripDuplicates<TData = Awaited<ReturnType<typeof getTripDuplicates>>, TError = unknown>(
+ tripId: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTripDuplicates>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTripDuplicates>>,
+          TError,
+          Awaited<ReturnType<typeof getTripDuplicates>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetTripDuplicates<TData = Awaited<ReturnType<typeof getTripDuplicates>>, TError = unknown>(
+ tripId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTripDuplicates>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTripDuplicates>>,
+          TError,
+          Awaited<ReturnType<typeof getTripDuplicates>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetTripDuplicates<TData = Awaited<ReturnType<typeof getTripDuplicates>>, TError = unknown>(
+ tripId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTripDuplicates>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Trip Duplicates
+ */
+
+export function useGetTripDuplicates<TData = Awaited<ReturnType<typeof getTripDuplicates>>, TError = unknown>(
+ tripId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTripDuplicates>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTripDuplicatesQueryOptions(tripId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getDismissTripDuplicateUrl = (tripId: number,
+    otherId: number,) => {
+
+
+
+
+  return `/api/v1/trips/${tripId}/duplicates/${otherId}/dismiss`
+}
+
+/**
+ * 'Not the same trip': this pair isn't offered to the caller again.
+ * @summary Dismiss Duplicate
+ */
+export const dismissTripDuplicate = async (tripId: number,
+    otherId: number, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDismissTripDuplicateUrl(tripId,otherId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getDismissTripDuplicateMutationKey = () => ['dismissTripDuplicate'] as const;
+
+export const getDismissTripDuplicateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof dismissTripDuplicate>>, TError,DismissTripDuplicateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof dismissTripDuplicate>>, TError,DismissTripDuplicateMutationVariables, TContext> => {
+
+const mutationKey = getDismissTripDuplicateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof dismissTripDuplicate>>, DismissTripDuplicateMutationVariables> = (props) => {
+          const {tripId,otherId} = props ?? {};
+
+          return  dismissTripDuplicate(tripId,otherId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DismissTripDuplicateMutationResult = NonNullable<Awaited<ReturnType<typeof dismissTripDuplicate>>>
+
+    export type DismissTripDuplicateMutationError = unknown
+    export type DismissTripDuplicateMutationVariables = {tripId: number;otherId: number}
+
+    /**
+ * @summary Dismiss Duplicate
+ */
+export const useDismissTripDuplicate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof dismissTripDuplicate>>, TError,DismissTripDuplicateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof dismissTripDuplicate>>,
+        TError,
+        DismissTripDuplicateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDismissTripDuplicateMutationOptions(options), queryClient);
+    }
+
+export const getJoinTripUrl = (tripId: number,) => {
+
+
+
+
+  return `/api/v1/trips/${tripId}/join`
+}
+
+/**
+ * 'Join existing trip': move the caller's own trip `from_trip_id` into this trip (someone
+ * else's, which the caller is on) as their contributions; their trip is then deleted.
+ * @summary Join Trip
+ */
+export const joinTrip = async (tripId: number,
+    joinIn: JoinIn, options?: Parameters<typeof apiFetch>[1]): Promise<MergeResultOut> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<MergeResultOut>(getJoinTripUrl(tripId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(joinIn)
+  }
+);}
+
+
+
+
+
+export const getJoinTripMutationKey = () => ['joinTrip'] as const;
+
+export const getJoinTripMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof joinTrip>>, TError,JoinTripMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof joinTrip>>, TError,JoinTripMutationVariables, TContext> => {
+
+const mutationKey = getJoinTripMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof joinTrip>>, JoinTripMutationVariables> = (props) => {
+          const {tripId,data} = props ?? {};
+
+          return  joinTrip(tripId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type JoinTripMutationResult = NonNullable<Awaited<ReturnType<typeof joinTrip>>>
+    export type JoinTripMutationBody = JoinIn
+    export type JoinTripMutationError = unknown
+    export type JoinTripMutationVariables = {tripId: number;data: JoinIn}
+
+    /**
+ * @summary Join Trip
+ */
+export const useJoinTrip = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof joinTrip>>, TError,JoinTripMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof joinTrip>>,
+        TError,
+        JoinTripMutationVariables,
+        TContext
+      > => {
+      return useMutation(getJoinTripMutationOptions(options), queryClient);
     }
 
 export const getListLegsUrl = (tripId: number,) => {

@@ -28,6 +28,7 @@ import { useDistanceUnit } from "../stats/units";
 import { BulkBar, type BulkPanel, useBulkChange } from "../trips/BulkBar";
 import { purposeKeys } from "../trips/bulk";
 import { invalidateTrip } from "../trips/cache";
+import { DuplicatesSection } from "../trips/DuplicateOffers";
 import { paths } from "../trips/paths";
 import { Button } from "../ui/form";
 import { MutationError, QueryState } from "../ui/QueryState";
@@ -108,6 +109,7 @@ function ReviewInner() {
       <DetectBar onQueued={() => setPollUntil(Date.now() + 120_000)} />
       <DetectionSettings onQueued={() => setPollUntil(Date.now() + 120_000)} />
       <FlagsSection />
+      <DuplicatesSection />
       {state.source && (
         <p className="mb-2 text-sm">
           Showing: {SOURCE_LABELS[state.source] ?? state.source}.{" "}

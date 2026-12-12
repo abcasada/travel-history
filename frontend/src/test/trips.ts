@@ -27,6 +27,8 @@ export const ACCESS = {
     set_cover: true,
     set_my_legs: true,
     review_flags: true,
+    merge: true,
+    join: false,
     read_only: null,
   },
   /** A Member on the trip. */
@@ -41,6 +43,8 @@ export const ACCESS = {
     set_cover: false,
     set_my_legs: true,
     review_flags: false,
+    merge: false,
+    join: true,
     read_only: null,
   },
   /** A Viewer, on the trip or not (or owning it: Viewers are read-only, D-300). */
@@ -55,6 +59,8 @@ export const ACCESS = {
     set_cover: false,
     set_my_legs: false,
     review_flags: false,
+    merge: false,
+    join: false,
     read_only: "viewer",
   },
   /** A Member of the family who wasn't on the trip. */
@@ -69,6 +75,8 @@ export const ACCESS = {
     set_cover: false,
     set_my_legs: false,
     review_flags: false,
+    merge: false,
+    join: false,
     read_only: "not_on_trip",
   },
   /** The Admin on someone else's trip they weren't on. */
@@ -83,6 +91,8 @@ export const ACCESS = {
     set_cover: true,
     set_my_legs: true,
     review_flags: false,
+    merge: true,
+    join: false,
     read_only: "not_on_trip",
   },
 } satisfies Record<string, TripAccessOut>;

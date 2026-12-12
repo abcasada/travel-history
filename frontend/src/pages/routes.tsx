@@ -9,6 +9,7 @@ import { PeoplePage } from "../people/PeoplePage";
 import { ReviewPage } from "../review/ReviewPage";
 import { LegRoutePage } from "../routing/LegRoutePage";
 import { StatsPage } from "../stats/StatsPage";
+import { MergePage } from "../trips/MergePage";
 import { PurposesPage } from "../trips/PurposesPage";
 import { TagsPage } from "../trips/TagsPage";
 import { TripDetailPage } from "../trips/TripDetailPage";
@@ -34,6 +35,7 @@ export function ListRoutes() {
       <Route path="trips/new" element={<TripNewPage />} />
       <Route path="trips/:tripId" element={<TripDetailPage />} />
       <Route path="trips/:tripId/edit" element={<TripEditPage />} />
+      <Route path="trips/:tripId/merge" element={<MergePage />} />
       <Route path="trips/:tripId/legs/:legId/route" element={<LegRoutePage />} />
       <Route path="tags" element={<TagsPage />} />
       <Route path="purposes" element={<PurposesPage />} />
