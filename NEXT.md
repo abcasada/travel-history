@@ -2,6 +2,12 @@
 
 Handoff note for the next session or subagent. Keep it short; overwrite, don't append history.
 
+## Autonomous run resumed (2026-12-12, orchestrator)
+
+- Adam: "continue orchestration in autonomous mode" (no end time given: work until out of unblocked work, then leave the end-of-run summary here). Check-in every 20 min resumes builders after usage limits.
+- In flight: 34 [X] lane 1 and 44 [H] lane 2, both resumed from their interrupted sessions. Full suite running on main (milestone run before new merges).
+- Next: 35, 36, 45 per docs/ROADMAP.md.
+
 ## Autonomous run ended (22:00 Tue 2026-12-08; summary for Adam)
 
 - **Merged (22 items, 2026-12-06 to 08):** 14a-1 boundaries, 21b trip page, 32a PWA, 11 flights, 43e unsaved-form hold, 12 coverage/bake-off, 30 mobile tabs, 14a-2 offline stop names, 15 home detection, 28 territory stats, 16 homes page, 29 distance/flight stats, 18 trip detection, 31 photos, 19 review queue, 22 detection settings + trip comparison, 23 vehicles, 43f flaky tests, 24 map matching (Kansas), 43g apply sheet version, 32b companion upload tokens, 33 roles/contributions. Full suite last run at the pause-A milestone (3017 + 292); quick suite green at every merge (last: 4081 + 439).
