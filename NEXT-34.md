@@ -25,4 +25,14 @@ Lane 1, branch `item/34`. Fold into NEXT.md at merge, then delete this file.
   `POST /trips/{id}/join`; `access.merge`, `access.join` flags.
 
 ## Progress
-- (nothing committed yet)
+- Done (committed): trips 0014 (dismissals + RLS + upload_token_scope; `app.can_merge_trips`,
+  `app.can_join_trip`, `app.lock_trips_for_merge`, `app.merge_trips`, `app.join_trip`),
+  `policy.can_merge_trips/can_join_trip/can_merge_trip/can_join_into/can_check_duplicates`,
+  `access.merge`/`access.join`, `travel/trips/duplicates.py`, `merge.py` (preview + apply,
+  catalog constants), `merge_api.py` (router registered *before* the trips router in
+  config/api.py: Ninja's `{trip_id}` matches any segment), `media.store.adopt`; tests
+  test_trip_merge.py (catalog, integrity, join), test_trip_duplicates.py,
+  permissions/test_trip_merge_api.py, test_trip_access flags; OpenAPI + client; UI: trip page
+  offers + "Merge…", `/trips/:id/merge` page, review page "Possible duplicates"; Vitest.
+- 0014 was amended once before merge (lock helper refuses non-mergers); only the lane DB had it.
+- Next: e2e step, docs, quick suite.
