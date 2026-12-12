@@ -67,6 +67,7 @@ docs, `.gitignore`, THIRD_PARTY_NOTICES.md. No backend or frontend change.
 ## Test results (2026-12-12, lane 2)
 
 - `./dev android test`: 48 passed (42 `:core`, 6 `:app`), with dependency verification on.
+- From empty Gradle caches (2026-12-12, after metadata regeneration): `./dev android build` 439 s, `./dev android test` 286 s (48 passed), both verified.
 - `./dev android build`: debug APK 18.8 MB; cold build 246 s, peak anon 1,992 MiB (cap 2,560).
 - `./dev android gradle :app:assembleRelease` (unsigned, R8): built, 335 s.
 - `./dev test-quick`: 4057 passed, 35 deselected (backend); 430 passed (frontend). `./dev lint`: clean.

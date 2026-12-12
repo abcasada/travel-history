@@ -210,11 +210,14 @@ page cache and reaches the cap on long builds without harm.
 | First build, Gradle heap 1536 MiB, parallel GC (downloads included) | 323 s | OOM-killed at the cap while dexing dependencies | — |
 | Debug APK, cold (build outputs, transforms and build cache cleared; downloads cached), heap 1280 MiB, serial GC | **246 s** | **1,992 MiB** | 4,352 MiB |
 | Unit tests (`./dev android test`, 48 tests, compiled before) | 103 s | 1,066 MiB | — |
+| Debug APK from an **empty** Gradle cache (downloads included; 2026-12-12) | 439 s | 2,236 MiB | — |
+| Unit tests from an empty cache | 286 s | 1,548 MiB | — |
+| `./dev android verify-deps` from an empty cache: debug + tests, then release (two runs) | 462 s + 302 s | 2,415 / 2,137 MiB | — |
 | Release APK (R8 minify + shrink, warm) | 335 s | not sampled; finished under the cap | — |
 
 - **Settings that fit** (android/gradle.properties): heap 1280 MiB, serial collector, metaspace
   448 MiB, code cache 160 MiB, one worker, Kotlin compiled in the Gradle JVM, no daemon left
-  behind. About 570 MiB of headroom under the cap on a cold debug build; a dependency that adds
+  behind. About 300 MiB of headroom under the cap on a debug build from an empty cache (writing the verification metadata takes most of the rest); a dependency that adds
   much to dexing needs a new measurement.
 - **The Gradle cache must be on disk.** A cache on tmpfs (the host's `/tmp`) is charged to the
   container as shmem: an empty one filled 900 MiB of the cap with downloads and the cap killed
