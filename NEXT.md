@@ -5,8 +5,10 @@ Handoff note for the next session or subagent. Keep it short; overwrite, don't a
 ## Autonomous run resumed (2026-12-12, orchestrator)
 
 - Adam: "continue orchestration in autonomous mode" (no end time given: work until out of unblocked work, then leave the end-of-run summary here). Check-in every 20 min resumes builders after usage limits.
-- In flight: 34 [X] lane 1 and 44 [H] lane 2, both resumed from their interrupted sessions. Full suite running on main (milestone run before new merges).
-- Next: 35, 36, 45 per docs/ROADMAP.md.
+- Merged: 44 (D-310; Android skeleton, `./dev android build|test`). Full suite on main green before it (4116 + 439).
+- In flight: 34 [X] lane 1 (resumed), 36 [X] lane 2 (request access; built behind a setting that defaults off in production).
+- Next: 43h after 34 (shares `trips`), 35, 44b, 45, 44c. D-301: [S]/[M] items run on Sonnet.
+- Adam's to-do page: https://claude.ai/artifact/4N9BpVQnBHexNz9Cojniw5 (read its answers only when he asks).
 
 ## Autonomous run ended (22:00 Tue 2026-12-08; summary for Adam)
 
