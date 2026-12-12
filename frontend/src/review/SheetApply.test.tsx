@@ -94,6 +94,7 @@ function routes(
     { path: "/api/v1/review/flags", body: [FLAG] },
     { path: "/api/v1/home-periods", body: [] },
     { path: "/api/v1/review/settings", body: SETTINGS },
+    { path: "/api/v1/trips/duplicates", body: [] },
     { path: "/api/v1/review/flags/8/sheet", body: review },
     { method: "POST", path: "/api/v1/review/flags/8/apply-sheet", ...apply },
     { method: "POST", path: "/api/v1/review/flags/8/resolve", body: APPLIED.flag },
