@@ -45,15 +45,22 @@ gradle_run() {
   [ "${1:-}" = -- ] && shift
   ensure_image
   mkdir -p "$cache/gradle" "$cache/user"
-  # memory.peak is the container cgroup's high-water mark (kernel >= 5.19).
+  # Memory report: memory.peak is the container cgroup's high-water mark including page cache
+  # (reclaimable, so it reaches the cap on long builds without harm); the sampled "anon" peak is
+  # what the processes really held, which is what squeezes the host.
   docker run --rm --init --user "$(id -u):$(id -g)" \
     --memory "$memory" --memory-swap "$memory" \
     -e HOME=/cache/user -e GRADLE_USER_HOME=/cache/gradle -e ANDROID_USER_HOME=/cache/user/.android \
     -e GRADLE_OPTS="-Xmx128m -Dorg.gradle.welcome=never" \
     -v "$REPO_ROOT/android:/src" -v "$cache:/cache" -w /src "${opts[@]}" "$tag" \
-    bash -c 'start=$SECONDS; status=0; gradle --no-daemon --console=plain "$@" || status=$?
-      peak=$(cat /sys/fs/cgroup/memory.peak 2>/dev/null || echo 0)
-      echo "android: $((SECONDS - start)) s, container peak memory $((peak / 1048576)) MiB (cap '"$memory"')"
+    bash -c 'start=$SECONDS; status=0
+      ( max=0; while :; do a=$(awk "/^anon /{print \$2}" /sys/fs/cgroup/memory.stat 2>/dev/null || echo 0)
+          [ "${a:-0}" -gt "$max" ] && max=$a && echo "$max" >/tmp/anon-peak; sleep 1; done ) &
+      sampler=$!
+      gradle --no-daemon --console=plain "$@" || status=$?
+      kill "$sampler" 2>/dev/null || true
+      peak=$(cat /sys/fs/cgroup/memory.peak 2>/dev/null || echo 0); anon=$(cat /tmp/anon-peak 2>/dev/null || echo 0)
+      echo "android: $((SECONDS - start)) s, peak anon memory $((anon / 1048576)) MiB, cgroup peak incl. cache $((peak / 1048576)) MiB (cap '"$memory"')"
       exit $status' gradle "$@"
 }
 
