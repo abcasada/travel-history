@@ -4,8 +4,8 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type {
-  MergePreviewOut,
   MeOut,
+  MergePreviewOut,
   TripAccessOut,
   TripDuplicateOut,
   TripOut,
@@ -32,7 +32,11 @@ function dupTrip(trip: TripOut) {
 }
 
 // Mine (10, made later) and my earlier copy of the same weekend (20).
-const MINE = makeTrip({ id: 10, title: "Synthetic lake weekend", created_at: "2024-05-04T10:00:00Z" });
+const MINE = makeTrip({
+  id: 10,
+  title: "Synthetic lake weekend",
+  created_at: "2024-05-04T10:00:00Z",
+});
 const EARLIER = makeTrip({
   id: 20,
   title: "Synthetic lake trip",
@@ -161,7 +165,9 @@ describe("the trip page's offer", () => {
       expect(requests(fetchMock)).toContain("POST /api/v1/trips/10/duplicates/20/dismiss"),
     );
     // The page's own action, for any other trip.
-    const links = screen.getAllByRole("link", { name: "Merge…" }).map((a) => a.getAttribute("href"));
+    const links = screen
+      .getAllByRole("link", { name: "Merge…" })
+      .map((a) => a.getAttribute("href"));
     expect(links).toContain("/trips/10/merge");
   });
 
@@ -224,9 +230,7 @@ describe("the merge page", () => {
       expect(within(section).getByText(text)).toBeTruthy();
     }
     fireEvent.click(within(section).getByRole("button", { name: "Merge" }));
-    await waitFor(() =>
-      expect(screen.getByTestId("location").textContent).toBe("/trips/20"),
-    );
+    await waitFor(() => expect(screen.getByTestId("location").textContent).toBe("/trips/20"));
     expect(lastBody(fetchMock, "POST", "/api/v1/trips/merge")).toEqual({
       survivor_id: 20,
       other_id: 10,
@@ -240,7 +244,9 @@ describe("the merge page", () => {
         ? preview({ survivor: ref(MINE), other: ref(EARLIER), seen: "seen-2" })
         : preview(),
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Keep “Synthetic lake weekend” instead" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Keep “Synthetic lake weekend” instead" }),
+    );
     await waitFor(() =>
       expect(requests(fetchMock)).toContain(
         "GET /api/v1/trips/merge/preview?survivor_id=10&other_id=20",
@@ -272,7 +278,9 @@ describe("the merge page", () => {
     expect(requests(fetchMock)).toContain(
       "GET /api/v1/trips/merge/preview?survivor_id=30&other_id=10",
     );
-    expect(within(section).getByText(/Synthetic Pier\. Your legs keep the place names/)).toBeTruthy();
+    expect(
+      within(section).getByText(/Synthetic Pier\. Your legs keep the place names/),
+    ).toBeTruthy();
     expect(within(section).getByText(/so not added: Synthetic Kid/)).toBeTruthy();
     expect(within(section).queryByRole("button", { name: /instead/ })).toBeNull();
     fireEvent.click(within(section).getByRole("button", { name: "Add my trip" }));
@@ -311,7 +319,9 @@ describe("the merge page", () => {
     ] as never);
     fireEvent.click(await screen.findByRole("button", { name: "Merge" }));
     expect(
-      await screen.findByText("The trips changed since this preview. Look again before confirming."),
+      await screen.findByText(
+        "The trips changed since this preview. Look again before confirming.",
+      ),
     ).toBeTruthy();
   });
 

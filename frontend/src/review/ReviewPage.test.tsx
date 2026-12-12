@@ -719,7 +719,9 @@ test("lists trips that look like another one, each with what the caller may do (
     start_date: "2024-05-01",
     end_date: "2024-05-03",
     visibility: "participants",
-    owner: mine ? { id: 1, display_name: "Synthetic Member" } : { id: 2, display_name: "Synthetic Owner" },
+    owner: mine
+      ? { id: 1, display_name: "Synthetic Member" }
+      : { id: 2, display_name: "Synthetic Owner" },
     is_owner: mine,
     created_at: `2024-05-0${id % 9}T10:00:00Z`,
   });
