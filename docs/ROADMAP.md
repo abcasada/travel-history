@@ -223,7 +223,7 @@ Tiers (D-301, 2026-12-12): [S] Sonnet medium (builder-medium), [M] Sonnet high (
     - Status: todo
 36. **[X] T33 core:** request access, the auth flows, and abuse protection.
     - Footprint: `accounts`, `core.web` (public routes, rate limits), `config` (Turnstile, email), backend templates (landing), fe:landing (?). Flags: api, migrations (?).
-    - Status: todo
+    - Status: in progress (2026-12-12, lane 2)
 37. **[H] The rest of T33.**
     - Footprint: `accounts` (push subscriptions, invites), fe:platform (notifications), fe:pwa (push in the service worker). Flags: api, migrations (?).
     - Status: todo
@@ -432,6 +432,9 @@ P1. **[H] Parallel readiness (Adam, 2026-11-23; D-98).** Runs alone, in the main
    - Footprint: `trips` (services, review flags), `history` (trip-sheet parsed tabs, read), fe:review (flag panel), fe:imports (?). Flags: api.
    - Status: done (2026-12-07; D-280; owner-only apply from /review flags)
 
+43h. **[M] Trip-sheet and e2e fixes** (added 2026-12-12 from NEXT's fix list; after 34, which shares `trips`): the sheet parser's false "arrives after leaving" warning on a round trip whose last leg returns to the first stop; e2e leaves a done trip-sheet batch, person "E2E Sheet Cousin" and tag "e2e" behind (extend `e2e_cleanup`); the go-live smoke test's expectations for Cloudflare's robots.txt and 404s.
+    - Footprint: `trips` (sheet parser), `history` (e2e_cleanup), scripts (smoke). Flags: none.
+    - Status: todo
 42a. **[X] Go-live hardening from 41a** (re-scoped 2026-11-24: 41a found no blockers, but these are cheap and should land before 40c-2 deploys; docs/review/2026-11-24-go-live.md).
    - F-1 CSP for the installed PWA (WhiteNoise serves before the CSP middleware); F-2 no 40 MB anonymous bodies (per-endpoint limits); F-3 removing travel-users ends sessions at next request or refresh, plus an owner-role deactivate command; F-6 refresh pinned base digests and re-run the CPU smoke test (no AVX); F-7 Ninja docs/schema off in production, `requests` errors in `OidcBearer` → no user; F-8 tunnel requests with a non-public Host → 404; F-9 scope `all` requires an https issuer and client credentials; F-10 `public` visibility refused (422) until T37; F-11 dev-copy pruning and `e2e_cleanup` cover e2e persons, the `e2e` tag and trip-sheet batches. Smoke checks for each where possible.
    - F-4 is checked in 40c-2 against the real token; F-5 is recorded in docs (40e); F-12 onward go to item 43.
@@ -445,7 +448,13 @@ P1. **[H] Parallel readiness (Adam, 2026-11-23; D-98).** Runs alone, in the main
     - Status: todo
 44. **[H] T39 session 1:** Android architecture plus a patterns doc.
     - Footprint: `android` (new top-level dir), docs/design (patterns doc). Flags: none. Can run beside items 33–39 once 32b is done.
-    - Status: in progress (2026-12-07, lane 2)
+    - Status: done (2026-12-12; D-310; `./dev android build|test`, debug APK from an empty cache; release key is Adam's step)
+    - **44b [H] Companion token scopes (NEXT-44 B1 + B2, added 2026-12-12):** `trips_read` scope with `GET /api/v1/companion/trips` (id, title, dates; trips the account may add photos to; capped) and `GET /api/v1/companion/session`; API + RLS tests, §6.3 matrix, companion-upload.md. Before 45's trip picker.
+      - Footprint: `accounts` (tokens), `trips` (companion list, read only), `core.policy` (?), docs. Flags: api, migrations.
+      - Status: todo
+    - **44c [H] Companion `imports` scope (NEXT-44 B3, added 2026-12-12):** Timeline uploads from the phone; RLS openings for the import tables in a new migration.
+      - Footprint: `accounts` (tokens), `history` (imports). Flags: api, migrations.
+      - Status: todo
 45. **[M] The rest of T39.**
     - Footprint: `android`. Flags: none.
     - Status: todo
@@ -649,3 +658,4 @@ Nature: mech = mechanical, mod = moderate, hard. Size is S/M/L/XL with approxima
 - 2026-12-07: item 32b done and verified in lane 2, merged (`./dev test-quick` 4057 + 430 passed in the main checkout; e2e green in the lane). D-290; accounts 0006, media 0005 applied in dev. Outside its brief it made `BrowserSession` skip the CSRF check when no session cookie is sent (bearer writes got 403): added to the delta review's list. Lane 2 takes 44 (34–36 overlap 33's trips/core.policy; 44 is android/ and docs only).
 - 2026-12-08: item 33 done and verified in lane 1, merged (`./dev test-quick` 4081 + 439 passed in the main checkout; e2e green in the lane). D-300: per-trip `access` block from `policy.trip_access`; found and closed a real gap (a Viewer who owns a trip could edit and delete it; trips 0013, matrix aligned). Lane 1 takes 34 [X].
 - 2026-12-08 22:17: autonomous run window ended (Adam: until 22:00 Tue). 34 [X] and 44 [H] were stopped by the usage limit at ~02:00 Tue (resets 23:40) and stay in progress: re-dispatch 34 fresh, 44 with the interruption rule. Summary at the top of NEXT.md.
+- 2026-12-12: run resumed (Adam: "continue orchestration in autonomous mode"); 34 and 44 resumed from their interrupted sessions. Full suite on main green (4116 + 439). D-301 (Adam): model and effort per item ([S]/[M] Sonnet, [H]/[X] Opus) with a step up after rework. Item 44 verified and merged (D-310): sent back once because a build from an empty Gradle cache failed dependency verification (5 BOM/parent POMs missing); fixed, `./dev android test` green in the main checkout, lint clean; no backend/frontend change, so the quick suite wasn't re-run (full suite just ran on its parent). Added 44b and 44c (companion token scopes, NEXT-44's B1–B3) and 43h (trip-sheet false warning, e2e leftovers, smoke expectations; after 34). 36 [X] to lane 2.
