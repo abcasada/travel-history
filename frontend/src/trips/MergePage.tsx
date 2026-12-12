@@ -4,7 +4,7 @@
  * who will see what, then confirm. The server decides what's allowed and refuses a preview
  * that no longer holds (409). */
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { errorKind } from "../api/errors";
 import {
@@ -26,11 +26,16 @@ import { label, MODE_LABELS, VISIBILITY_LABELS } from "./labels";
 import { paths } from "./paths";
 import { useTripId } from "./TripDetailPage";
 
+type Merged = { survivorId: number; otherId: number };
+
 export function MergePage() {
   const tripId = useTripId();
   const [params] = useSearchParams();
   const withId = Number(params.get("with"));
+  const [merged, setMerged] = useState<Merged | null>(null);
   if (tripId === 0) return <p className="p-4 text-sm text-red-700">This trip doesn't exist.</p>;
+  // Unmount the preview (it still reads the merged-away trip) before touching the cache.
+  if (merged) return <AfterMerge {...merged} />;
   return (
     <div className="p-4">
       <Link to={paths.trip(tripId)} className="text-sm text-blue-700 hover:underline">
@@ -38,11 +43,28 @@ export function MergePage() {
       </Link>
       <h2 className="mt-2 mb-3 text-lg font-semibold">Merge or add to another trip</h2>
       {Number.isInteger(withId) && withId > 0 && withId !== tripId ? (
-        <Pair tripId={tripId} otherId={withId} />
+        <Pair tripId={tripId} otherId={withId} onMerged={setMerged} />
       ) : (
         <PickOther tripId={tripId} />
       )}
     </div>
+  );
+}
+
+/** Once merged: the merged-away trip's cached queries are dropped (nothing on screen reads them
+ * any more, so nothing asks for a trip that no longer exists), then the survivor's page. */
+function AfterMerge({ survivorId, otherId }: Merged) {
+  const client = useQueryClient();
+  const navigate = useNavigate();
+  useEffect(() => {
+    forgetMerged(client, otherId);
+    navigate(paths.trip(survivorId), { replace: true });
+    void invalidateSurvivor(client, survivorId);
+  }, [client, navigate, survivorId, otherId]);
+  return (
+    <p className="p-4 text-sm" role="status">
+      Merged.
+    </p>
   );
 }
 
@@ -100,21 +122,37 @@ function PickOther({ tripId }: { tripId: number }) {
   );
 }
 
-function Pair({ tripId, otherId }: { tripId: number; otherId: number }) {
+function Pair({
+  tripId,
+  otherId,
+  onMerged,
+}: {
+  tripId: number;
+  otherId: number;
+  onMerged: (merged: Merged) => void;
+}) {
   const first = useGetTrip(tripId);
   const second = useGetTrip(otherId);
   return (
     <QueryState query={first} what="trip">
       {(a) => (
         <QueryState query={second} what="other trip">
-          {(b) => <Preview a={a} b={b} />}
+          {(b) => <Preview a={a} b={b} onMerged={onMerged} />}
         </QueryState>
       )}
     </QueryState>
   );
 }
 
-function Preview({ a, b }: { a: TripOut; b: TripOut }) {
+function Preview({
+  a,
+  b,
+  onMerged,
+}: {
+  a: TripOut;
+  b: TripOut;
+  onMerged: (merged: Merged) => void;
+}) {
   const [params, setParams] = useSearchParams();
   const swapped = params.get("keep") === "other";
   const [keep, drop] = defaultSurvivor(a, b);
@@ -129,7 +167,9 @@ function Preview({ a, b }: { a: TripOut; b: TripOut }) {
   };
   return (
     <QueryState query={preview} what="merge preview">
-      {(body) => <PreviewBody body={body} onSwap={body.can_swap ? swap : undefined} />}
+      {(body) => (
+        <PreviewBody body={body} onSwap={body.can_swap ? swap : undefined} onMerged={onMerged} />
+      )}
     </QueryState>
   );
 }
@@ -138,19 +178,22 @@ function names(list: { display_name: string }[]): string {
   return list.map((p) => p.display_name).join(", ");
 }
 
-function PreviewBody({ body, onSwap }: { body: MergePreviewOut; onSwap?: () => void }) {
+function PreviewBody({
+  body,
+  onSwap,
+  onMerged,
+}: {
+  body: MergePreviewOut;
+  onSwap?: () => void;
+  onMerged: (merged: Merged) => void;
+}) {
   const client = useQueryClient();
-  const navigate = useNavigate();
   const merge = useMergeTrips();
   const join = useJoinTrip();
   const mutation = body.kind === "merge" ? merge : join;
   const { survivor, other, result } = body;
   const isJoin = body.kind === "join";
-  const done = async () => {
-    forgetMerged(client, other.id);
-    navigate(paths.trip(survivor.id));
-    await invalidateSurvivor(client, survivor.id);
-  };
+  const done = () => onMerged({ survivorId: survivor.id, otherId: other.id });
   const onError = (error: unknown) => {
     if (errorKind(error) === "conflict") {
       void client.invalidateQueries({
