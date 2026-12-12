@@ -102,7 +102,9 @@ object under §6.2. "Participant" means a Member whose person participates in th
 | Access requests, allowlist, invites, roles | ✅ | ❌ | ❌ | ❌ | ❌ | submit request only |
 | Transfer offers | create/confirm | accept/decline own | — | — | — | ❌ |
 | Public profile | own | own | own | own | own | read if enabled |
-| Merge duplicate trips | if can edit both | if owner of the surviving trip | ❌ | ❌ | ❌ | ❌ |
+| Merge duplicate trips (two confirmed trips of **one owner**; everything moves to the survivor, the other is deleted; item 34, D-320) | if can edit both | if owner of both (survivor and other) | ❌ | ❌ | ❌ | ❌ |
+| Join an existing trip ("join existing trip": move one's own confirmed trip into someone else's confirmed trip one is on, as one's contributions; never into a public trip from a non-public one, D-109; item 34) | own trip into a trip they're on (vis + participant) | — (that's a merge) | ✅ own trip into this one | ❌ | ❌ | ❌ |
+| Possible duplicates: the offers (`GET /trips/duplicates`, `GET /trips/{id}/duplicates`) and "not the same trip" (own dismissals) | vis | vis | vis | vis | ❌ (403) | ❌ |
 
 Notes:
 - A *core* leg is one created by the owner or the Admin (`is_contribution = false`). A
@@ -433,6 +435,36 @@ Notes:
     policy and through the API, the Admin still editing, a Member owner still deleting a left
     contribution).
 
+- Duplicate trips (work-order item 34, D-320; data-model.md "Merging and joining trips"):
+  - **Merge** needs `policy.can_merge_trips(user, survivor, other)`: two confirmed trips of the
+    same owner, both of which the caller may edit (`can_merge_trip` = confirmed and
+    `can_edit_trip_core`): a Member who owns both, or the Admin on two trips they see. Two
+    owners' trips are never merged, not even by the Admin: that would take a trip from its owner
+    without their say (D-17). Candidates merge in the review queue (`can_review_candidate`).
+  - **Join** needs `policy.can_join_trip(user, survivor, other)`: the caller owns `other` (and may
+    delete it), may contribute to `survivor` (someone else's confirmed trip they're on;
+    `can_join_into`), and `survivor` isn't public unless `other` is (D-109). What moves becomes
+    the joiner's contributions; the survivor's people, itinerary and sharing stay its owner's,
+    so a join never adds anyone to the trip and never widens its audience.
+  - Consent: each note's and photo's own consent moves unchanged; a person on both trips keeps
+    the narrower participant consent; a merge gives the survivor the narrower visibility. The
+    preview lists who will newly see (or no longer see) each trip's content and whose moved
+    contributions will be frozen there (authors not on the survivor, Q-16).
+  - `access.merge` (`can_merge_trip`) and `access.join` (`can_join_into`) join the trip's
+    permissions block (D-300). `policy.can_check_duplicates` (Admin, Member) guards the offers.
+  - SQL (trips 0014): `app.can_merge_trips(s, o)` and `app.can_join_trip(s, o)` mirror the policy;
+    `app.merge_trips` / `app.join_trip` (SECURITY DEFINER) check them after locking both trips
+    (`app.lock_trips_for_merge`, which itself refuses callers who may do neither), refuse while
+    a transfer of either is pending, move rows in place and write the audit row
+    (`trip_merge` / `trip_join`). They run with the owner's rights because RLS rightly stops
+    even the trip owner from moving someone else's note or photo. `trips_tripduplicatedismissal`
+    is own-only (insert only for two trips the caller can see) and closed to upload tokens.
+  - Tests: `tests/permissions/test_trip_merge_api.py` (merge and join per actor through the API
+    and as `travel_app`; the Admin can't merge two owners' trips; the functions refuse whoever
+    the rule refuses; dismissals own-only), `tests/test_trip_merge.py` (integrity, the
+    foreign-key catalog check, join), `tests/test_trip_duplicates.py` (the heuristic, visibility,
+    dismissals), `tests/permissions/test_trip_access.py` (`merge`, `join` per actor).
+
 ### 6.4 Row-level security policies
 
 Every table with an owner/author column has RLS enabled. A test enumerates all tables in the
@@ -450,6 +482,8 @@ schema and fails if any user-owned table lacks RLS or a policy for each command.
 | `trip_participant` | view trip | core editor, and the person is visible to them | core editor; own `public_consent` via function; the person stays visible | core editor |
 | `leg_participant_override` | view trip | core editor, or a person I manage who may contribute; the person visible to me | same | same |
 | `trip_note`, `media`, `trip_tag`, `track_contribution` | view trip | contributor and `author = me` | `author = me` while they may contribute (trip photos; vehicle photos and avatars as before) | same, or the trip owner once the author left the trip (Q-16) |
+| `trips_tripduplicatedismissal` (item 34) | `owner = me AND app.is_family()` | `owner = me AND app.can_create()`, both trips visible | same | same |
+| trips merge functions (item 34, `trips` 0014; SECURITY DEFINER) | `app.can_merge_trips(s, o)`, `app.can_join_trip(s, o)`: true/false, the policy's rules | `app.merge_trips(s, o)`: `can_merge_trips`; moves the other trip's rows in place; audit row | `app.join_trip(s, o)`: `can_join_trip`; the joiner's contributions; audit row | `app.lock_trips_for_merge`: refuses callers who may do neither; pending transfers refuse |
 | `media_photoupload` (item 31) | `owner = me AND app.is_family()` | `owner = me AND app.can_contribute(trip)` | `owner = me` | `owner = me AND app.is_family()` |
 | `vehicle`, `vehicle_ownership` | `app.can_view_vehicle(v)` | any member | `app.can_manage_vehicle(v)` | managing user |
 | `vehicle_private` | managing user | managing user | managing user | managing user |

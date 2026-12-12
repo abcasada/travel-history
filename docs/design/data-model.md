@@ -79,6 +79,46 @@ erDiagram
 | `review_flag` | `trip` · `reason` enum(source_changed, overlap, flight_unmatched, …) · `details` jsonb · `created_at` · `resolved_at`, `resolved_by` |
 | `rejected_candidate` | `owner` · `fingerprint` · `time_range` · `rejected_at`. Rejected detections never resurface. |
 | `transfer_offer` | `from_user` · `to_user` · `kind` enum(trip, vehicle, home_period) · `object_id` · `status` enum(pending, accepted, declined) · `batch` uuid · timestamps |
+| `trip_duplicate_dismissal` | `owner` · `trip_a` · `trip_b` (`trip_a < trip_b`) · `created_at` · unique(owner, trip_a, trip_b). "Not the same trip": the duplicate check stops offering that pair to that user (item 34, D-320). Own-only RLS; goes with either trip. |
+
+#### Merging and joining trips (item 34, T35, D-320; `trips` migration 0014)
+
+The duplicate check (`travel/trips/duplicates.py`) finds confirmed trips the caller can see whose
+dates overlap by at least half of the shorter trip and that share at least half of the smaller
+trip's people (trip-level participants and people added to a leg), or, when either lists nobody,
+have the same owner. It only offers: the trip page and the review page list the pairs with what
+the caller may do, and the merge page previews the change before it happens.
+
+Both changes are one SECURITY DEFINER function each, which locks both trips, checks the caller
+(`app.can_merge_trips` / `app.can_join_trip`, the policy's rules), refuses while a transfer of
+either is pending, moves rows **in place** (their ids don't change, so whatever points at a leg,
+stop or photo keeps pointing at it), deletes the other trip and writes an `audit_log` row
+(`trip_merge` / `trip_join`) listing every moved id and the other trip's fields.
+`travel.trips.merge.TRIP_REFERENCES` (and `LEG_` / `STOP_REFERENCES`, `UNLINKED_TRIP_IDS`) says
+what happens to each reference; a test compares them with PostgreSQL's foreign keys, so a new
+table that points at a trip fails until it is accounted for.
+
+| Other trip's rows | Merge (one owner's two trips) | Join (the caller's trip into someone else's) |
+|---|---|---|
+| legs (with every route version, overrides, map-match attempts, flight links, photo links) | moved; numbered in time order when every leg has a start, else after the survivor's | moved after the survivor's legs as their author's own legs (`is_contribution`, scope author; the trip's own legs become the joiner's); people on a leg kept only if already on the survivor; stop links cleared, the place name kept as the label |
+| stops | moved | left behind (the itinerary is the survivor owner's) |
+| participants | moved unless already on the survivor (then the narrower public consent); only people the merger may see | not carried (listed in the preview) |
+| notes, tracks, photos, own tags | moved, authors kept; a tag the survivor has already is dropped; photos' files linked into the survivor's media folder before commit, the old folder deleted after | same; photos lose their stop; the trip's own notes become a note by the joiner |
+| review flags | moved; `needs_review` carries over | dropped with the trip |
+| trip-sheet links and parsed tabs | point at the survivor when they're its owner's, else cleared | cleared ("deleted in the app": later imports skip the tab, rule 7) |
+| detection evidence | moved if the survivor has none, else dropped and its fingerprint remembered as rejected | dropped, fingerprint remembered |
+| photo uploads in progress | repointed | repointed |
+| territory cache rows | deleted with the trip; the survivor owner's refresh is queued | same |
+| public snapshot (none before T37) | deleted | deleted |
+
+The survivor (by default the trip made first, phases.md 8.3; of two owners' trips, the one the
+caller doesn't own) keeps its id, title, purpose, sharing settings and cover (else the other's).
+A merge widens its dates to cover both, gives it the narrower visibility (nothing becomes more
+visible than it was), appends the other trip's notes, keeps `locked`/`needs_review` if either
+had them, becomes `merged` when the sources differ and counts as an in-app edit (rule 7). A join
+changes none of the survivor's own fields. Routes are never recomputed (rule 5): legs keep
+their versions and current route. A rolled-back merge leaves only unreferenced file links in the
+survivor's folder, which the nightly photo sweep deletes.
 
 ### 5.4 Vehicles
 

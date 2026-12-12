@@ -20,7 +20,9 @@ frontend/src/
                         HistoryLayers; MapPick (pick handler + view tracker); store.ts; geo.ts
   trips/                the catalog feature: paths.ts, filter.ts, labels.ts, cache.ts, pages,
                         editors (TripFieldsForm, ParticipantsEditor, StopsEditor, LegsEditor),
-                        inputs.tsx (PlaceInput, CitySearch, AirportSearch, ZonedTimeInput)
+                        inputs.tsx (PlaceInput, CitySearch, AirportSearch, ZonedTimeInput);
+                        duplicates (item 34): DuplicateOffers (trip page offers, /review's
+                        "Possible duplicates"), MergePage (/trips/:id/merge), duplicates.ts
   routing/              a leg's route view: LegRoutePage (list pane), LegRouteLayer (map) - the
                         slot for items 25-26
   imports/              trip spreadsheets (item 14c-2): ImportsPage (/imports), TripSheetPreviewPage
