@@ -21,7 +21,7 @@ apk=android/app/build/outputs/apk/debug/app-debug.apk
 usage() {
   cat <<'HELP'
 ./dev android build        debug APK (android/app/build/outputs/apk/debug/app-debug.apk),
-                           signed with the checkout's debug key (var/android/user/debug.keystore)
+                           signed with the checkout's debug key (var/android/user/.android/debug.keystore)
 ./dev android test         JVM unit tests (:core, :app); reports in android/*/build/reports/tests/
 ./dev android release      release APK signed with Adam's key (ANDROID_SIGNING_DIR, default
                            ~/apps/travel-history-prod/android-signing: release.jks + signing.properties)
