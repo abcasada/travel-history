@@ -34,6 +34,28 @@ carries the notice below in its header.
 > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 > SOFTWARE.
 
+## Android companion dependencies
+
+The companion app (`android/`, D-310) uses these libraries unmodified, through Gradle (versions in
+`android/gradle/libs.versions.toml`, checksums in `android/gradle/verification-metadata.xml`).
+No code from them is copied into this repository.
+
+Shipped in the APK:
+
+| Library | Licence |
+|---|---|
+| AndroidX (Core, Activity, Lifecycle, Compose UI, Foundation, Material 3, CameraX and their AndroidX dependencies) | Apache-2.0 |
+| Kotlin standard library, kotlinx.coroutines, kotlinx.serialization | Apache-2.0 |
+| OkHttp, Okio (Square) | Apache-2.0 |
+| ZXing core (QR decoding) | Apache-2.0 |
+| Guava listenablefuture / failureaccess, Dagger and javax/jakarta inject annotations, error-prone and j2objc annotations, JSR-305 annotations, AutoValue annotations, JSpecify, JetBrains annotations (transitive) | Apache-2.0 |
+| Checker Framework qualifiers (transitive) | MIT |
+
+Tests only, not shipped: JUnit 4 (EPL-1.0), Hamcrest (BSD-3-Clause), kotlin-test,
+kotlinx-coroutines-test and OkHttp MockWebServer (Apache-2.0). The build toolchain (Temurin
+JDK, Android SDK, Gradle, Android Gradle Plugin) runs in the build container and is not part of
+the repository or the APK.
+
 ## Data and services
 
 - Map data © OpenStreetMap contributors (ODbL 1.0).

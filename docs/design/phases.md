@@ -105,7 +105,13 @@ Status markers: ✅ done · 🔄 in progress · ⏳ not started · ⛔ blocked o
 | 8.5 Public | Snapshot builder, public renderer on `travel_public`, privacy zones, consent, leak tests, rate limits, profiles |
 | 8.6 Go-live checklist 🔄 2026-11-23 (item 40d, D-105: the go-live slice) | Written for Adam in docs/go-live.md: Authentik checks (group binding, strict redirect URIs, forced second factor, removing G-4's temporary URIs), adding a family member (`travel-users` → second factor → Member → `link_person`), tunnel routes (travel.* and trips.* to the production `web` on `localhost:8784`, the tracker path rule retired, `ingest` stays stopped), DNS, the scope flip (`TRAVEL_PUBLIC_SCOPE=all`; TLS-proxy, HSTS and `CF-Connecting-IP` already forced by compose.prod.yaml), rollback, what Cloudflare sees. `./dev golive-smoke`: `local` runs HEAD's production image with scope `all` against a throwaway DB on 127.0.0.1 (for 41a), a URL checks through Cloudflare (40e). Open (item 40): SMTP account + DNS, Turnstile keys, request access, public pages |
 
-### Phase 9 — Android companion ⏳ (against the mock OIDC provider until Authentik is live)
+### Phase 9 — Android companion 🔄 (pairs with per-device upload tokens, D-290; OIDC sign-in only if needed later)
+
+| Step | What |
+|---|---|
+| 9.1 Architecture and skeleton ✅ 2026-12-12 (item 44, D-310) | `android/`: `:core` (pairing links, Keystore-sealed pairing record, upload API client, resumable chunked uploader, queue and runner, QR decoding; JVM tests against a fake server) and `:app` (Compose pairing screen: QR scan, paste or opened link, confirm dialog, connection check, unpair). `./dev android build|test|release` in a pinned JDK + SDK container (2560 MiB cap; cold debug build 246 s, 1,992 MiB peak). Patterns in [android-patterns.md](android-patterns.md), build and signing in [docs/android.md](../android.md) |
+| 9.2 Uploads and share target (item 45) | UIDT job (API 34+) / WorkManager (26–33) running the queue, share target for photos with a private outbox copy, result notifications, upload list |
+| 9.3 Trip picker and Timeline uploads | Backend: `trips_read` and `imports` token scopes, a minimal trip list and a "who am I" endpoint (D-310 (7)); then the picker and Timeline sharing in the app |
 
 ### Phase 10 — Later ⏳
 

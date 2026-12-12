@@ -114,7 +114,7 @@ Frontend conventions: [docs/design/frontend-patterns.md](docs/design/frontend-pa
 - D-39 Reassigned/closed airport codes resolved by date
 - D-40 Road snapping with Valhalla map matching 🔒
 - D-41 Mode detection reimplemented from ideas, user-correctable
-- D-42 Android companion: AppAuth + UIDT/WorkManager uploads
+- D-42 Android companion: AppAuth + UIDT/WorkManager uploads (AppAuth deferred: upload tokens pair it, D-310)
 - D-43 No open-source license yet (superseded by D-80)
 - D-44 Postgres runs as uid 999; other containers as the host user
 - D-45 Table grants applied by one module after every migrate
@@ -208,6 +208,7 @@ Frontend conventions: [docs/design/frontend-patterns.md](docs/design/frontend-pa
 - D-290 Companion upload tokens (item 32b): per-device `upl_` token (hashed, shown once, revocable on /devices), accepted only on the five photo-upload endpoints for its own uploads; RLS gives token requests their own context with every other table closed (restrictive `upload_token_scope`); revoke stops in-flight uploads; `PhotoUpload.origin`; OIDC mapping (b), Timeline uploads and a trip list left for the companion's sign-in; bearer writes no longer hit the session CSRF check ([companion-upload.md](docs/companion-upload.md))
 - D-300 Roles and contributions (item 33): one permissions block per trip (`access` = `policy.trip_access`, in list and detail) drives every trip control; the page explains what it leaves out; the bulk bar names trips a change can't take ("Leave them out"); note and photo consent by their author; Viewers are read-only on trips they own too (trips 0013)
 - D-301 Model and effort per item: [X] Opus xhigh, [H] Opus high, [M] Sonnet high, [S] Sonnet medium, Haiku for trivial docs; one step up after rework, down after clean merges
+- D-310 Android companion skeleton (item 44): `android/` with `:core` (pairing, Keystore-sealed token, resumable chunked uploader, queue; JVM tests vs a fake server) and `:app` (Compose pairing: scan, paste or link, always confirmed); Kotlin 2.4 / AGP 9.5, min 26, target 36; `./dev android build|test|release` in a pinned container capped at 2560 MiB; trip picker via a `trips_read` token scope (backend item), not the OIDC client; release key is Adam's ([docs/android.md](docs/android.md))
 
 ## 25. Open questions (for Adam, answer whenever — nothing is blocked on these)
 

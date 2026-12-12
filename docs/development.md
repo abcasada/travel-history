@@ -84,3 +84,12 @@ other's output. Files inside the worktree (`e2e/out/`, `var/`) are already per l
 **Memory:** each lane's test DB plus test run costs roughly a gigabyte, and a full lane stack
 (with Vite and the mock OIDC server) more. When the host drops under about 2 GiB available
 (`free -m`), run one lane only (docs/ORCHESTRATION.md).
+
+## The Android companion
+
+`./dev android build` builds the debug APK and `./dev android test` runs the JVM tests, in a
+pinned JDK + Android SDK image (`android/docker/Dockerfile`, tagged by its hash, so lanes share
+it). Gradle's caches and the debug signing key live in the checkout's `var/android/` (about
+1 GB). The container is capped at 2560 MiB; check `free -m` before a build beside a lane's
+tests. Details, release signing and installing: [android.md](android.md); code patterns:
+[android-patterns.md](design/android-patterns.md).

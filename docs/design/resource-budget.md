@@ -198,6 +198,31 @@ samples):
   copied cache) takes about 4 min.
 
 
+### 21.11 Measured: the Android companion's build (2026-12-07, work-order item 44)
+
+`./dev android …` on the Xeon W3565, beside the main dev stack and lane 1, in one container
+capped at 2560 MiB without swap (D-310). "Peak anon" is sampled every second from the
+container's `memory.stat` (what the JVMs really held); the cgroup's own `memory.peak` also counts
+page cache and reaches the cap on long builds without harm.
+
+| Run | Time | Peak anon | Host `available` (min) |
+|---|---|---|---|
+| First build, Gradle heap 1536 MiB, parallel GC (downloads included) | 323 s | OOM-killed at the cap while dexing dependencies | — |
+| Debug APK, cold (build outputs, transforms and build cache cleared; downloads cached), heap 1280 MiB, serial GC | **246 s** | **1,992 MiB** | 4,352 MiB |
+| Unit tests (`./dev android test`, 48 tests, compiled before) | 103 s | 1,066 MiB | — |
+| Release APK (R8 minify + shrink, warm) | 335 s | not sampled; finished under the cap | — |
+
+- **Settings that fit** (android/gradle.properties): heap 1280 MiB, serial collector, metaspace
+  448 MiB, code cache 160 MiB, one worker, Kotlin compiled in the Gradle JVM, no daemon left
+  behind. About 570 MiB of headroom under the cap on a cold debug build; a dependency that adds
+  much to dexing needs a new measurement.
+- **Disk:** the image is 646 MB of content (1.8 GB unpacked); `var/android/` (Gradle cache and
+  debug key) about 1.1 GB per checkout; the debug APK 18.8 MB.
+- **CPU:** every native tool (aapt2 from Google's Maven, zipalign, the JDK) runs on the non-AVX
+  Xeon.
+- Keep 2 GiB available on the host: with a lane's tests and the main stack running, a cold
+  Android build still left 4.3 GiB.
+
 ### 21.10 Measured: map matching (2026-12-07, work-order item 24)
 
 On the Xeon W3565 against the shared Kansas Valhalla (3.9.1, Meili cache at its default), one
