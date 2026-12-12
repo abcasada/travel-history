@@ -4,15 +4,18 @@ If my message mentions autonomous mode or docs/autonomous-run.md, read that file
 
 ## Planning principles
 - **About me:**
-  - I use Opus only, and I prefer lower effort on Opus over a weaker model.
+  - Pick the cheapest model and effort that does the job without rework (Adam, 2026-12-12; replaces "Opus only"). Sonnet, or Haiku for trivial work, is fine for low-risk items.
   - I have a Max plan (2026-11-23): favor speed through parallel lanes over conserving usage, but never at the price of likely rework.
   - Keep messages to me short and frank, because I usually read them on my phone through Remote Control.
   - Batch your questions, each with a recommended default.
-- **Effort rules for any new or re-planned item:**
-  - **xhigh:** the core of anything involving security, privacy, auth, public exposure, or data integrity; final reviews; hard re-planning.
-  - **high:** new algorithms, tricky UI, the first implementation of a new pattern, permission or RLS work beyond an established pattern, risky ops work.
-  - **medium:** settled designs that follow existing patterns; data loaders; docs; CRUD; polish; fixes with a known cause.
-  - **Never** low (except trivial doc edits) and never max.
+- **Model and effort rules for any new or re-planned item** (the tag sets both; dispatch the `builder-<effort>` agent with the `model` and `effort` overrides):
+  - **[X] Opus xhigh:** the core of anything involving security, privacy, auth, public exposure, or data integrity; final reviews; hard re-planning. The reviewer and planner stay Opus xhigh.
+  - **[H] Opus high:** new algorithms, tricky UI, the first implementation of a new pattern, permission or RLS work beyond an established pattern, risky ops work.
+  - **[M] Sonnet high:** settled designs that follow existing patterns; data loaders; CRUD; polish; Android work that follows the patterns doc; fixes with a known cause that touch code.
+  - **[S] Sonnet medium:** docs-only items, test-only fixes with a known cause, config and other mechanical changes.
+  - **Haiku:** only trivial doc edits or read-only lookups, never code that touches permissions, migrations or real data.
+  - **Never** low effort (except trivial doc edits) and never max.
+  - **Adjust on rework:** when verification sends an item back for a real defect (not a flake or a rebase), or a builder escalates, the next items of that kind go one step up (Sonnet medium → Sonnet high → Opus high → Opus xhigh). When several items in a row at one step merge clean on the first verification, try the next similar item one step down. Log each change in the ROADMAP changelog with the reason.
 - **Sizing:** an item is one milestone that fits comfortably within a single usage window. Split anything bigger.
 - **Ordering:**
   1. dependencies;
