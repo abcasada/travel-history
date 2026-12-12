@@ -21,7 +21,6 @@ import pytest
 from django.contrib.gis.geos import Point
 from django.db import connection
 from django.db.backends.postgresql.psycopg_any import DateTimeTZRange
-from django.utils import timezone
 
 from tests.factories import (
     LegFactory,
@@ -46,7 +45,6 @@ from travel.trips.models import (
     Place,
     RejectedCandidate,
     ReviewFlag,
-    Route,
     Stop,
     Tag,
     TrackContribution,
@@ -179,9 +177,7 @@ def world():
             time_range=DateTimeTZRange(_at(2, 0), _at(5, 0)), content_hash="h", source_hash="x",
             algorithm="trips-v2",
         )  # fmt: skip
-        w.upload = PhotoUpload.objects.create(
-            owner=w.bob, trip=o, total_size=100, chunk_size=100
-        )
+        w.upload = PhotoUpload.objects.create(owner=w.bob, trip=o, total_size=100, chunk_size=100)
         for t in (s, o):
             t.refresh_from_db()
     return w
@@ -295,9 +291,8 @@ def test_merge_moves_everything_in_place(client, world, django_capture_on_commit
                 assert cursor.fetchone()[0] == 0, ref
         s = Trip.objects.get(pk=w.s.pk)
         # Legs keep their ids and every route version; time order across both trips.
-        assert list(Leg.objects.filter(trip=s).order_by("sequence").values_list("pk", flat=True)) == [
-            w.o_leg2.pk, w.s_leg.pk, w.o_leg.pk, w.bob_leg.pk,
-        ]  # fmt: skip
+        order = Leg.objects.filter(trip=s).order_by("sequence").values_list("pk", flat=True)
+        assert list(order) == [w.o_leg2.pk, w.s_leg.pk, w.o_leg.pk, w.bob_leg.pk]
         assert _route_rows(o_legs) == routes_before
         assert Leg.objects.get(pk=w.o_leg.pk).current_route.version == 2
         assert Leg.objects.get(pk=w.bob_leg.pk).is_contribution
@@ -328,7 +323,11 @@ def test_merge_moves_everything_in_place(client, world, django_capture_on_commit
         assert TripDetection.objects.get(trip=s).fingerprint == "f" * 64
         assert PhotoUpload.objects.get(pk=w.upload.pk).trip_id == s.pk
         # The survivor's own fields.
-        assert (s.title, s.start_date, s.end_date) == ("Synthetic coast", DAY, DAY + dt.timedelta(days=5))
+        assert (s.title, s.start_date, s.end_date) == (
+            "Synthetic coast",
+            DAY,
+            DAY + dt.timedelta(days=5),
+        )
         assert (s.visibility, s.cover_media_id, s.needs_review, s.source) == (
             "participants", w.bob_photo.pk, True, "merged",
         )  # fmt: skip

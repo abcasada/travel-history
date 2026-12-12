@@ -153,7 +153,7 @@ class MergePreviewIn(Schema):
     other_id: int
 
 
-class MergeIn(Schema):
+class TripMergeIn(Schema):
     survivor_id: int
     other_id: int
     seen: str = Field(max_length=64)
@@ -217,9 +217,7 @@ def _trip_out(user, trip: Trip, owners: dict[int, dict]) -> dict:
 
 def _matches_out(user, matches: list[duplicates.Match]) -> list[dict]:
     owners = _directory({t.owner_id for m in matches for t in (m.trip, m.other)})
-    people = {
-        p["id"]: p for p in merge._people_refs({p for m in matches for p in m.shared_people})
-    }
+    people = {p["id"]: p for p in merge._people_refs({p for m in matches for p in m.shared_people})}
     return [
         {
             "trip": _trip_out(user, m.trip, owners),
@@ -241,9 +239,7 @@ def _fail(error: TripError):
 # --- Endpoints ---------------------------------------------------------------------------------
 
 
-@router.get(
-    "/trips/duplicates", response=list[TripDuplicateOut], operation_id="listTripDuplicates"
-)
+@router.get("/trips/duplicates", response=list[TripDuplicateOut], operation_id="listTripDuplicates")
 def list_duplicates(request):
     """Every trip of the caller's that looks like another trip they can see (the review page's
     "Possible duplicates"), minus pairs they said aren't the same trip."""
@@ -251,9 +247,7 @@ def list_duplicates(request):
     return _matches_out(request.user, duplicates.for_user(request.user))
 
 
-@router.get(
-    "/trips/merge/preview", response=MergePreviewOut, operation_id="previewTripMerge"
-)
+@router.get("/trips/merge/preview", response=MergePreviewOut, operation_id="previewTripMerge")
 def preview_merge(request, params: Query[MergePreviewIn]):
     """What merging (or joining) `other_id` into `survivor_id` would do. Read-only; answers for
     any two trips the caller can see, with `allowed` and, if not, `refusal`."""
@@ -276,7 +270,7 @@ def _result(result: dict) -> dict:
 
 
 @router.post("/trips/merge", response=MergeResultOut, operation_id="mergeTrips")
-def merge_trips(request, payload: MergeIn):
+def merge_trips(request, payload: TripMergeIn):
     """Merge two trips of one owner: everything on `other_id` moves to `survivor_id`, which
     keeps its id, and `other_id` is deleted. 409 when the trips changed since the preview."""
     _family_only(request)

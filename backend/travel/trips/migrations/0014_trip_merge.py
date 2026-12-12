@@ -53,12 +53,17 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
 $$;
 
 -- Shared by both: refuse a trip with itself, lock both trips (rows and leg numbering), and
--- never while a transfer of either waits for an answer (item 35).
+-- never while a transfer of either waits for an answer (item 35). Like every `app` function it
+-- is callable by the app role, so it locks nothing for a caller who may neither merge nor join
+-- these trips; the caller checks its own rule again once the rows are locked.
 CREATE FUNCTION app.lock_trips_for_merge(s bigint, o bigint) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 BEGIN
   IF s IS NULL OR o IS NULL OR s = o THEN
     RAISE EXCEPTION 'a trip can''t be merged with itself' USING ERRCODE = 'check_violation';
+  END IF;
+  IF NOT (app.can_merge_trips(s, o) OR app.can_join_trip(s, o)) THEN
+    RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege';
   END IF;
   PERFORM 1 FROM trips_trip WHERE id IN (s, o) ORDER BY id FOR UPDATE;
   PERFORM pg_advisory_xact_lock(hashtextextended('trips_leg.sequence:' || least(s, o), 0));
@@ -69,7 +74,6 @@ BEGIN
       USING ERRCODE = 'object_in_use';
   END IF;
 END $$;
-REVOKE EXECUTE ON FUNCTION app.lock_trips_for_merge(bigint, bigint) FROM PUBLIC;
 
 CREATE FUNCTION app.merge_trips(s bigint, o bigint) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$

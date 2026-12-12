@@ -282,8 +282,12 @@ def preview(user, survivor: Trip, other: Trip) -> dict[str, Any]:
         [s for leg in s_legs + o_legs for s in (leg.origin_stop_id, leg.destination_stop_id) if s]
     )
     routes = Counter(Route.objects.filter(leg__in=o_legs).values_list("leg_id", flat=True))
-    s_trip_level = set(TripParticipant.objects.filter(trip=survivor).values_list("person_id", flat=True))
-    o_trip_level = set(TripParticipant.objects.filter(trip=other).values_list("person_id", flat=True))
+    s_trip_level = set(
+        TripParticipant.objects.filter(trip=survivor).values_list("person_id", flat=True)
+    )
+    o_trip_level = set(
+        TripParticipant.objects.filter(trip=other).values_list("person_id", flat=True)
+    )
     s_people, o_people = _trip_people(survivor), _trip_people(other)
 
     notes = list(TripNote.objects.filter(trip=other).values_list("author_id", flat=True))
@@ -294,7 +298,9 @@ def preview(user, survivor: Trip, other: Trip) -> dict[str, Any]:
     flags = ReviewFlag.objects.filter(trip=other, resolved_at__isnull=True).count()
     links = TripSheetLink.objects.filter(trip=other).count()  # the caller's own only (RLS)
 
-    new_author = {leg.pk: (leg.author_id if leg.is_contribution or not is_join else user.pk) for leg in o_legs}
+    new_author = {
+        leg.pk: (leg.author_id if leg.is_contribution or not is_join else user.pk) for leg in o_legs
+    }
     leg_people_dropped = []
     if is_join:
         from .services import author_people
@@ -333,7 +339,9 @@ def preview(user, survivor: Trip, other: Trip) -> dict[str, Any]:
     everyone = _names(before_s | before_o | after | set(frozen))
 
     def refs(ids) -> list[dict]:
-        return sorted((everyone[i] for i in ids), key=lambda u: (u["display_name"].lower(), u["id"]))
+        return sorted(
+            (everyone[i] for i in ids), key=lambda u: (u["display_name"].lower(), u["id"])
+        )
 
     body: dict[str, Any] = {
         "kind": kind,
@@ -368,8 +376,11 @@ def preview(user, survivor: Trip, other: Trip) -> dict[str, Any]:
             else []
         ),
         "notes": len(notes) + (1 if is_join and other.notes.strip() else 0),
-        "trip_notes": "note" if is_join and other.notes.strip() else (
-            "appended" if not is_join and other.notes.strip() and other.notes != survivor.notes
+        "trip_notes": "note"
+        if is_join and other.notes.strip()
+        else (
+            "appended"
+            if not is_join and other.notes.strip() and other.notes != survivor.notes
             else "none"
         ),
         "photos": len(photos),
@@ -441,7 +452,7 @@ def apply(user, kind: str, survivor: Trip, other: Trip, seen: str) -> dict[str, 
             raise TripError(409, "the trips changed since the preview; look again")
         try:
             with transaction.atomic(), connection.cursor() as cursor:
-                cursor.execute(f"SELECT {function}(%s, %s)", [survivor.pk, other.pk])  # noqa: S608 - fixed names
+                cursor.execute(f"SELECT {function}(%s, %s)", [survivor.pk, other.pk])
                 result = cursor.fetchone()[0]
         except DatabaseError as error:
             state = getattr(error.__cause__, "sqlstate", "")
