@@ -236,6 +236,10 @@ describe("the merge page", () => {
       other_id: 10,
       seen: "seen-1",
     });
+    // The merged-away trip is gone: nothing asks for it again.
+    const sent = requests(fetchMock);
+    const after = sent.slice(sent.indexOf("POST /api/v1/trips/merge") + 1);
+    expect(after.filter((r) => r.startsWith("GET /api/v1/trips/10"))).toEqual([]);
   });
 
   it("can keep the other trip instead", async () => {

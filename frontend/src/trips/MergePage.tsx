@@ -21,7 +21,7 @@ import {
 import { formatDateRange, formatInZone } from "../lib/time";
 import { Button, inputClass } from "../ui/form";
 import { MutationError, QueryState } from "../ui/QueryState";
-import { defaultSurvivor, invalidateMerged, whyLine } from "./duplicates";
+import { defaultSurvivor, forgetMerged, invalidateSurvivor, whyLine } from "./duplicates";
 import { label, MODE_LABELS, VISIBILITY_LABELS } from "./labels";
 import { paths } from "./paths";
 import { useTripId } from "./TripDetailPage";
@@ -147,8 +147,9 @@ function PreviewBody({ body, onSwap }: { body: MergePreviewOut; onSwap?: () => v
   const { survivor, other, result } = body;
   const isJoin = body.kind === "join";
   const done = async () => {
-    await invalidateMerged(client, survivor.id, other.id);
+    forgetMerged(client, other.id);
     navigate(paths.trip(survivor.id));
+    await invalidateSurvivor(client, survivor.id);
   };
   const onError = (error: unknown) => {
     if (errorKind(error) === "conflict") {

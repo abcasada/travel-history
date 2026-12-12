@@ -873,6 +873,42 @@ try {
   await adminApi("DELETE", `/api/v1/trips/${shared.id}`).catch((e) => log.push(String(e)));
   await adminContext.close();
 }
+// Duplicates (item 34, D-320): two overlapping SYNTHETIC trips of dev-member's. The later one's
+// page offers to merge it with the earlier one; the merge page previews it (the earlier one
+// stays, phases.md 8.3) and merges; the survivor then has the other's leg and the other trip is
+// gone. Both are deleted at the end (whichever still exists).
+const dupTitle = `E2E duplicate ${Date.now()}`;
+const dupFirst = await api("POST", "/api/v1/trips", { title: `${dupTitle} first`, start_date: "1999-08-01", end_date: "1999-08-04" });
+const dupSecond = await api("POST", "/api/v1/trips", { title: `${dupTitle} second`, start_date: "1999-08-02", end_date: "1999-08-04" });
+try {
+  await api("POST", `/api/v1/trips/${dupSecond.id}/legs`, {
+    mode: "drive",
+    origin_label: "E2E Dup Start",
+    destination_label: "E2E Dup End",
+  });
+  await page.goto(`${base}/app/trips/${dupSecond.id}`);
+  await page.getByRole("heading", { name: `${dupTitle} second` }).waitFor({ timeout: 20000 });
+  const offer = page.getByRole("listitem", { name: `Looks like ${dupTitle} first` });
+  await offer.waitFor({ timeout: 20000 });
+  await offer.getByRole("link", { name: "Merge…" }).click();
+  const plan = page.getByRole("region", { name: "What will happen" });
+  await plan.waitFor({ timeout: 20000 });
+  await plan.getByText(/1 leg with their saved routes/).waitFor();
+  await page.screenshot({ path: "out/merge-preview.png" });
+  await plan.getByRole("button", { name: "Merge", exact: true }).click();
+  await page.waitForURL(new RegExp(`/trips/${dupFirst.id}$`), { timeout: 20000 });
+  await page.getByRole("heading", { name: `${dupTitle} first` }).waitFor();
+  await page.getByText(/E2E Dup Start\s+→\s+E2E Dup End/).waitFor();
+  await page.screenshot({ path: "out/merged-trip.png" });
+  const gone = await page.request.fetch(`${base}/api/v1/trips/${dupSecond.id}`);
+  if (gone.status() !== 404) throw new Error(`the merged-away trip answers ${gone.status()}`);
+  const survivor = await api("GET", `/api/v1/trips/${dupFirst.id}`);
+  if (survivor.legs.length !== 1 || survivor.end_date !== "1999-08-04") {
+    throw new Error(`survivor: ${survivor.legs.length} legs, ends ${survivor.end_date}`);
+  }
+} finally {
+  for (const trip of [dupFirst, dupSecond]) await api("DELETE", `/api/v1/trips/${trip.id}`).catch(() => {});
+}
 } catch (e) {
   await page.screenshot({ path: "out/failure.png" }).catch(() => {});
   console.log(JSON.stringify({ failedAt: page.url(), consoleErrors: log, body: (await page.locator("body").innerText().catch(() => "")).slice(0, 400), error: String(e).slice(0, 300) }));

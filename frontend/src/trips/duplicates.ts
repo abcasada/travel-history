@@ -4,7 +4,11 @@
 import type { QueryClient } from "@tanstack/react-query";
 import {
   getGetTripDuplicatesQueryKey,
+  getGetTripQueryKey,
+  getListNotesQueryKey,
   getListTripDuplicatesQueryKey,
+  getListTripMediaQueryKey,
+  getListTripTagsQueryKey,
   type TripDuplicateOut,
   type TripOut,
 } from "../api/generated";
@@ -75,11 +79,24 @@ export function invalidateDuplicates(client: QueryClient, tripIds: number[]) {
   ]);
 }
 
-export function invalidateMerged(client: QueryClient, survivorId: number, otherId: number) {
-  client.removeQueries({ queryKey: getGetTripDuplicatesQueryKey(otherId) });
+/** The merged-away trip is gone: its cached queries are dropped, not refetched (that would ask
+ * for a trip that no longer exists). Call before leaving the merge page, which still shows it. */
+export function forgetMerged(client: QueryClient, otherId: number) {
+  for (const queryKey of [
+    getGetTripQueryKey(otherId),
+    getGetTripDuplicatesQueryKey(otherId),
+    getListTripTagsQueryKey(otherId),
+    getListNotesQueryKey(otherId),
+    getListTripMediaQueryKey(otherId),
+  ]) {
+    client.removeQueries({ queryKey });
+  }
+}
+
+/** After a merge or a join, once on the survivor's page: it, every list and every offer. */
+export function invalidateSurvivor(client: QueryClient, survivorId: number) {
   return Promise.all([
     invalidateDuplicates(client, [survivorId]),
     invalidateTrip(client, survivorId),
-    invalidateTrip(client, otherId),
   ]);
 }
