@@ -55,6 +55,9 @@ docs, `.gitignore`, THIRD_PARTY_NOTICES.md. No backend or frontend change.
 
 ## Notes
 
+- **Verification metadata is written from an empty cache** (`ANDROID_CACHE_DIR=$PWD/var/<dir>
+  ./dev android verify-deps`, on disk, never tmpfs): from a warm cache Gradle leaves out BOMs and
+  parent POMs, and a fresh checkout then fails verification (found at 44's merge check).
 - AGP 9 test method names must not contain `;` (dex rule); spaces and commas are fine.
 - `memory.peak` counts page cache and reaches the cap on long builds; the script's sampled
   "peak anon" is the real figure.

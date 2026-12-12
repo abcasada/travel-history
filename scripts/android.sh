@@ -14,7 +14,9 @@ cd "$REPO_ROOT"
 
 dockerfile=android/docker/Dockerfile
 tag="travel-history-android:$(sha256sum "$dockerfile" | cut -c1-12)"
-cache="$REPO_ROOT/var/android"
+# ANDROID_CACHE_DIR (absolute, on disk) swaps in another Gradle cache + debug key directory, e.g.
+# an empty one to prove the build and the verification metadata work from nothing.
+cache="${ANDROID_CACHE_DIR:-$REPO_ROOT/var/android}"
 memory="${ANDROID_BUILD_MEMORY:-2560m}"
 apk=android/app/build/outputs/apk/debug/app-debug.apk
 
@@ -45,6 +47,10 @@ gradle_run() {
   [ "${1:-}" = -- ] && shift
   ensure_image
   mkdir -p "$cache/gradle" "$cache/user"
+  # Files on tmpfs are charged to the container's memory as shmem: a cache there fills the cap
+  # with downloads and the memory cap kills Gradle (item 44's lesson).
+  [ "$(findmnt -n -o FSTYPE --target "$cache" 2>/dev/null)" = tmpfs ] \
+    && die "ANDROID_CACHE_DIR $cache is on tmpfs; use a directory on disk (e.g. under var/)"
   # Memory report: memory.peak is the container cgroup's high-water mark including page cache
   # (reclaimable, so it reaches the cap on long builds without harm); the sampled "anon" peak is
   # what the processes really held, which is what squeezes the host.
@@ -61,6 +67,8 @@ gradle_run() {
       kill "$sampler" 2>/dev/null || true
       peak=$(cat /sys/fs/cgroup/memory.peak 2>/dev/null || echo 0); anon=$(cat /tmp/anon-peak 2>/dev/null || echo 0)
       echo "android: $((SECONDS - start)) s, peak anon memory $((anon / 1048576)) MiB, cgroup peak incl. cache $((peak / 1048576)) MiB (cap '"$memory"')"
+      kills=$(awk "/^oom_kill /{print \$2}" /sys/fs/cgroup/memory.events 2>/dev/null || echo 0)
+      [ "${kills:-0}" -gt 0 ] && echo "android: the memory cap killed $kills process(es); see docs/design/resource-budget.md §21.11"
       exit $status' gradle "$@"
 }
 
@@ -83,8 +91,13 @@ case "$cmd" in
   verify-deps)
     # Every artifact the build and the tests resolve, with its SHA-256 (Gradle dependency
     # verification): a changed or substituted download then fails the build.
+    # Run it with an empty cache (ANDROID_CACHE_DIR): with a warm one, Gradle leaves out BOMs and
+    # parent POMs it doesn't fetch again, and a fresh checkout then fails verification.
+    # Two Gradle runs, so each JVM holds one build type; the second adds to the file the first
+    # wrote.
     gradle_run -- --write-verification-metadata sha256 :app:assembleDebug :core:test \
       :app:testDebugUnitTest "$@"
+    gradle_run -- --write-verification-metadata sha256 :app:assembleRelease "$@"
     ;;
   gradle) gradle_run -- "$@" ;;
   image)  ensure_image ;;

@@ -216,6 +216,10 @@ page cache and reaches the cap on long builds without harm.
   448 MiB, code cache 160 MiB, one worker, Kotlin compiled in the Gradle JVM, no daemon left
   behind. About 570 MiB of headroom under the cap on a cold debug build; a dependency that adds
   much to dexing needs a new measurement.
+- **The Gradle cache must be on disk.** A cache on tmpfs (the host's `/tmp`) is charged to the
+  container as shmem: an empty one filled 900 MiB of the cap with downloads and the cap killed
+  Gradle while dexing, twice. `scripts/android.sh` refuses a cache on tmpfs.
+- **Direct buffers:** APK packaging needs more than 96 MiB; 128 MiB works.
 - **Disk:** the image is 646 MB of content (1.8 GB unpacked); `var/android/` (Gradle cache and
   debug key) about 1.1 GB per checkout; the debug APK 18.8 MB.
 - **CPU:** every native tool (aapt2 from Google's Maven, zipalign, the JDK) runs on the non-AVX
