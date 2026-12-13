@@ -169,9 +169,7 @@ def set_profile(user, *, enabled: bool, slug: str, display_name: str) -> dict[st
     display_name = display_name.strip()
     if enabled or slug:
         if not PROFILE_SLUG.match(slug) or slug in RESERVED_PROFILE_SLUGS:
-            raise TripError(
-                422, "the address takes 3 to 40 lower-case letters, digits and hyphens"
-            )
+            raise TripError(422, "the address takes 3 to 40 lower-case letters, digits and hyphens")
     if enabled and not display_name:
         raise TripError(422, "a public profile needs a name")
     if enabled and not settings.TRAVEL_PUBLIC_SHARING:

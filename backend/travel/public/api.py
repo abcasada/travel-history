@@ -71,8 +71,7 @@ class PublicPreviewOut(Schema):
     date_precision: str
     mode: str | None = Field(description="null: not shared yet")
     geometry: dict[str, Any] | None = Field(
-        description="GeoJSON MultiLineString: every published leg, simplified and cut around "
-        "homes"
+        description="GeoJSON MultiLineString: every published leg, simplified and cut around homes"
     )
     legs: list[PublicPreviewLegOut]
     stops: list[PublicPreviewStopOut]

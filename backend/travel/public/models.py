@@ -123,6 +123,9 @@ class PublicTripState(models.Model):
     builder_version = models.PositiveIntegerField(null=True, blank=True)
     failed_at = models.DateTimeField(null=True, blank=True)
 
+    def __str__(self) -> str:
+        return f"public state of trip {self.trip_id}"
+
 
 class PublicSettings(models.Model):
     """One row: the privacy-zone radius in force (Q-11). Written only after `migrate`, from
@@ -139,3 +142,6 @@ class PublicSettings(models.Model):
                 condition=models.Q(radius_m__gte=200), name="publicsettings_radius_floor"
             ),
         ]
+
+    def __str__(self) -> str:
+        return f"privacy zones {self.radius_m} m"

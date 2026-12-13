@@ -59,9 +59,10 @@ RAW_LON, RAW_LAT = -98.765432, 38.123456
 def metres_between(a, b) -> float:
     """Great-circle distance in metres (spherical, good to well under 1 % here)."""
     lon1, lat1, lon2, lat2 = map(math.radians, (a[0], a[1], b[0], b[1]))
-    h = math.sin((lat2 - lat1) / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(
-        (lon2 - lon1) / 2
-    ) ** 2
+    h = (
+        math.sin((lat2 - lat1) / 2) ** 2
+        + math.cos(lat1) * math.cos(lat2) * math.sin((lon2 - lon1) / 2) ** 2
+    )
     return 2 * 6_371_008.8 * math.asin(math.sqrt(h))
 
 
@@ -276,9 +277,7 @@ def leaky_trip(tmp_path, settings):
                 near_geonames_id=town.pk,
             ),
         )
-        TripNote.objects.create(
-            trip=trip, author=alice, body="PUBLIC-OK-NOTE", public_consent=True
-        )
+        TripNote.objects.create(trip=trip, author=alice, body="PUBLIC-OK-NOTE", public_consent=True)
         TripNote.objects.create(trip=trip, author=alice, body=s["owner_private_note"])
         # Bob agreed to his note, but not to being shown on the trip: it stays out.
         TripNote.objects.create(trip=trip, author=bob, body=s["bob_note"], public_consent=True)

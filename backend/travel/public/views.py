@@ -15,8 +15,8 @@ import base64
 import datetime as dt
 import hashlib
 import re
-from contextlib import contextmanager
 from collections.abc import Iterator
+from contextlib import contextmanager
 
 from django.conf import settings
 from django.db import connections, transaction
@@ -101,16 +101,16 @@ def _page(template: str, context: dict) -> HttpResponse:
 def format_dates(start: dt.date, end: dt.date, precision: str) -> str:
     """Dates at the trip's own precision, never times (Q-11)."""
     if precision == "year":
-        return str(start.year) if start.year == end.year else f"{start.year}–{end.year}"
+        return str(start.year) if start.year == end.year else f"{start.year}\u2013{end.year}"
     if precision in ("month", "approximate"):
         first = f"{start:%B %Y}"
         last = f"{end:%B %Y}"
-        text = first if first == last else f"{first} – {last}"
+        text = first if first == last else f"{first} \u2013 {last}"
         return f"About {text}" if precision == "approximate" else text
     first = f"{start.day} {start:%B %Y}"
     if start == end:
         return first
-    return f"{first} – {end.day} {end:%B %Y}"
+    return f"{first} \u2013 {end.day} {end:%B %Y}"
 
 
 def _trip_context(snap: PublicTripSnapshot) -> dict:
@@ -144,9 +144,7 @@ def _trip_context(snap: PublicTripSnapshot) -> dict:
             "attribution": [str(a) for a in snap.attribution],
         },
         "map": svg.render(lines, snap.legs),
-        "photos": [
-            {"id": p["id"], "width": p["width"], "height": p["height"]} for p in photos
-        ],
+        "photos": [{"id": p["id"], "width": p["width"], "height": p["height"]} for p in photos],
         "profile": profile,
     }
 
