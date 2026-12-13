@@ -86,25 +86,44 @@ and the build in [android.md](../android.md).
   `strings.xml` (see Writing below). The server's `detail` is shown as it is: it's already
   written for people.
 
-## Background work (item 45)
+## Background work
 
-- **Android 14+ (API 34+): a user-initiated data transfer job** (`JobInfo.Builder.setUserInitiated(true)`,
-  `RUN_USER_INITIATED_JOBS`, a network constraint, `setEstimatedNetworkBytes`), scheduled when
-  the person taps Upload or shares a file while the app is visible. Its notification (required)
-  shows progress. No fixed runtime limit; the system retries it.
-- **Android 8–13 (API 26–33): WorkManager** expedited one-time work with `setForeground`
-  (foreground service type `dataSync`), a network constraint and exponential backoff.
-- **Both call the same `QueueRunner.runOnce()`** on a background thread, and translate
-  `Summary.nextRunAt` into the scheduler's next run. The job's stop signal maps to the runner's
-  `cancelled`; an interrupted upload resumes on the next run.
-- **Shared files are copied into the app's private outbox** (`filesDir/outbox/<localId>`) when
-  shared, because the content URI's read grant ends with the share. The copy is deleted when the
-  item finishes (done, failed, or removed by the person), and a launch-time sweep deletes copies
-  no queue item names.
-- **Result notifications**: one per finished batch ("3 photos added to <trip>", or the failure
-  sentence), on a channel the person can turn off, tapping through to the trip in the browser.
-  Progress lives in the job's own notification. Ask for `POST_NOTIFICATIONS` (Android 13+) when
-  the first upload is queued, not at launch; uploads work without it.
+Built in item 45 (D-350).
+
+- **Android 14+ (API 34+): a user-initiated data transfer job** (`UploadJobService`,
+  `JobInfo.Builder.setUserInitiated(true)`, `RUN_USER_INITIATED_JOBS`, a network constraint,
+  `setEstimatedNetworkBytes`), scheduled while the app is visible: after a share, a Retry, a
+  pairing, and at `onStart` when photos are waiting. Its notification (required) shows progress.
+  No fixed runtime limit. If the system refuses to schedule it, the same request goes to the
+  WorkManager path.
+- **Android 8-13 (API 26-33): WorkManager** expedited one-time work (`UploadWorker`, a blocking
+  `Worker`, not a `CoroutineWorker`: the runner is blocking), with a network constraint, backoff,
+  and `getForegroundInfo` for the `dataSync` foreground service before Android 12. `RunnerKind.forSdk`
+  chooses.
+- **Both call the same `UploadRun`**, which calls `UploadEngine.runOnce()` on a background thread.
+  A run turns the runner's `Summary` into a `RunDecision` (`Idle`, `RunAgainAt`, `NeedsPairing`,
+  `Interrupted`, all in `:core` and tested). The stop signal (the system or the person ended the
+  job) maps to the runner's `cancelled`; an interrupted upload resumes on the next run from the
+  server's record.
+- **Waits are ordinary delayed work, on every version.** A user-initiated job can't be scheduled
+  from the background, and its own backoff doesn't know a `Retry-After`, so a run that has to
+  wait enqueues unique delayed WorkManager work (network constraint) for the time the runner
+  asked for, replacing any earlier one. A delayed run is not expedited; if the system stops it,
+  the next run resumes.
+- **One run at a time per process** (`UploadRun`): a second caller returns at once, because the
+  run in progress goes round again for anything queued while it was busy.
+- **Shared files are copied into the app's private outbox** (`filesDir/outbox/<localId>`) the
+  moment they arrive, because the content URI's read grant ends with the share. A copy is
+  written under a temporary name and renamed when whole. It is deleted when its photo is added,
+  or when the person removes the row. **A failed photo keeps its copy** so Retry works; Remove
+  (or the failure being a missing copy) ends it. A launch-time sweep deletes copies no queue
+  item names, but only those untouched for an hour (a share still being chosen isn't queued yet),
+  and drops rows added more than a week ago.
+- **Result notifications**: one per trip once nothing is left to send ("3 photos added to trip
+  12", or the failure sentence), on a channel the person can turn off, tapping through to the
+  trip in the browser. Each finished photo is told once (`reported`). Progress lives in the
+  job's own notification. Ask for `POST_NOTIFICATIONS` (Android 13+) when the first photos are
+  queued, not at launch; uploads work without it.
 
 ## Tests
 
@@ -116,9 +135,11 @@ and the build in [android.md](../android.md).
 - **When the server's API changes, change `FakeUploadServer` in the same item** and keep it in
   line with docs/companion-upload.md.
 - **`:app` unit tests are for view models** (coroutines-test, `Dispatchers.setMain`), with fakes
-  for `SecretBox`, `RecordStore` and checkers. No Robolectric: it would add hundreds of
+  for `SecretBox`, `RecordStore`, checkers and `SharedFiles`, and a real `FileOutbox` in a temp
+  directory (it is plain `java.io`). No Robolectric: it would add hundreds of
   megabytes to the build's memory and downloads.
-- **Device-only code** (Keystore, CameraX, jobs) stays thin, and is checked by hand on a real
+- **Device-only code** (Keystore, CameraX, the job service, the worker, notifications, the
+  content resolver) stays thin, and is checked by hand on a real
   phone until an instrumented-test setup is worth its emulator (it isn't on this host; see
   [resource-budget.md](resource-budget.md) §21.11).
 - `./dev android test` runs both modules' tests; run it, and `./dev android build`, at the end
@@ -163,6 +184,12 @@ and the build in [android.md](../android.md).
 User-visible text lives in `app/src/main/res/values/strings.xml`, in the same plain voice as
 the web app: short sentences that say what happened and what to do next, no "Oops", no
 exclamation marks, no jargon beyond the page names people see (Upload devices).
+
+**Exception:** the sentences that depend on counts, states and the server's own wording (an
+upload's status line, failure sentences, notification titles and bodies) are built in
+`:core` (`Sentences`, `NotificationTexts`) so JVM tests check them (no Robolectric, so a
+resource string can't be tested); `SentencesTest` also checks that every failure ends in a full
+stop and has no exclamation mark. Screen labels and buttons stay in `strings.xml`.
 
 ## Dependencies and build
 

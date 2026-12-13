@@ -17,15 +17,46 @@ Kotlin, single-activity, two jobs only:
 Not a tracker (live tracking stays with OwnTracks, GPSLogger, Overland, Colota) and not a second
 UI (a button opens the PWA).
 
-**As built (item 44, D-310; patterns in [android-patterns.md](android-patterns.md), build and
+**As built (items 44 and 45, D-310 and D-350; patterns in [android-patterns.md](android-patterns.md), build and
 signing in [android.md](../android.md)):** `android/` holds a Gradle project with two modules:
 `:core` (plain Kotlin/JVM: pairing links, the sealed pairing record, the upload API client, the
-resumable uploader, the queue and its runner, QR decoding; 42 JVM tests against a fake server)
-and `:app` (Compose Material 3: the pairing screen with QR scan, paste or opened link, a confirm
-dialog, the paired screen with a connection check, unpairing; 6 view-model tests). Kotlin 2.4,
-AGP 9.5, minSdk 26, targetSdk 36, compileSdk 37.2. `./dev android build|test` build the debug
-APK and run the tests in a pinned container. Item 45 adds the background jobs, the share target,
-the trip picker and notifications on top of `:core`'s runner.
+resumable uploader, the queue and its runner, the outbox, the upload manager and engine, trip
+number and share parsing, the sentences the app shows; about 100 JVM tests against a fake server)
+and `:app` (Compose Material 3: the pairing screen, the upload list, the share screen, the two
+job runners, notifications, the adaptive icon; view-model tests). Kotlin 2.4, AGP 9.5, minSdk 26,
+targetSdk 36, compileSdk 37.2. `./dev android build|test` build the debug APK and run the tests
+in a pinned container. What a phone does today: pair, then "Share to Travel" from the gallery or
+any app, type the trip's number, and watch the photos go.
+
+- **Share target (item 45):** the same activity takes `ACTION_SEND` and `ACTION_SEND_MULTIPLE`
+  for `image/*`. Each shared photo is copied into the app's private outbox the moment it arrives
+  (the share's read grant ends with it); the person then names the trip and the copies are
+  queued. Backing out deletes the copies; a sweep at every launch deletes any a crash left behind
+  (only those untouched for an hour, so a share in progress is safe). At most 30 photos a share;
+  files that aren't images or can't be read are counted and left out, with a sentence saying so.
+- **Trip picker (until `trips_read`):** a typed trip number, or the trip page's address pasted
+  (`…/app/trips/12`); the last trip used is offered again. There is no list and no trip name
+  yet, so the app says "trip 12". A number the account can't add photos to fails at the first
+  request (404), and the row says so and what to do. The list replaces the field when the
+  backend's `trips_read` scope exists (item 44b).
+- **Queue and runners:** the queue is `filesDir/queue.json` (the platform's `AtomicFile`,
+  replaced on every change); the server's upload id is stored before the first chunk. Android 14+
+  runs it as a user-initiated data transfer job (`RUN_USER_INITIATED_JOBS`, network constraint,
+  estimated bytes, its own notification with progress, started only while the app is on screen:
+  after a share, a Retry, a pairing, or when the app opens with photos waiting). Android 8-13
+  runs it as expedited WorkManager work (a `dataSync` foreground service before Android 12).
+  Waits (a rate limit, an outage, the server still processing) go to delayed WorkManager work at
+  the time the runner asked for, on every version. Both runners call one `UploadRun`; only one
+  run at a time per process, and a run goes round again for photos queued while it was busy.
+- **Notifications:** progress in the job's own notification (a low-importance channel); one
+  result per trip once nothing is left to send ("3 photos added to trip 12", tapping opens the
+  trip in the browser, or the failure's sentence); "uploads are paused, pair again" when the
+  token was refused. `POST_NOTIFICATIONS` is asked when the first photos are queued, never at
+  launch; uploads work without it. Only the person's own file names appear, on this phone.
+- **Upload list:** on the paired screen: each photo with where it stands (waiting, sending with
+  a percent, preparing, added, paused, failed with a sentence), Retry (a failed photo whose copy
+  still exists), Remove, and Clear for the ones added. A failed photo keeps its copy until it is
+  removed; an added one loses it at once.
 
 - **Pairing (now):** a per-device upload token (D-290) from the web app's Upload devices page,
   by scanning its QR code (CameraX + ZXing on the phone), pasting the link, or opening
@@ -34,9 +65,9 @@ the trip picker and notifications on top of `:core`'s runner.
 - **Token storage:** sealed with an AES-256-GCM key made inside the Android Keystore; only the
   ciphertext and the server address are stored (private SharedPreferences, no backup or device
   transfer). Unpairing deletes both.
-- **Trip picker (item 45):** needs a `trips_read` token scope and a minimal trip list endpoint
-  (D-310 (7)), a separate backend item. Timeline uploads need an `imports` scope (another
-  backend item).
+- **Trip list and Timeline uploads (later):** the picker's list needs a `trips_read` token scope
+  and a minimal trip list endpoint (D-310 (7)); Timeline uploads need an `imports` scope: separate
+  backend items.
 - **OIDC sign-in (later, only if the companion needs more than uploads):** authorization code +
   PKCE (S256) against Authentik's native client (auth.md §7.2 (3)) with AppAuth-Android,
   redirect `com.adamcasada.travel:/oauth2redirect`, plus the server's `(iss, sub)` mapping.
