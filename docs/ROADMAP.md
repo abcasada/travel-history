@@ -226,7 +226,7 @@ Tiers (D-301, 2026-12-12): [S] Sonnet medium (builder-medium), [M] Sonnet high (
     - Status: done (2026-12-13; D-330; off in production until Adam turns it on; accounts 0007 applied in dev)
 37. **[H] The rest of T33.**
     - Footprint: `accounts` (push subscriptions, invites), fe:platform (notifications), fe:pwa (push in the service worker). Flags: api, migrations (?).
-    - Status: todo
+    - Status: in progress (2026-12-13, lane 2, Opus high)
 38. **[X] T37 core:** the public snapshot builder, privacy-zone clipping, consent, and leak tests.
     - Footprint: `public`, `core.policy` (`travel_public`), `core.web` (public routes), `config` (URLs), `history` and `trips` (snapshot sources, read only). Flags: migrations, api (?).
     - Status: todo
@@ -457,7 +457,7 @@ P1. **[H] Parallel readiness (Adam, 2026-11-23; D-98).** Runs alone, in the main
       - Status: todo
 45. **[M] The rest of T39.**
     - Footprint: `android`. Flags: none.
-    - Status: in progress (2026-12-13, lane 2, Sonnet high)
+    - Status: done (2026-12-13; D-350; share target, uploader, upload list; real-device check is Adam's, docs/android.md)
 46. **[M] Optional, in order:** split 2026-11-23 into one item per task so each can pair.
     - **46a [M] T16:** the other flight importers.
       - Footprint: `flights`, `history` (import kinds). Flags: migrations (?), api (?).
@@ -662,3 +662,4 @@ Nature: mech = mechanical, mod = moderate, hard. Size is S/M/L/XL with approxima
 - 2026-12-12: item 34 verified and merged (D-320; `./dev test-quick` 4204 + 452 in the main checkout, lint clean; e2e green in the lane). trips 0014 applied in dev. It narrowed the matrix: an Admin can't merge two owners' trips (that would take a trip from its owner without their say, as D-17); across owners only the trip's owner acts, by joining. Delta review steps 20–21 added (34, 44). 43h [M, Sonnet high] to lane 1.
 - 2026-12-13: item 36 verified and merged (D-330; `./dev test-quick` 4426 + 467 in the main checkout, lint clean; e2e green in the lane). Request access behind `TRAVEL_REQUEST_ACCESS` (on in dev/lanes, off in production); accounts 0007 applied in dev; OpenAPI regenerated after the rebase onto 34 (no diff). Delta review step 22 added. 45 [M, Sonnet high] to lane 2.
 - 2026-12-13: item 43h verified and merged (D-340; `./dev test-quick` 4430 + 467 in the main checkout, lint clean; e2e green in the lane, leftovers counted equal before and after). First Sonnet-high item: merged clean on first verification. 35 [H] to lane 1.
+- 2026-12-13: item 45 verified and merged (D-350; `./dev android test` green in the main checkout with dependency verification on, 114 tests; lint clean; android-only, so no quick suite). Second Sonnet-high item merged clean on first verification. 37 [H] to lane 2 (44b waits: it shares `trips` and `core.policy` with 35).
