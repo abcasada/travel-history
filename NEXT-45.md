@@ -1,6 +1,6 @@
 # NEXT-45 (item 45, T39 session 2; lane 2, branch item/45)
 
-Status: see the end of this file (updated at the finish). D-350 (renumber at merge if taken).
+Status: done. D-350 (renumber at merge if taken).
 Footprint: `android/`, docs (android.md, companion-upload.md, android-desktop.md §19.1,
 android-patterns.md, phases.md 9.2, resource-budget.md §21.11), PLAN.md, decisions.md,
 THIRD_PARTY_NOTICES.md. No backend or frontend change.
@@ -29,3 +29,11 @@ THIRD_PARTY_NOTICES.md. No backend or frontend change.
 ## For Adam
 
 Real-device steps (item 8): docs/android.md "Check it on a real phone".
+
+## Test results (2026-12-13, lane 2)
+
+- `./dev android test` from an empty cache: 114 passed (95 `:core`, 19 `:app`), 200 s, peak anon 1,247 MiB.
+- `./dev android build` from an empty cache (verification on): 310 s, peak anon 1,635 MiB; APK 19.4 MB.
+- `./dev android verify-deps` from an empty cache: both runs succeeded (2,283 MiB anon at most, cap 2,560); 429 components.
+- `./dev lint`: clean. No backend/frontend change, so no quick suite.
+- Merged manifest checked (share filters, job service permission, foreground service type, WorkManager receivers); release R8 build (inside verify-deps) succeeded. Not run on a device or emulator (Adam's step).

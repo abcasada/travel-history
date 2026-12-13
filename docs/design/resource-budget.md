@@ -214,6 +214,9 @@ page cache and reaches the cap on long builds without harm.
 | Unit tests from an empty cache | 286 s | 1,548 MiB | — |
 | `./dev android verify-deps` from an empty cache: debug + tests, then release (two runs) | 462 s + 302 s | 2,415 / 2,137 MiB | — |
 | Release APK (R8 minify + shrink, warm) | 335 s | not sampled; finished under the cap | — |
+| Item 45 (WorkManager added): debug APK from an **empty** cache, verification on (2026-12-13) | 310 s | 1,635 MiB | — |
+| Item 45: unit tests from an empty cache (114 tests) | 200 s | 1,247 MiB | — |
+| Item 45: `verify-deps` from an empty cache, debug + tests then release (two runs) | 378 s + 349 s | 1,639 / 2,283 MiB | — |
 
 - **Settings that fit** (android/gradle.properties): heap 1280 MiB, serial collector, metaspace
   448 MiB, code cache 160 MiB, one worker, Kotlin compiled in the Gradle JVM, no daemon left
@@ -227,6 +230,7 @@ page cache and reaches the cap on long builds without harm.
   debug key) about 1.1 GB per checkout; the debug APK 18.8 MB.
 - **CPU:** every native tool (aapt2 from Google's Maven, zipalign, the JDK) runs on the non-AVX
   Xeon.
+- Item 45 added WorkManager (with Room, SQLite, Startup): about 12 more dependency components, debug APK 19.4 MB, no change to the settings above; the release run in `verify-deps` is the tightest (2,283 MiB anon of 2,560).
 - Keep 2 GiB available on the host: with a lane's tests and the main stack running, a cold
   Android build still left 4.3 GiB.
 
