@@ -308,7 +308,12 @@ Ending someone's access (D-108, [go-live runbook](go-live.md#removing-someones-a
 `./dev prod manage deactivate_account` lists the accounts with their session counts;
 `deactivate_account ACCOUNT --execute` deactivates it and deletes its sessions at once (dry run
 without `--execute`; it refuses the only active Admin), `--reactivate` lets it in again, and
-`--sign-out` only deletes its sessions (a lost phone). Each writes an audit log row.
+`--sign-out` only deletes its sessions (a lost phone). It lists the account's live tracker and
+upload tokens and push subscriptions; `--revoke-devices` revokes them all. Each writes an audit
+log row.
+
+A production server refuses to start unless `VALHALLA_URL` is the compose service
+(`http://valhalla:8002`) or a private address (map matching sends it raw points; D-410).
 
 ## Memory
 

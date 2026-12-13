@@ -109,6 +109,17 @@ server, which bounds Valhalla's memory).
   (`POST /legs/{id}/routes/match`, any current kind except `map_matched`); the nightly
   `map_matching` job (04:57 UTC) queues ≤ 20 of each user's confirmed trips' `gps` drive and
   bus legs, retrying a failure only when it was `unavailable` or the coverage changed since.
+  **Both automatic triggers take only a GPS line made from the points owner's own history**
+  (`current_route.created_by` = them; D-410, delta review D-1): after a transfer the line came
+  from the giver's history, and matching the recipient's points in that time would publish
+  wherever the recipient was to the trip's audience. "Match to roads" stays the recipient's
+  explicit way to use their own history; the leg's match state says so
+  (`gps_line_from_other`, shown under the leg).
+- **Egress (rule 13, D-410, delta review M-7):** every request to `VALHALLA_URL` (routes,
+  traces, status) goes through a session that ignores environment proxies and follows no
+  redirect (`providers._valhalla_request`), and a production server refuses to start unless
+  `VALHALLA_URL` is http(s) to the compose service `valhalla` or a private address, without
+  credentials (`exposure.valhalla_url_is_private`).
 - **Statistics** follow the current version: territory fingerprints include
   `current_route_id`, distances read the current route's length (`leg.distance_m` moves too).
 - **Measured** (resource-budget.md §21.10): 597 km synthetic Kansas drive, 18,691 thinned

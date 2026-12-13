@@ -77,6 +77,7 @@ object under §6.2. "Participant" means a Member whose person participates in th
 | Territory statistics: write the cache (only the refresh, as the trip's owner) | ❌ (refreshed as the owner) | ✅ own trips | ❌ | ❌ | ❌ | ❌ |
 | Distance and flight statistics (`GET /stats/distances`, `/stats/flights`; item 29, D-210): a person's legs | vis (legs of confirmed trips they can see; the person visible to them) | ✅ | vis | vis | vis | ❌ (never public until T37) |
 | Tags (definitions; `GET /tags` lists own; purposes likewise own) | own | own | own | own | ❌ | ❌ |
+| Purpose rows readable (SQL: own, or used by a trip `app.can_view_trip` allows; another user's candidate keeps its purpose private, core 0005, D-410) | vis | ✅ | vis | vis | vis | ❌ |
 | Person: create | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
 | Own account: link to a new person it creates ("Add me", once) | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
 | Account: link to an existing person | ✅ (`/app/admin`, `PUT /admin/users/{id}/person`, fresh sign-in, item 36; or the server's `link_person`, D-104) | only a person they manage (no API) | same | same | ❌ | ❌ |
@@ -195,9 +196,13 @@ Notes:
   - A token request runs as its owner with `app.upload_token_id` set. A restrictive policy
     (`upload_token_scope`) on every table with row-level security closes that context; per
     command it opens, while the token is live, only the account's own row (read), the token's
-    own row (read, update), its own uploads, trips it may add photos to (read,
-    `app.can_contribute`) and the account's own photos (read). The family directory view
-    returns nothing to it. A revoked token, or an inactive or Viewer account's, sees nothing.
+    own row (read, update), its own uploads and the account's own photos (read). The family
+    directory view returns nothing to it. A revoked token, or an inactive or Viewer account's,
+    sees nothing. **Trips are closed to it too** since trips 0017 (D-410; D-290 had opened
+    whole rows, `notes` included, of the trips it may add photos to): the upload check asks
+    `app.can_contribute` and reads the one number it needs through the SECURITY DEFINER
+    `app.upload_token_photo_limit(trip)` (NULL unless the token is live, has `photos` and its
+    account may add photos to the trip; NULL to every other context).
   - `media_photoupload`: a browser or bearer request can't start an upload in a token's name;
     a revoked token's upload can be failed or aborted, never marked done.
   - Scopes (item 44b, D-390): `scopes` is a fixed set, `photos` always, `trips_read` on tokens

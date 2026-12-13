@@ -260,10 +260,12 @@ Microsoft's push service (whichever your browser uses), encrypted so the service
 **A lost or stolen phone** (someone who keeps their access): in Authentik, end their sessions
 (the user's **Sessions** tab), then `./dev prod manage deactivate_account ACCOUNT --sign-out
 --execute` ends the app's sessions on every device at once. They sign in again on their other
-devices. Then revoke what the phone keeps without a session, in the web app as that person (or
-ask them to): the companion app's token on **Upload devices** (`/devices`; an `upl_` token keeps
-uploading photos into their trips until it is revoked, whatever happens to their sessions) and,
-if the phone ran a tracker, its token on **Location trackers**. For your own
+devices. The command also lists what the phone may keep without a session: the companion app's
+upload tokens (an `upl_` token keeps uploading photos into their trips until it is revoked,
+whatever happens to their sessions), tracker tokens and push subscriptions. Revoke the lost
+phone's in the web app as that person (or ask them to): **Upload devices** (`/devices`) and
+**Location trackers**; or add `--revoke-devices` to the command to revoke all of that
+account's tokens and push subscriptions at once (their other devices then pair again). For your own
 phone, the same works: `deactivate_account` refuses to deactivate the only Admin, `--sign-out`
 doesn't.
 

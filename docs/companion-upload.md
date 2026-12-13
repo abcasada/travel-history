@@ -35,8 +35,9 @@ Nothing else. Every other endpoint answers 401 to it, including the photo files 
 web app's trip list and the uploads another device or the browser started. It can't read
 anything else about trips, nor photos or history: a trip it can't add photos to answers 404,
 the same as a trip that doesn't exist. The database enforces the same (row-level security gives
-the token's requests their own narrow context, and the picker's list is a view that shows only
-those four columns, only to a token with `trips_read`).
+the token's requests their own narrow context, in which trip rows are closed: the upload check
+learns only the trip's photo limit through one database function, D-410; and the picker's list
+is a view that shows only those four columns, only to a token with `trips_read`).
 
 A token made before the trip list existed has `photos` only and gets `403` from the list. The
 Upload devices page says so; add the device again for a token with both scopes (a scope is

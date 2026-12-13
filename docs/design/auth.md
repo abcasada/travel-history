@@ -369,7 +369,11 @@ an `accounts_auditlog` row and a log line.
   at the next hourly provider check: `is_active = false` (the account then reads nothing, D-53,
   its tracker tokens stop working, its data stays) and every session it has deleted. It refuses
   the only active Admin. `--reactivate` lets the account in again; `--sign-out` only deletes its
-  sessions (a lost phone of someone who keeps their access).
+  sessions (a lost phone of someone who keeps their access). Every run lists the account's live
+  device credentials (tracker tokens, companion upload tokens by id, name and prefix, push
+  subscriptions); `--revoke-devices` (with deactivating or `--sign-out`) revokes the tokens
+  (final; the upload tokens' open uploads end after the commit) and deletes the push
+  subscriptions, audited with the counts (delta review M-4, D-410).
 - **`link_person ACCOUNT PERSON`:** links a family member's account to the person Adam already
   put on trips (the linking step of the onboarding in §7.3, pulled forward from T33). Trips
   default to `participants` visibility (permissions.md §6.2), so until then the account can't
