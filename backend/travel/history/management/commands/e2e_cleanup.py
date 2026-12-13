@@ -11,10 +11,10 @@
   the span of a batch made from the given checksum go, so real history is never touched.
 - The trip-spreadsheet step's leftovers (travel.core.devcopy.remove_e2e_leftovers): its
   SYNTHETIC trip-sheet batches (parsed tabs and key links included), the persons named
-  "E2E …", the places named "E2E …" that no stop or leg uses, and the tags `e2e` and
-  `e2e-bulk-…`. Raw files are never deleted. Not removed (the next run reuses them): the
-  first upload of each Timeline fixture and what trip detection and history derived from it,
-  and the revoked "E2E phone" token (tokens are revoked, never deleted)."""
+  "E2E …", the places named "E2E …" that no stop or leg uses, the revoked tokens named
+  "E2E …" with the points they posted, and the tags `e2e` and `e2e-bulk-…`. Raw files are
+  never deleted. Not removed (the next run reuses them): the first upload of each Timeline
+  fixture and what history and detection derived from it (its places and suggested home)."""
 
 import re
 

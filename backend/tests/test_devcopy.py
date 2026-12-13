@@ -1,6 +1,7 @@
 """import-from-dev's database half (item 40b, travel.core.devcopy): the refusals and the pruning
 of the staging copy, on SYNTHETIC data. Runs as the owner role, as the command does."""
 
+import datetime as dt
 import io
 from pathlib import Path
 
@@ -18,7 +19,7 @@ from tests.factories import (
     TripFactory,
     UserFactory,
 )
-from travel.accounts.models import Person, User
+from travel.accounts.models import DeviceToken, Person, User
 from travel.core import devcopy
 from travel.history.models import ImportBatch, LocationPoint, RawFile
 from travel.trips.models import (
@@ -254,10 +255,23 @@ def test_e2e_cleanup_removes_the_sheet_step_leftovers_in_every_account(sheets, s
     for name in ("E2E Start", "E2E Sheet Lake", "Synthetic Springs"):
         Place.objects.create(owner=other, name=name, point=Point(-97.3, 37.7, srid=4326))
     raw_files = set(RawFile.objects.values_list("pk", flat=True))
-    points = LocationPoint.objects.count()
+    # The e2e's revoked tracker token and the point it posted, beside a real token and point.
+    stamp = dt.datetime(2026, 1, 1, tzinfo=dt.UTC)
+    e2e_token = DeviceToken.objects.create(
+        user=other, name="E2E phone", kind="owntracks", token_prefix="thd_e2e", token_hash="a" * 64,
+        revoked_at=stamp,
+    )  # fmt: skip
+    real_token = DeviceToken.objects.create(
+        user=other, name="Real phone", kind="owntracks", token_prefix="thd_real", token_hash="b" * 64
+    )
+    LocationPointFactory(owner=other, device=e2e_token, source="owntracks")
+    kept_point = LocationPointFactory(owner=other, device=real_token, source="owntracks")
+    points = LocationPoint.objects.count() - 1
 
     out = io.StringIO()
     call_command("e2e_cleanup", "0" * 64, stdout=out)
+    assert list(DeviceToken.objects.filter(user=other)) == [real_token]
+    assert LocationPoint.objects.filter(pk=kept_point.pk).exists()
 
     gone = {sheets["e2e_sheet"].pk, member_sheet.pk}
     assert not ImportBatch.objects.filter(pk__in=gone).exists()

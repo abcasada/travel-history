@@ -466,9 +466,23 @@ def remove_e2e_leftovers(raw_dir: Path) -> E2eCleanupReport:
             report.removed["history_importbatch (trip sheets)"] = delete_rows(
                 cursor, fks, "history_importbatch", "id", batches, report.nulled
             )
+        # The e2e pairs a tracker token, posts one point with it and revokes it: both stay, one
+        # pair more per run. A point can't be updated (append-only), so delete, not null, it.
+        cursor.execute(
+            "DELETE FROM history_locationpoint WHERE device_id IN "
+            "(SELECT id FROM accounts_devicetoken WHERE name ILIKE 'E2E %%' "
+            "AND revoked_at IS NOT NULL)"
+        )
+        if cursor.rowcount:
+            report.removed["history_locationpoint"] = cursor.rowcount
+        cursor.execute(
+            "DELETE FROM accounts_devicetoken WHERE name ILIKE 'E2E %%' AND revoked_at IS NOT NULL"
+        )
+        if cursor.rowcount:
+            report.removed["accounts_devicetoken"] = cursor.rowcount
         for table, _owner, name, pattern in E2E_ROWS:
             if table not in ("accounts_person", "trips_tag", "trips_place"):
-                continue  # trips and tokens: the e2e deletes or revokes its own
+                continue  # trips: the e2e deletes its own
             cursor.execute(
                 f"SELECT id FROM {_q(table)} WHERE {_q(name)} ILIKE %s",  # noqa: S608 - fixed names
                 [pattern],
