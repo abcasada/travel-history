@@ -33,4 +33,10 @@ Item 42c [H]: delta-review fixes, part 2 (docs/review/2026-12-13-delta.md). Deci
 
 ## Test results (lane 1)
 
-See the end of this file (filled in after the runs).
+- Every fix's new test failed before its fix (D-1 backfill and confirm; M-6 the three guards and
+  the context; M-7 sessions and the production check; M-8 three API answers; M-4 listing and
+  revocation; M-9 four actors in SQL; the token closure, column and photo-limit tests).
+- `./dev test-quick`: exit 0, backend 4897 passed, frontend 501 passed (type-check included).
+- `./dev lint`: exit 0 (after `./dev fmt` on two files).
+- `./dev e2e`: exit 0, after `./dev manage migrate` applied the three new migrations to the lane DB.
+- Full suite not run (not asked for this item).
