@@ -28,3 +28,5 @@ Item 42b [H]: delta-review fixes, part 1 (docs/review/2026-12-13-delta.md). Deci
 
 - No API schema change: OpenAPI and the client were not regenerated.
 - 44b adds trips 0016; vehicles 0004 depends only on trips 0015, so no conflict.
+- Lane results at 009cac5: `./dev test-quick` 4808 + 499 passed, `./dev lint` clean, `./dev e2e`
+  passed; `scripts/import-from-dev-test.sh` passed.
