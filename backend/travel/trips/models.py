@@ -518,6 +518,15 @@ class TripDetection(models.Model):
 
 
 class TransferOffer(models.Model):
+    """An offer to hand a trip or a vehicle to another account (work-order item 35, D-360).
+    Made only by `app.offer_transfers` and accepted only by `app.accept_transfer_offers`
+    (SECURITY DEFINER, trips migration 0015); the offerer withdraws and the recipient declines
+    with a plain update that a guard trigger keeps to those changes. Never deleted: the rows
+    are the history of who gave what to whom. `summary` is what the offerer chose to show the
+    recipient (a trip's title and dates, a vehicle's name), since the recipient may not be able
+    to see the trip itself until they accept it. A pending offer past `expires_at` counts as
+    expired everywhere (it is marked so lazily)."""
+
     class Kind(models.TextChoices):
         TRIP = "trip", "Trip"
         VEHICLE = "vehicle", "Vehicle"
@@ -527,6 +536,8 @@ class TransferOffer(models.Model):
         PENDING = "pending", "Pending"
         ACCEPTED = "accepted", "Accepted"
         DECLINED = "declined", "Declined"
+        WITHDRAWN = "withdrawn", "Withdrawn"
+        EXPIRED = "expired", "Expired"
 
     from_user = models.ForeignKey(User, on_delete=models.DB_CASCADE, related_name="+")
     to_user = models.ForeignKey(User, on_delete=models.DB_CASCADE, related_name="+")
@@ -534,8 +545,24 @@ class TransferOffer(models.Model):
     object_id = models.BigIntegerField()
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING)
     batch = models.UUIDField()
+    summary = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
     decided_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["kind", "object_id"],
+                condition=Q(status="pending"),
+                name="transferoffer_one_pending",
+            )
+        ]
+        indexes = [
+            models.Index(fields=["to_user", "status"], name="transferoffer_to_idx"),
+            models.Index(fields=["from_user", "status"], name="transferoffer_from_idx"),
+            models.Index(fields=["batch"], name="transferoffer_batch_idx"),
+        ]
 
     def __str__(self) -> str:
         return f"{self.kind} {self.object_id} → {self.to_user_id} ({self.status})"
