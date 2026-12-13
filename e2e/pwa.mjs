@@ -106,8 +106,12 @@ try {
   const pushConfig = await page.evaluate(async () => (await fetch("/api/v1/push/config")).json());
   const pushButton = page.getByRole("button", { name: "Turn on notifications on this device" });
   if (pushConfig.available) {
-    await pushButton.waitFor({ timeout: 10000 });
-    check(await page.evaluate(() => Notification.permission) === "default", "no permission asked on load");
+    // Headless Chrome may answer "denied" by itself; then the control says notifications are
+    // blocked instead of offering them.
+    const permission = await page.evaluate(() => Notification.permission);
+    if (permission === "denied") await page.getByText(/blocked for this site/).waitFor({ timeout: 10000 });
+    else await pushButton.waitFor({ timeout: 10000 });
+    check(permission !== "granted", "no permission granted on load");
   } else {
     check((await pushButton.count()) === 0, "no notifications control without a VAPID key");
   }
