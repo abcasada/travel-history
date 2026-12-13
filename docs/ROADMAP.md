@@ -223,7 +223,7 @@ Tiers (D-301, 2026-12-12): [S] Sonnet medium (builder-medium), [M] Sonnet high (
     - Status: todo
 36. **[X] T33 core:** request access, the auth flows, and abuse protection.
     - Footprint: `accounts`, `core.web` (public routes, rate limits), `config` (Turnstile, email), backend templates (landing), fe:landing (?). Flags: api, migrations (?).
-    - Status: in progress (2026-12-12, lane 2)
+    - Status: done (2026-12-13; D-330; off in production until Adam turns it on; accounts 0007 applied in dev)
 37. **[H] The rest of T33.**
     - Footprint: `accounts` (push subscriptions, invites), fe:platform (notifications), fe:pwa (push in the service worker). Flags: api, migrations (?).
     - Status: todo
@@ -457,7 +457,7 @@ P1. **[H] Parallel readiness (Adam, 2026-11-23; D-98).** Runs alone, in the main
       - Status: todo
 45. **[M] The rest of T39.**
     - Footprint: `android`. Flags: none.
-    - Status: todo
+    - Status: in progress (2026-12-13, lane 2, Sonnet high)
 46. **[M] Optional, in order:** split 2026-11-23 into one item per task so each can pair.
     - **46a [M] T16:** the other flight importers.
       - Footprint: `flights`, `history` (import kinds). Flags: migrations (?), api (?).
@@ -660,3 +660,4 @@ Nature: mech = mechanical, mod = moderate, hard. Size is S/M/L/XL with approxima
 - 2026-12-08 22:17: autonomous run window ended (Adam: until 22:00 Tue). 34 [X] and 44 [H] were stopped by the usage limit at ~02:00 Tue (resets 23:40) and stay in progress: re-dispatch 34 fresh, 44 with the interruption rule. Summary at the top of NEXT.md.
 - 2026-12-12: run resumed (Adam: "continue orchestration in autonomous mode"); 34 and 44 resumed from their interrupted sessions. Full suite on main green (4116 + 439). D-301 (Adam): model and effort per item ([S]/[M] Sonnet, [H]/[X] Opus) with a step up after rework. Item 44 verified and merged (D-310): sent back once because a build from an empty Gradle cache failed dependency verification (5 BOM/parent POMs missing); fixed, `./dev android test` green in the main checkout, lint clean; no backend/frontend change, so the quick suite wasn't re-run (full suite just ran on its parent). Added 44b and 44c (companion token scopes, NEXT-44's B1–B3) and 43h (trip-sheet false warning, e2e leftovers, smoke expectations; after 34). 36 [X] to lane 2.
 - 2026-12-12: item 34 verified and merged (D-320; `./dev test-quick` 4204 + 452 in the main checkout, lint clean; e2e green in the lane). trips 0014 applied in dev. It narrowed the matrix: an Admin can't merge two owners' trips (that would take a trip from its owner without their say, as D-17); across owners only the trip's owner acts, by joining. Delta review steps 20–21 added (34, 44). 43h [M, Sonnet high] to lane 1.
+- 2026-12-13: item 36 verified and merged (D-330; `./dev test-quick` 4426 + 467 in the main checkout, lint clean; e2e green in the lane). Request access behind `TRAVEL_REQUEST_ACCESS` (on in dev/lanes, off in production); accounts 0007 applied in dev; OpenAPI regenerated after the rebase onto 34 (no diff). Delta review step 22 added. 45 [M, Sonnet high] to lane 2.

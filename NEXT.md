@@ -8,8 +8,9 @@ Handoff note for the next session or subagent. Keep it short; overwrite, don't a
 - Merged: 44 (D-310; Android skeleton, `./dev android build|test`), 34 (D-320; duplicate check on trip/edit pages and /review, merge (same owner, whoever can edit both; earlier trip survives), join (your trip into one you're on); trips 0014 applied in dev). Full suite on main green before them (4116 + 439).
 - For Adam (34): an Admin can't merge two owners' trips (narrower than the matrix said); try the duplicate offer and merge on two of his own overlapping trips.
 - For item 35 (transfers): a pending transfer blocks a merge or join of that trip. For T37 (38): drop public snapshots of deleted trips (a merge already does).
-- In flight: 36 [X] lane 2 (request access; built behind a setting that defaults off in production), 43h [M, Sonnet high] lane 1.
-- Next: 35, 44b, 45, 44c. D-301: [S]/[M] items run on Sonnet.
+- Merged: 36 (D-330; request access at /request-access, admin decisions at /app/admin with a fresh sign-in, first-login welcome; `TRAVEL_REQUEST_ACCESS` on in dev, off in production; accounts 0007 applied in dev). Item 37 seams (webpush channel, invites/QR): `git log --all -- NEXT-36.md`. The dev→prod copy still carries dev's access requests and allowlist rows (none in real dev).
+- In flight: 43h [M, Sonnet high] lane 1 (verifying), 45 [M, Sonnet high] lane 2.
+- Next: 35, 44b, 44c, 37. D-301: [S]/[M] items run on Sonnet.
 - Adam's to-do page: https://claude.ai/artifact/4N9BpVQnBHexNz9Cojniw5 (read its answers only when he asks).
 
 ## Autonomous run ended (22:00 Tue 2026-12-08; summary for Adam)
