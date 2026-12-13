@@ -537,6 +537,13 @@ page.on("response", (r) => {
 await page.getByRole("link", { name: "Trips" }).click();
 await page.getByRole("link", { name: "Import", exact: true }).click();
 await page.getByRole("heading", { name: "Import trips from a spreadsheet" }).waitFor();
+// Flight exports (item 46a-1) live on the same page: the format picker offers both apps. No
+// upload here: it would leave flights and candidate trips behind.
+await page.getByRole("heading", { name: "Import flights from an app" }).waitFor();
+const flightFormats = await page.getByRole("combobox", { name: "Format" }).locator("option").allTextContents();
+if (!flightFormats.includes("MyFlightRadar24") || !flightFormats.includes("Flighty")) {
+  throw new Error(`flight format picker lists ${flightFormats.join(", ")}`);
+}
 const sheetChooser = page.waitForEvent("filechooser");
 await page.getByRole("button", { name: /Upload a trip spreadsheet/ }).click();
 await (await sheetChooser).setFiles("fixtures/trip-sheet-synthetic.xlsx");

@@ -26,7 +26,8 @@ frontend/src/
   routing/              a leg's route view: LegRoutePage (list pane), LegRouteLayer (map) - the
                         slot for items 25-26
   imports/              trip spreadsheets (item 14c-2): ImportsPage (/imports), TripSheetPreviewPage
-                        (/imports/:id), TabCard, SheetLayers (map), sheet.ts (pure logic), paths.ts
+                        (/imports/:id), TabCard, SheetLayers (map), sheet.ts (pure logic), paths.ts;
+                        FlightImports + flightKinds.ts (flight exports, item 46a-1)
   vehicles/             vehicles (item 23): VehiclesPage (/vehicles), VehiclePage (/vehicles/:id:
                         owners editor, merge, delete), VehicleForm (new/edit, "Is it this one?"),
                         VehiclePicker (+ RentalForm) for the leg form, ownership.ts (pure rules)

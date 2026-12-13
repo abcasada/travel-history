@@ -51,6 +51,36 @@ does nothing; a newer version updates changed rows and adds new ones, and never 
 flight that is missing from it. Uploading the template through the app's upload API with kind
 `flights_template` does the same.
 
+## Importing from MyFlightRadar24 or Flighty
+
+If you kept your flights in one of these apps you can skip the spreadsheet: export the CSV and
+upload it on **Imports** (menu, or `/app/imports`), under *Import flights from an app*.
+
+- **MyFlightRadar24:** open your profile on myflightradar24.com, then Settings, then Export
+  (CSV). Airports and airlines come as `Name (IATA/ICAO)`, times are local, `00:00:00` means
+  unknown, and seat, class and reason are numbers; all of that is read for you.
+- **Flighty:** in the app, Settings, then Export flights (CSV). Actual times are used when
+  Flighty has them, else the scheduled ones. Cancelled flights are skipped (the import report
+  lists them); a diverted flight is recorded at the airport it landed at, with the plan in its
+  notes. Booking codes (PNR), terminals and gates are not imported.
+
+Choose the format in the list, or leave *Detect from the file*; a file of the wrong kind is
+refused with the name of the likely right one. The import runs like the template's: each flight
+is matched to airports, airlines and aircraft by its date, rows that can't be matched stay as
+*needs attention* with their reason, flights are grouped into trips for you to review on
+**Flights**, and importing a newer export later adds and updates flights but never deletes one;
+a trip you have confirmed is flagged for review instead of changed. A flight number that doesn't
+start with its airline's code (a codeshare) gets a warning. From the command line:
+
+```sh
+./dev manage flights_import you@example.com data/private/flighty.csv            # format detected
+./dev manage flights_import you@example.com data/private/export.csv --kind myflightradar24
+```
+
+Both formats are documented only by the apps' own pages, so if your export has a column this
+reader doesn't know, the rows still import (with warnings); tell the project and the mapping is
+a small change (docs/design/flights.md §12.3).
+
 Grouping flights into trips, arcs on the map and matching with Timeline flights come in
 milestones 3.3 and 3.4.
 
