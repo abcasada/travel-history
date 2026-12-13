@@ -1,14 +1,21 @@
-"""The public snapshot builder (permissions.md §6.5, §6.6; work-order item 38, D-420): what it
-copies, what it leaves out, privacy zones, consent, and when it rebuilds."""
+"""The public snapshot builder and renderer (permissions.md §6.5, §6.6; work-order item 38,
+D-420): sentinel leak tests, privacy-zone clipping, consent, and when snapshots are rebuilt or
+withdrawn. Everything here is SYNTHETIC: generic public coordinates and made-up names."""
 
 import datetime as dt
+import json
+import math
+import uuid
 
 import pytest
 from django.contrib.gis.geos import LineString, MultiLineString, Point
-from django.db import connection
+from django.db import IntegrityError, connection, transaction
+from django.db.backends.postgresql.psycopg_any import DateTimeTZRange
 
+from tests import photo_data
 from tests.factories import (
     LegFactory,
+    LocationPointFactory,
     ParticipantFactory,
     PersonFactory,
     RouteFactory,
@@ -16,61 +23,742 @@ from tests.factories import (
     user_with_person,
 )
 from tests.helpers import as_owner
-from travel.history.models import HomePeriod
+from travel.accounts.models import DeviceToken, PublicProfile
+from travel.core.rls import set_context
+from travel.geo.models import GeoNamesPlace
+from travel.history.models import HomePeriod, PlaceHint
+from travel.media import processing, store
+from travel.media.models import Media
 from travel.public import builder
+from travel.trips.models import (
+    LegParticipantOverride,
+    Place,
+    Purpose,
+    Stop,
+    Tag,
+    TrackContribution,
+    Trip,
+    TripNote,
+    TripParticipant,
+    TripTag,
+)
+from travel.vehicles.models import Vehicle, VehicleOwnership
 
-pytestmark = pytest.mark.django_db
+pytestmark = pytest.mark.django_db(databases=["default", "ratelimit"])
 
-# Synthetic points: a "home" at a city centre and a destination ~100 km east.
-HOME = Point(-97.3375, 37.6922, srid=4326)
-AWAY = Point(-96.2, 37.6922, srid=4326)
+# Generic public points (Kansas city centres) on one parallel, so distances are easy to read.
+LAT = 37.6922
+HOME = Point(-97.3375, LAT, srid=4326)  # Wichita
+MIDWAY = Point(-96.8, LAT, srid=4326)
+AWAY = Point(-96.2, LAT, srid=4326)
+FAR = Point(-95.6, LAT, srid=4326)
+# Where the raw history point sits: a coordinate that must never surface.
+RAW_LON, RAW_LAT = -98.765432, 38.123456
 
 
-def snapshot_row(trip_id):
+def metres_between(a, b) -> float:
+    """Great-circle distance in metres (spherical, good to well under 1 % here)."""
+    lon1, lat1, lon2, lat2 = map(math.radians, (a[0], a[1], b[0], b[1]))
+    h = math.sin((lat2 - lat1) / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(
+        (lon2 - lon1) / 2
+    ) ** 2
+    return 2 * 6_371_008.8 * math.asin(math.sqrt(h))
+
+
+def line(*points):
+    return MultiLineString(LineString(*points, srid=4326), srid=4326)
+
+
+def leg_with_route(trip, author, sequence, geom, **leg_fields):
+    leg = LegFactory(trip=trip, author=author, sequence=sequence, **leg_fields)
+    route = RouteFactory(leg=leg, created_by=author, geom=geom)
+    leg.current_route = route
+    leg.save(update_fields=["current_route"])
+    return leg
+
+
+def snapshot(trip_id) -> dict | None:
+    """The trip's snapshot row as the owner role sees it (travel_app can't read it)."""
     with as_owner(), connection.cursor() as cursor:
         cursor.execute(
-            "SELECT title, ST_AsText(geometry), legs, stops, participants, notes "
-            "FROM public_publictripsnapshot WHERE trip_id = %s",
+            "SELECT row_to_json(s)::text, ST_AsGeoJSON(s.geometry) "
+            "FROM public_publictripsnapshot s WHERE trip_id = %s",
+            [trip_id],
+        )
+        row = cursor.fetchone()
+    if row is None:
+        return None
+    data = json.loads(row[0])
+    data["geojson"] = json.loads(row[1]) if row[1] else None
+    return data
+
+
+def all_public_rows() -> str:
+    """Every row of every snapshot table, as text."""
+    with as_owner(), connection.cursor() as cursor:
+        parts = []
+        for table in (
+            "public_publictripsnapshot",
+            "public_publicmediafile",
+            "public_publicprofilesnapshot",
+        ):
+            cursor.execute(f"SELECT coalesce(json_agg(t)::text, '') FROM {table} t")  # noqa: S608
+            parts.append(cursor.fetchone()[0])
+    return "\n".join(parts)
+
+
+def state(trip_id):
+    with as_owner(), connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT dirty, radius_m, failed_at IS NOT NULL FROM public_publictripstate "
+            "WHERE trip_id = %s",
             [trip_id],
         )
         return cursor.fetchone()
 
 
-def test_smoke_build_and_clip():
-    with as_owner():
-        alice = user_with_person(display_name="Alice")
-        trip = TripFactory(owner=alice, visibility="public", public_mode="unlisted")
-        leg = LegFactory(trip=trip, author=alice, sequence=1)
-        route = RouteFactory(
-            leg=leg,
-            created_by=alice,
-            geom=MultiLineString(LineString(HOME, AWAY, srid=4326), srid=4326),
+def queued_jobs() -> int:
+    with as_owner(), connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT count(*) FROM procrastinate_jobs WHERE task_name = 'public.build_snapshots' "
+            "AND status = 'todo'"
         )
-        leg.current_route = route
-        leg.save(update_fields=["current_route"])
-        HomePeriod.objects.create(person=alice.person, managed_by=alice, point=HOME)
-    builder.rebuild(trip.pk)
-    row = snapshot_row(trip.pk)
-    assert row is not None
-    print(row)
+        return cursor.fetchone()[0]
 
 
-@pytest.mark.django_db(databases=["default", "ratelimit"])
-def test_smoke_render(client, settings):
+def lines_of(snap) -> list:
+    return snap["geojson"]["coordinates"] if snap and snap["geojson"] else []
+
+
+def first_point(snap):
+    return lines_of(snap)[0][0]
+
+
+def public_trip(owner, **fields):
+    return TripFactory(owner=owner, visibility="public", public_mode="unlisted", **fields)
+
+
+@pytest.fixture
+def pages_on(settings):
+    settings.TRAVEL_PUBLIC_SHARING = True
     settings.TRAVEL_PUBLIC_SCOPE = "all"
+    return settings
+
+
+# --- 1. Sentinel leak test (§6.5) ------------------------------------------------------------
+
+# Every private field holds one of these; none may reach a snapshot row or a public response.
+SENTINELS = {
+    "trip_notes": "SNTL-TRIP-NOTES",
+    "leg_notes": "SNTL-LEG-NOTES",
+    "stop_notes": "SNTL-STOP-NOTES",
+    "place_name": "SNTL-PLACE-NAME",
+    "place_address": "SNTL-PLACE-ADDRESS",
+    "home_address": "SNTL-HOME-ADDRESS",
+    "home_label": "SNTL-HOME-LABEL",
+    "purpose": "SNTL-PURPOSE",
+    "tag": "SNTL-TAG",
+    "vehicle": "SNTL-HIDDEN-VEHICLE",
+    "flight_number": "SNTL9",
+    "seat": "SNTL7Z",
+    "registration": "SNTL-REG",
+    "origin_label": "SNTL-ORIGIN-LABEL",
+    "destination_label": "SNTL-DESTINATION-LABEL",
+    "owner_private_note": "SNTL-OWNER-UNSHARED-NOTE",
+    "bob_name": "SNTL-BOB-NOT-CONSENTING",
+    "bob_note": "SNTL-BOB-NOTE",
+    "kid_name": "SNTL-KID-NOT-CONSENTING",
+    "kid_person_notes": "SNTL-PERSON-NOTES",
+    "caption": "SNTL-CAPTION",
+    "alice_email": "sntl-alice-email",
+    "bob_email": "sntl-bob-email",
+    "oidc_sub": "SNTL-OIDC-SUB",
+    "device_token": "SNTL-DEVICE-NAME",
+    "unpicked_photo": "SNTL-UNPICKED",
+    "bob_photo": "SNTL-BOB-PHOTO",
+    "raw_lon": f"{RAW_LON:.4f}",
+    "raw_lat": f"{RAW_LAT:.4f}",
+    "home_lon": f"{HOME.x:.4f}",
+    "other_trip": "SNTL-OTHER-TRIP",
+}
+# What the page must show (so the test isn't vacuous).
+SHOWN = ("Carol Consents", "PUBLIC-OK-NOTE", "Shared description", "Sentinel Town")
+
+
+@pytest.fixture
+def leaky_trip(tmp_path, settings):
+    """Alice's public trip with a sentinel in every private field, plus content that may be
+    shown: carol agreed, bob and the kid didn't."""
+    settings.BULK_DIR = tmp_path
+    s = SENTINELS
+    with as_owner():
+        alice = user_with_person(display_name="Alice", email=f"{s['alice_email']}@example.test")
+        alice.oidc_sub = s["oidc_sub"]
+        alice.save(update_fields=["oidc_sub"])
+        bob = user_with_person(display_name=s["bob_name"], email=f"{s['bob_email']}@example.test")
+        carol = user_with_person(display_name="Carol Consents")
+        kid = PersonFactory(
+            created_by=alice, display_name=s["kid_name"], notes=s["kid_person_notes"]
+        )
+        purpose = Purpose.objects.create(owner=alice, name=s["purpose"])
+        trip = public_trip(
+            alice,
+            title="Synthetic public trip",
+            notes=s["trip_notes"],
+            purpose=purpose,
+            public_description="Shared description",
+        )
+        TripFactory(owner=alice, visibility="private", title=s["other_trip"])
+        ParticipantFactory(trip=trip, person=bob.person, added_by=alice)
+        ParticipantFactory(trip=trip, person=kid, added_by=alice)
+        ParticipantFactory(trip=trip, person=carol.person, added_by=alice, public_consent=True)
+        tag = Tag.objects.create(owner=alice, name=s["tag"])
+        TripTag.objects.create(trip=trip, tag=tag, author=alice)
+        vehicle = Vehicle.objects.create(nickname=s["vehicle"], created_by=alice, hidden=True)
+        VehicleOwnership.objects.create(
+            vehicle=vehicle, owner_person=alice.person, created_by=alice
+        )
+        leg_with_route(
+            trip,
+            alice,
+            1,
+            line(HOME, AWAY),
+            notes=s["leg_notes"],
+            vehicle=vehicle,
+            origin_label=s["origin_label"],
+            destination_label=s["destination_label"],
+        )
+        leg_with_route(
+            trip,
+            alice,
+            2,
+            line(AWAY, FAR),
+            mode="flight",
+            flight_number=s["flight_number"],
+            seat=s["seat"],
+            aircraft_registration=s["registration"],
+        )
+        # Bob's own leg: he didn't agree, so it stays out.
+        leg_with_route(
+            trip,
+            bob,
+            3,
+            line(FAR, Point(-95.0, 38.5, srid=4326)),
+            is_contribution=True,
+            participant_scope="author",
+        )
+        HomePeriod.objects.create(
+            person=alice.person,
+            managed_by=alice,
+            point=HOME,
+            address=s["home_address"],
+            label=s["home_label"],
+        )
+        town = GeoNamesPlace.objects.create(
+            geonameid=990001,
+            name="Sentinel Town",
+            point=AWAY,
+            admin1_name="Kansas",
+            country_name="United States",
+        )
+        Stop.objects.create(
+            trip=trip,
+            kind="lodging",
+            author=alice,
+            notes=s["stop_notes"],
+            arrive_utc=dt.datetime(2024, 5, 3, 2, 30, tzinfo=dt.UTC),
+            tz="America/Chicago",
+            place=Place.objects.create(
+                owner=alice,
+                name=s["place_name"],
+                address=s["place_address"],
+                point=AWAY,
+                near_geonames_id=town.pk,
+            ),
+        )
+        TripNote.objects.create(
+            trip=trip, author=alice, body="PUBLIC-OK-NOTE", public_consent=True
+        )
+        TripNote.objects.create(trip=trip, author=alice, body=s["owner_private_note"])
+        # Bob agreed to his note, but not to being shown on the trip: it stays out.
+        TripNote.objects.create(trip=trip, author=bob, body=s["bob_note"], public_consent=True)
+        TrackContribution.objects.create(
+            trip=trip,
+            author=bob,
+            public_consent=True,
+            time_range=DateTimeTZRange(
+                dt.datetime(2024, 5, 1, 14, tzinfo=dt.UTC),
+                dt.datetime(2024, 5, 1, 18, tzinfo=dt.UTC),
+            ),
+        )
+        LocationPointFactory(owner=alice, geom=Point(RAW_LON, RAW_LAT, srid=4326))
+        DeviceToken.objects.create(
+            user=alice,
+            name=s["device_token"],
+            kind="owntracks",
+            token_prefix="trk_x",
+            token_hash="9" * 64,
+        )
+        # Photos: a real re-encode of a JPEG full of metadata (picked and agreed), one not
+        # picked, one by bob (picked and agreed, but bob isn't shown).
+        source = tmp_path / "upload.jpg"
+        source.write_bytes(photo_data.jpeg())
+        done = processing.process(source, 64_000_000)
+        display, thumb = store.write_photo(trip.pk, uuid.uuid4().hex, done.display, done.thumb)
+        picked = Media.objects.create(
+            trip=trip,
+            author=alice,
+            display_path=display,
+            thumb_path=thumb,
+            width=done.width,
+            height=done.height,
+            caption=s["caption"],
+            public_selected=True,
+            public_consent=True,
+        )
+        Media.objects.create(
+            trip=trip,
+            author=alice,
+            display_path=f"{trip.pk}/{s['unpicked_photo']}-display.webp",
+            thumb_path=f"{trip.pk}/{s['unpicked_photo']}-thumb.webp",
+            public_consent=True,
+        )
+        Media.objects.create(
+            trip=trip,
+            author=bob,
+            display_path=f"{trip.pk}/{s['bob_photo']}-display.webp",
+            thumb_path=f"{trip.pk}/{s['bob_photo']}-thumb.webp",
+            public_selected=True,
+            public_consent=True,
+        )
+        PublicProfile.objects.create(
+            user=alice, slug="synthetic-alice", display_name="Synthetic Alice", enabled=True
+        )
+        Trip.objects.filter(pk=trip.pk).update(public_mode="listed")
+    builder.process_queue()
+    with as_owner():
+        trip.refresh_from_db()
+    return trip, picked
+
+
+def _responses(client, trip):
+    bodies = []
+    for path in (
+        f"/t/{trip.public_slug}",
+        "/u/synthetic-alice",
+        f"/u/synthetic-alice/{trip.public_slug}",
+    ):
+        response = client.get(path)
+        assert response.status_code == 200, path
+        bodies.append((path, response.content.decode()))
+    with as_owner(), connection.cursor() as cursor:
+        cursor.execute("SELECT id FROM public_publicmediafile")
+        files = [row[0] for row in cursor.fetchall()]
+    assert len(files) == 1
+    for size in ("thumb", "display"):
+        response = client.get(f"/pm/{files[0]}/{size}")
+        assert response.status_code == 200
+        bodies.append((size, b"".join(response.streaming_content).decode("latin-1")))
+    return bodies
+
+
+def test_no_sentinel_reaches_a_snapshot_or_a_public_page(client, pages_on, leaky_trip):
+    trip, picked = leaky_trip
+    rows = all_public_rows()
+    pages = _responses(client, trip)
+    for name, sentinel in SENTINELS.items():
+        assert sentinel.lower() not in rows.lower(), f"{name} in a snapshot row"
+        for path, body in pages:
+            assert sentinel.lower() not in body.lower(), f"{name} in {path}"
+    for path, body in pages:
+        for marker in photo_data.MARKERS:
+            assert marker not in body, f"{marker} (photo metadata) in {path}"
+        assert picked.display_path not in body, path
+        assert picked.thumb_path not in body, path
+    trip_page = pages[0][1]
+    for shown in SHOWN:
+        assert shown in trip_page
+    assert "2024-05-02" in trip_page  # the stop's local date, not its UTC one
+
+
+def test_snapshot_columns_are_exactly_the_allowlist():
+    from travel.public.models import (
+        PUBLIC_MEDIA_FIELDS,
+        PUBLIC_PROFILE_FIELDS,
+        PUBLIC_TRIP_FIELDS,
+    )
+
+    expected = {
+        "public_publictripsnapshot": set(PUBLIC_TRIP_FIELDS),
+        "public_publicmediafile": set(PUBLIC_MEDIA_FIELDS),
+        "public_publicprofilesnapshot": set(PUBLIC_PROFILE_FIELDS),
+    }
+    with as_owner(), connection.cursor() as cursor:
+        for table, columns in expected.items():
+            cursor.execute(
+                "SELECT column_name FROM information_schema.columns WHERE table_name = %s",
+                [table],
+            )
+            assert {row[0] for row in cursor.fetchall()} == columns, table
+
+
+# --- 2. Privacy zones (D-25, Q-11) -----------------------------------------------------------
+
+
+@pytest.fixture
+def from_home():
+    """Alice drives from her home to AWAY on a public trip."""
     with as_owner():
         alice = user_with_person(display_name="Alice")
-        trip = TripFactory(owner=alice, visibility="public", public_mode="unlisted")
-        leg = LegFactory(trip=trip, author=alice, sequence=1)
-        route = RouteFactory(
-            leg=leg,
-            created_by=alice,
-            geom=MultiLineString(LineString(HOME, AWAY, srid=4326), srid=4326),
+        trip = public_trip(alice)
+        leg_with_route(trip, alice, 1, line(HOME, MIDWAY, AWAY))
+        HomePeriod.objects.create(person=alice.person, managed_by=alice, point=HOME)
+    builder.process_queue()
+    return alice, trip
+
+
+def test_a_route_from_home_is_cut_at_the_radius(from_home):
+    _alice, trip = from_home
+    snap = snapshot(trip.pk)
+    start = first_point(snap)
+    assert 990 <= metres_between(start, (HOME.x, HOME.y)) <= 1010
+    for part in lines_of(snap):
+        for point in part:
+            assert metres_between(point, (HOME.x, HOME.y)) >= 990
+    assert state(trip.pk) == (False, 1000, False)
+
+
+def test_changing_the_radius_setting_rebuilds(from_home):
+    _alice, trip = from_home
+    with as_owner():
+        assert builder.sync_settings(2500) == 1  # migrate does this with the new setting
+    assert queued_jobs() >= 1
+    builder.process_queue()
+    start = first_point(snapshot(trip.pk))
+    assert 2480 <= metres_between(start, (HOME.x, HOME.y)) <= 2520
+    assert state(trip.pk) == (False, 2500, False)
+    with as_owner():
+        assert builder.sync_settings(2500) == 0  # unchanged: nothing to rebuild
+
+
+def test_the_radius_has_a_floor():
+    with as_owner(), pytest.raises(IntegrityError, match="publicsettings_radius_floor"):
+        with transaction.atomic():
+            builder.sync_settings(150)
+
+
+def test_a_pass_by_any_participants_home_is_cut_out():
+    """A home of someone else on the trip (bob, who didn't even agree to be shown), passed in
+    the middle of the trip: that stretch is removed (D-25), and so is a stop inside it."""
+    with as_owner():
+        alice = user_with_person(display_name="Alice")
+        bob = user_with_person(display_name="Bob")
+        trip = public_trip(alice)
+        ParticipantFactory(trip=trip, person=alice.person, added_by=alice)
+        ParticipantFactory(trip=trip, person=bob.person, added_by=alice)
+        leg_with_route(trip, alice, 1, line(HOME, MIDWAY, FAR))
+        HomePeriod.objects.create(person=bob.person, managed_by=bob, point=MIDWAY)
+        town = GeoNamesPlace.objects.create(geonameid=990002, name="Midway Town", point=MIDWAY)
+        Stop.objects.create(
+            trip=trip,
+            kind="visit",
+            author=alice,
+            place=Place.objects.create(owner=alice, point=MIDWAY, near_geonames_id=town.pk),
         )
-        leg.current_route = route
-        leg.save(update_fields=["current_route"])
+    builder.process_queue()
+    snap = snapshot(trip.pk)
+    assert len(lines_of(snap)) == 2  # split around bob's home
+    for part in lines_of(snap):
+        for point in part:
+            assert metres_between(point, (MIDWAY.x, MIDWAY.y)) >= 990
+    assert snap["stops"] == []
+
+
+def test_a_google_home_hint_and_a_suggested_home_count_a_rejected_one_doesnt():
+    with as_owner():
+        alice = user_with_person(display_name="Alice")
+        trip = public_trip(alice)
+        leg_with_route(trip, alice, 1, line(HOME, MIDWAY, AWAY, FAR))
+        PlaceHint.objects.create(owner=alice, label="HOME", place_id="h", point=MIDWAY)
+        HomePeriod.objects.create(
+            person=alice.person, managed_by=alice, point=AWAY, status="suggested"
+        )
+        HomePeriod.objects.create(
+            person=alice.person, managed_by=alice, point=HOME, status="rejected"
+        )
+    builder.process_queue()
+    snap = snapshot(trip.pk)
+    assert metres_between(first_point(snap), (HOME.x, HOME.y)) < 10  # rejected: not a zone
+    for part in lines_of(snap):
+        for point in part:
+            assert metres_between(point, (MIDWAY.x, MIDWAY.y)) >= 990
+            assert metres_between(point, (AWAY.x, AWAY.y)) >= 990
+
+
+def test_adding_a_home_rebuilds_the_trip(from_home):
+    alice, trip = from_home
+    with as_owner():
+        HomePeriod.objects.create(person=alice.person, managed_by=alice, point=AWAY)
+    assert state(trip.pk)[0] is True
+    builder.process_queue()
+    last = lines_of(snapshot(trip.pk))[-1][-1]
+    assert 990 <= metres_between(last, (AWAY.x, AWAY.y)) <= 1010
+
+
+# --- 3. Consent (§6.6) -----------------------------------------------------------------------
+
+
+@pytest.fixture
+def shared():
+    """Alice's public trip with alice (not agreeing to her name), bob (Member) and the kid (no
+    account, managed by alice) on it. Bob contributed a leg, a note and a photo, each with its
+    own flag set."""
+    with as_owner():
+        alice = user_with_person(display_name="Alice")
+        bob = user_with_person(display_name="Bob")
+        kid = PersonFactory(created_by=alice, display_name="Kid")
+        trip = public_trip(alice)
+        ParticipantFactory(trip=trip, person=alice.person, added_by=alice)
+        bob_row = ParticipantFactory(trip=trip, person=bob.person, added_by=alice)
+        kid_row = ParticipantFactory(trip=trip, person=kid, added_by=alice)
+        leg_with_route(trip, alice, 1, line(AWAY, FAR))
+        bob_leg = leg_with_route(
+            trip, bob, 2, line(FAR, Point(-95.0, LAT, srid=4326)),
+            is_contribution=True, participant_scope="author",
+        )  # fmt: skip
+        TripNote.objects.create(trip=trip, author=bob, body="Bob's words", public_consent=True)
+        Media.objects.create(
+            trip=trip, author=bob, display_path="x/b.webp", thumb_path="x/b-t.webp",
+            public_selected=True, public_consent=True,
+        )  # fmt: skip
+    builder.process_queue()
+    return alice, bob, kid, trip, bob_row, kid_row, bob_leg
+
+
+def _media_rows(trip_id) -> int:
+    with as_owner(), connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT count(*) FROM public_publicmediafile f JOIN public_publictripsnapshot s "
+            "ON s.id = f.snapshot_id WHERE s.trip_id = %s",
+            [trip_id],
+        )
+        return cursor.fetchone()[0]
+
+
+def test_without_consent_a_participants_name_legs_notes_and_photos_stay_out(shared):
+    *_, trip, _bob_row, _kid_row, _bob_leg = shared
+    snap = snapshot(trip.pk)
+    assert snap["participants"] == []
+    assert [leg["mode"] for leg in snap["legs"]] == ["drive"]
+    assert snap["notes"] == []
+    assert _media_rows(trip.pk) == 0
+
+
+def test_with_consent_they_appear_and_withdrawing_it_takes_them_out(shared):
+    _alice, _bob, _kid, trip, bob_row, kid_row, _bob_leg = shared
+    with as_owner():
+        TripParticipant.objects.filter(pk=bob_row.pk).update(public_consent=True)
+        # The kid has no account: alice, who manages the kid, decides (D-21, Q-7).
+        TripParticipant.objects.filter(pk=kid_row.pk).update(public_consent=True)
+    builder.process_queue()
+    snap = snapshot(trip.pk)
+    assert snap["participants"] == ["Bob", "Kid"]
+    assert len(snap["legs"]) == 2
+    assert snap["notes"] == [{"author": "Bob", "body": "Bob's words"}]
+    assert _media_rows(trip.pk) == 1
+    with as_owner():
+        TripParticipant.objects.filter(pk=bob_row.pk).update(public_consent=False)
+    assert state(trip.pk)[0] is True  # queued by the change itself
+    builder.process_queue()
+    snap = snapshot(trip.pk)
+    assert snap["participants"] == ["Kid"]
+    assert len(snap["legs"]) == 1 and snap["notes"] == [] and _media_rows(trip.pk) == 0
+
+
+def test_each_note_and_photo_needs_its_own_flag_and_photos_the_owners_pick(shared):
+    _alice, _bob, _kid, trip, bob_row, *_ = shared
+    with as_owner():
+        TripParticipant.objects.filter(pk=bob_row.pk).update(public_consent=True)
+        TripNote.objects.filter(trip=trip).update(public_consent=False)
+        Media.objects.filter(trip=trip).update(public_selected=False)
+    builder.process_queue()
+    snap = snapshot(trip.pk)
+    assert snap["notes"] == [] and _media_rows(trip.pk) == 0
+    with as_owner():
+        Media.objects.filter(trip=trip).update(public_selected=True, public_consent=False)
+    builder.process_queue()
+    assert _media_rows(trip.pk) == 0
+
+
+def test_the_owners_note_needs_only_its_flag_and_their_name_their_consent():
+    with as_owner():
+        alice = user_with_person(display_name="Alice")
+        trip = public_trip(alice)
+        TripNote.objects.create(trip=trip, author=alice, body="Owner words", public_consent=True)
+    builder.process_queue()
+    assert snapshot(trip.pk)["notes"] == [{"author": None, "body": "Owner words"}]
+    with as_owner():
+        ParticipantFactory(trip=trip, person=alice.person, added_by=alice, public_consent=True)
+    builder.process_queue()
+    snap = snapshot(trip.pk)
+    assert snap["notes"] == [{"author": "Alice", "body": "Owner words"}]
+    assert snap["participants"] == ["Alice"]
+
+
+def test_an_owners_leg_only_non_consenting_people_were_on_stays_out(shared):
+    alice, bob, _kid, trip, *_ = shared
+    with as_owner():
+        leg = leg_with_route(trip, alice, 5, line(FAR, AWAY))
+        # Only the kid was on it (alice and bob, the other trip-level people, taken off it).
+        for person in (alice.person, bob.person):
+            LegParticipantOverride.objects.create(
+                leg=leg, person=person, include=False, set_by=alice
+            )
+    builder.process_queue()
+    assert len(snapshot(trip.pk)["legs"]) == 1  # the kid didn't agree
+    with as_owner():
+        LegParticipantOverride.objects.filter(leg=leg, person=alice.person).delete()
+    builder.process_queue()
+    assert len(snapshot(trip.pk)["legs"]) == 2  # the owner was on it too
+
+
+# --- 4. Rebuilt, withdrawn ---------------------------------------------------------------------
+
+
+def test_an_edit_queues_a_rebuild_through_the_job_system(from_home):
+    _alice, trip = from_home
+    before = queued_jobs()
+    with as_owner():
+        Trip.objects.filter(pk=trip.pk).update(title="Renamed")
+    assert state(trip.pk)[0] is True
+    assert queued_jobs() == before + 1
+    with as_owner():
+        Trip.objects.filter(pk=trip.pk).update(title="Renamed again")
+    assert queued_jobs() == before + 1  # already queued
+    from travel.public.tasks import build_snapshots
+
+    assert build_snapshots() == 1
+    assert snapshot(trip.pk)["title"] == "Renamed again"
+
+
+def test_a_non_public_trips_edits_queue_nothing():
+    with as_owner():
+        alice = user_with_person(display_name="Alice")
+        trip = TripFactory(owner=alice, visibility="family")
+        before = queued_jobs()
+        leg_with_route(trip, alice, 1, line(HOME, AWAY))
+    assert queued_jobs() == before
+    assert state(trip.pk) is None
+
+
+def test_sharing_off_and_delete_withdraw_at_once(from_home):
+    _alice, trip = from_home
+    assert snapshot(trip.pk) is not None
+    with as_owner():
+        Trip.objects.filter(pk=trip.pk).update(visibility="family", public_mode="")
+    assert snapshot(trip.pk) is None and state(trip.pk) is None  # same transaction, no job
+    with as_owner():
+        Trip.objects.filter(pk=trip.pk).update(visibility="public", public_mode="unlisted")
+    builder.process_queue()
+    assert snapshot(trip.pk) is not None
+    with as_owner():
+        Trip.objects.filter(pk=trip.pk).delete()
+    assert snapshot(trip.pk) is None and state(trip.pk) is None
+
+
+def test_a_transferred_trip_stops_being_public(from_home):
+    """D-360 + D-420: the new owner hasn't chosen to publish; the trip goes to the family with
+    a new link, and the old link answers nothing."""
+    _alice, trip = from_home
+    old_slug = trip.public_slug
+    with as_owner():
+        carol = user_with_person(display_name="Carol")
+        Trip.objects.filter(pk=trip.pk).update(owner=carol)
+        trip.refresh_from_db()
+    assert (trip.visibility, trip.public_mode) == ("family", "")
+    assert trip.public_slug != old_slug and len(trip.public_slug) == 22
+    assert snapshot(trip.pk) is None
+
+
+def test_a_merge_drops_the_other_trips_snapshot():
+    with as_owner():
+        alice = user_with_person(display_name="Alice")
+        survivor = TripFactory(owner=alice, visibility="family")
+        other = public_trip(alice)
+        leg_with_route(other, alice, 1, line(AWAY, FAR))
+    builder.process_queue()
+    assert snapshot(other.pk) is not None
+    set_context(alice.pk)
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT app.merge_trips(%s, %s)", [survivor.pk, other.pk])
+    set_context(None)
+    assert snapshot(other.pk) is None
+    builder.process_queue()
+    assert snapshot(survivor.pk) is None  # the survivor isn't public (narrower visibility)
+
+
+def test_an_inactive_owners_trips_are_withdrawn(from_home):
+    alice, trip = from_home
+    with as_owner():
+        type(alice).objects.filter(pk=alice.pk).update(is_active=False)
+    builder.process_queue()
+    assert snapshot(trip.pk) is None
+
+
+def test_a_failed_build_withdraws_the_page_and_the_sweep_retries(from_home):
+    alice, trip = from_home
+    with as_owner():
+        town = GeoNamesPlace.objects.create(geonameid=990003, name="Some Town", point=AWAY)
+        place = Place.objects.create(owner=alice, point=AWAY, near_geonames_id=town.pk)
+        stop = Stop.objects.create(
+            trip=trip, kind="visit", author=alice, place=place, tz="Not/AZone",
+            arrive_utc=dt.datetime(2024, 5, 2, 12, tzinfo=dt.UTC),
+        )  # fmt: skip
+    builder.process_queue()
+    assert snapshot(trip.pk) is None
+    assert state(trip.pk) == (False, 1000, True)
+    with as_owner():
+        Stop.objects.filter(pk=stop.pk).update(tz="America/Chicago")
+    builder.process_queue()
+    assert snapshot(trip.pk) is not None  # the fix itself queued it
+    with as_owner(), connection.cursor() as cursor:
+        cursor.execute(
+            "UPDATE public_publictripstate SET failed_at = now() WHERE trip_id = %s", [trip.pk]
+        )
+    with as_owner():
+        assert builder.queue_stale() == 1  # the hourly sweep retries failed builds
+    builder.process_queue()
+    assert state(trip.pk) == (False, 1000, False)
+
+
+def test_a_candidate_is_never_published():
+    with as_owner():
+        alice = user_with_person(display_name="Alice")
+        trip = TripFactory(
+            owner=alice, visibility="public", public_mode="unlisted", status="candidate"
+        )
     builder.rebuild(trip.pk)
-    response = client.get(f"/t/{trip.public_slug}")
-    print(response.status_code, dict(response.headers))
-    print(response.content.decode()[:3000])
-    assert response.status_code == 200
+    assert snapshot(trip.pk) is None
+
+
+def test_listed_trips_make_the_profile_unlisted_ones_dont():
+    with as_owner():
+        alice = user_with_person(display_name="Alice")
+        listed = TripFactory(owner=alice, visibility="public", public_mode="listed", title="L")
+        TripFactory(owner=alice, visibility="public", public_mode="unlisted", title="U")
+        profile = PublicProfile.objects.create(
+            user=alice, slug="synthetic-a", display_name="A", enabled=True
+        )
+    builder.process_queue()
+    with as_owner(), connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT trips FROM public_publicprofilesnapshot WHERE user_id = %s", [alice.pk]
+        )
+        trips = json.loads(cursor.fetchone()[0])
+    assert [t["title"] for t in trips] == ["L"]
+    assert trips[0]["slug"] == listed.public_slug
+    with as_owner():
+        PublicProfile.objects.filter(pk=profile.pk).update(enabled=False)
+    with as_owner(), connection.cursor() as cursor:
+        cursor.execute("SELECT count(*) FROM public_publicprofilesnapshot")
+        assert cursor.fetchone()[0] == 0  # withdrawn in the same transaction
