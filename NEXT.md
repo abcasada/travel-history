@@ -5,9 +5,11 @@ Handoff note for the next session or subagent. Keep it short; overwrite, don't a
 ## Autonomous run resumed (2026-12-12, orchestrator)
 
 - Adam: "continue orchestration in autonomous mode" (no end time given: work until out of unblocked work, then leave the end-of-run summary here). Check-in every 20 min resumes builders after usage limits.
-- Merged: 44 (D-310; Android skeleton, `./dev android build|test`). Full suite on main green before it (4116 + 439).
-- In flight: 34 [X] lane 1 (resumed), 36 [X] lane 2 (request access; built behind a setting that defaults off in production).
-- Next: 43h after 34 (shares `trips`), 35, 44b, 45, 44c. D-301: [S]/[M] items run on Sonnet.
+- Merged: 44 (D-310; Android skeleton, `./dev android build|test`), 34 (D-320; duplicate check on trip/edit pages and /review, merge (same owner, whoever can edit both; earlier trip survives), join (your trip into one you're on); trips 0014 applied in dev). Full suite on main green before them (4116 + 439).
+- For Adam (34): an Admin can't merge two owners' trips (narrower than the matrix said); try the duplicate offer and merge on two of his own overlapping trips.
+- For item 35 (transfers): a pending transfer blocks a merge or join of that trip. For T37 (38): drop public snapshots of deleted trips (a merge already does).
+- In flight: 36 [X] lane 2 (request access; built behind a setting that defaults off in production), 43h [M, Sonnet high] lane 1.
+- Next: 35, 44b, 45, 44c. D-301: [S]/[M] items run on Sonnet.
 - Adam's to-do page: https://claude.ai/artifact/4N9BpVQnBHexNz9Cojniw5 (read its answers only when he asks).
 
 ## Autonomous run ended (22:00 Tue 2026-12-08; summary for Adam)

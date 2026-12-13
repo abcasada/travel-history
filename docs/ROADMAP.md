@@ -217,7 +217,7 @@ Tiers (D-301, 2026-12-12): [S] Sonnet medium (builder-medium), [M] Sonnet high (
     - Status: done (2026-12-08; D-300; trips 0013 makes Viewer-owned trips read-only, applied in dev)
 34. **[X] T35:** the merge tool.
     - Footprint: `trips`, `core.policy`, fe:trips. Flags: api, migrations (?).
-    - Status: in progress (2026-12-08, lane 1)
+    - Status: done (2026-12-12; D-320; trips 0014 applied in dev)
 35. **[H] T36:** transfers.
     - Footprint: `trips`, `vehicles`, `core.policy`, fe:transfers (new) (?). Flags: migrations, api.
     - Status: todo
@@ -432,7 +432,7 @@ P1. **[H] Parallel readiness (Adam, 2026-11-23; D-98).** Runs alone, in the main
    - Footprint: `trips` (services, review flags), `history` (trip-sheet parsed tabs, read), fe:review (flag panel), fe:imports (?). Flags: api.
    - Status: done (2026-12-07; D-280; owner-only apply from /review flags)
 
-43h. **[M] Trip-sheet and e2e fixes** (added 2026-12-12 from NEXT's fix list; after 34, which shares `trips`): the sheet parser's false "arrives after leaving" warning on a round trip whose last leg returns to the first stop; e2e leaves a done trip-sheet batch, person "E2E Sheet Cousin" and tag "e2e" behind (extend `e2e_cleanup`); the go-live smoke test's expectations for Cloudflare's robots.txt and 404s.
+43h. **[M] Trip-sheet and e2e fixes** (added 2026-12-12 from NEXT's fix list; after 34, which shares `trips`; in progress 2026-12-12, lane 1, Sonnet high): the sheet parser's false "arrives after leaving" warning on a round trip whose last leg returns to the first stop; e2e leaves a done trip-sheet batch, person "E2E Sheet Cousin" and tag "e2e" behind (extend `e2e_cleanup`); the go-live smoke test's expectations for Cloudflare's robots.txt and 404s.
     - Footprint: `trips` (sheet parser), `history` (e2e_cleanup), scripts (smoke). Flags: none.
     - Status: todo
 42a. **[X] Go-live hardening from 41a** (re-scoped 2026-11-24: 41a found no blockers, but these are cheap and should land before 40c-2 deploys; docs/review/2026-11-24-go-live.md).
@@ -659,3 +659,4 @@ Nature: mech = mechanical, mod = moderate, hard. Size is S/M/L/XL with approxima
 - 2026-12-08: item 33 done and verified in lane 1, merged (`./dev test-quick` 4081 + 439 passed in the main checkout; e2e green in the lane). D-300: per-trip `access` block from `policy.trip_access`; found and closed a real gap (a Viewer who owns a trip could edit and delete it; trips 0013, matrix aligned). Lane 1 takes 34 [X].
 - 2026-12-08 22:17: autonomous run window ended (Adam: until 22:00 Tue). 34 [X] and 44 [H] were stopped by the usage limit at ~02:00 Tue (resets 23:40) and stay in progress: re-dispatch 34 fresh, 44 with the interruption rule. Summary at the top of NEXT.md.
 - 2026-12-12: run resumed (Adam: "continue orchestration in autonomous mode"); 34 and 44 resumed from their interrupted sessions. Full suite on main green (4116 + 439). D-301 (Adam): model and effort per item ([S]/[M] Sonnet, [H]/[X] Opus) with a step up after rework. Item 44 verified and merged (D-310): sent back once because a build from an empty Gradle cache failed dependency verification (5 BOM/parent POMs missing); fixed, `./dev android test` green in the main checkout, lint clean; no backend/frontend change, so the quick suite wasn't re-run (full suite just ran on its parent). Added 44b and 44c (companion token scopes, NEXT-44's B1–B3) and 43h (trip-sheet false warning, e2e leftovers, smoke expectations; after 34). 36 [X] to lane 2.
+- 2026-12-12: item 34 verified and merged (D-320; `./dev test-quick` 4204 + 452 in the main checkout, lint clean; e2e green in the lane). trips 0014 applied in dev. It narrowed the matrix: an Admin can't merge two owners' trips (that would take a trip from its owner without their say, as D-17); across owners only the trip's owner acts, by joining. Delta review steps 20–21 added (34, 44). 43h [M, Sonnet high] to lane 1.
