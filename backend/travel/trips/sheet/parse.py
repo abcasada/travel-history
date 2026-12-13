@@ -100,6 +100,20 @@ def content_hash(content: dict) -> str:
     return hashlib.sha256(canonical.encode()).hexdigest()
 
 
+def _single_visit_stops(legs: list[_Leg]) -> set[int]:
+    """Rows of the stops visited at most once, in leg order. A stop has one Arrive and one
+    Depart, so they can't bind a stop the trip passes twice (a round trip back to the first
+    stop, or an out-and-back): the way out is not "before the arrival" of the way back. A
+    waypoint (arrive, then leave) or a stop only left or only reached is one visit."""
+    events: dict[int, str] = {}
+    for leg in legs:
+        if leg.origin is not None:
+            events[leg.origin.row] = events.get(leg.origin.row, "") + "D"
+        if leg.destination is not None:
+            events[leg.destination.row] = events.get(leg.destination.row, "") + "A"
+    return {row for row, seen in events.items() if seen in ("A", "D", "AD")}
+
+
 def _iso(value: dt.datetime | None) -> str | None:
     return value.isoformat() if value else None
 
@@ -847,6 +861,7 @@ class TabParser:
 
     def check_chain(self, legs: list[_Leg]) -> None:
         """The guard against stale row numbers after inserted rows (§28.5)."""
+        single_visit = _single_visit_stops(legs)
         previous = None
         for leg in legs:
             if previous is not None:
@@ -868,7 +883,13 @@ class TabParser:
                         row=leg.row,
                     )
             origin, destination = leg.origin, leg.destination
-            if origin and origin.arrive_utc and leg.start_utc and leg.start_utc < origin.arrive_utc:
+            if (
+                origin
+                and origin.row in single_visit
+                and origin.arrive_utc
+                and leg.start_utc
+                and leg.start_utc < origin.arrive_utc
+            ):
                 self.add(
                     "warning",
                     "time_mismatch",
@@ -877,6 +898,7 @@ class TabParser:
                 )
             if (
                 destination
+                and destination.row in single_visit
                 and destination.depart_utc
                 and leg.end_utc
                 and leg.end_utc > destination.depart_utc

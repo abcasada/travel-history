@@ -306,7 +306,7 @@ def test_chain_warnings(alice):
     legs = [
         leg("", 7, 8, "drive", "2015-06-12 07:00", "2015-06-12 09:00"),
         leg("", 9, 10, "drive", "2015-06-12 05:00", "2015-06-12 20:00"),
-        leg("", 9, 9, "flight", "2015-06-13 06:00", "2015-06-13 07:00"),
+        leg("", 10, 10, "flight", "2015-06-13 06:00", "2015-06-13 07:00"),
     ]
     tab = one(alice, example(legs=legs))
     warnings = [(i.row, i.reason) for i in tab.issues if i.severity == "warning"]
@@ -314,6 +314,55 @@ def test_chain_warnings(alice):
     assert (14, "out_of_order") in warnings
     assert (14, "time_mismatch") in warnings  # departs before arriving at row 9
     assert (15, "short_flight") in warnings
+
+
+def mismatches(tab):
+    return [(i.row, i.message) for i in tab.issues if i.reason == "time_mismatch"]
+
+
+# With the example's four fields the stops are rows 7-8 and the legs start at row 11.
+ROUND_STOPS = [
+    ["home", "Synthport, MO, US", "", "waypoint", "", "2015-06-12 06:30", "", ""],
+    ["far", "Fernhill Synth, CO, US", "", "lodging", "2015-06-12 12:15", "2015-06-14 09:00", "", ""],
+]  # fmt: skip
+
+
+@pytest.mark.parametrize("return_arrive", ["", "2015-06-14 20:00"])
+def test_round_trip_returning_to_the_first_stop_is_not_a_time_mismatch(alice, return_arrive):
+    # The last leg comes back to "home", whose Depart belongs to the way out and whose Arrive
+    # (if filled) to the way back.
+    stops = [list(row) for row in ROUND_STOPS]
+    stops[0][4] = return_arrive
+    legs = [
+        leg("", 7, 8, "drive", "2015-06-12 06:30", "2015-06-12 12:15"),
+        leg("", 8, 7, "drive", "2015-06-14 09:00", "2015-06-14 20:00"),
+    ]
+    tab = one(alice, example(stops=stops, legs=legs))
+    assert [i for i in tab.issues if i.severity == "warning"] == []
+
+
+def test_a_stop_visited_again_in_the_middle_is_not_a_time_mismatch(alice):
+    # home -> far -> home -> far: "home" is visited twice, its one Depart can't bind both.
+    legs = [
+        leg("", 7, 8, "drive", "2015-06-12 06:30", "2015-06-12 12:15"),
+        leg("", 8, 7, "drive", "2015-06-14 09:00", "2015-06-14 20:00"),
+        leg("", 7, 8, "drive", "2015-06-15 08:00", "2015-06-15 12:00"),
+    ]
+    tab = one(alice, example(stops=ROUND_STOPS, legs=legs))
+    assert mismatches(tab) == []
+
+
+def test_real_time_inversions_still_warn_on_a_round_trip(alice):
+    # "far" is visited once, so its window still binds: the first leg ends after "far" was left
+    # and the second leaves before "far" was reached.
+    legs = [
+        leg("", 7, 8, "drive", "2015-06-12 06:30", "2015-06-15 12:00"),
+        leg("", 8, 7, "drive", "2015-06-12 08:00", "2015-06-15 20:00"),
+    ]
+    tab = one(alice, example(stops=ROUND_STOPS, legs=legs))
+    messages = dict(mismatches(tab))
+    assert "arrives after leaving" in messages[11]
+    assert "departs before arriving" in messages[12]
 
 
 def test_trip_fields(alice):
