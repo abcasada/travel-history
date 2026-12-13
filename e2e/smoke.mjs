@@ -889,11 +889,11 @@ try {
   await offerForm.getByRole("button", { name: "Offer", exact: true }).click();
   await page.getByText(/Nothing changes until they/).waitFor();
   await a.goto(`${base}/app/transfers`);
-  const incoming = a.getByRole("region", { name: "Offer" }).filter({ hasText: transferred.title });
+  const incoming = a.getByRole("region", { name: "Offer", exact: true }).filter({ hasText: transferred.title });
   await incoming.waitFor({ timeout: 20000 });
   await a.screenshot({ path: "out/transfer-offer.png" });
   await incoming.getByRole("button", { name: "Accept", exact: true }).click();
-  await a.getByRole("link", { name: transferred.title }).waitFor({ timeout: 20000 });
+  await incoming.waitFor({ state: "detached", timeout: 20000 }); // answered: moves to "Earlier offers"
   const moved = await adminApi("GET", `/api/v1/trips/${transferred.id}`);
   if (moved.owner.id !== adminMe.id || !moved.is_owner) throw new Error("the transfer didn't change the owner");
   const before = await page.request.fetch(`${base}/api/v1/trips/${transferred.id}`);
