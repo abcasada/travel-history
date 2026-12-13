@@ -187,8 +187,14 @@ def build_family() -> SimpleNamespace:
             created_at=timezone.now(),
             expires_at=timezone.now() + dt.timedelta(minutes=10),
         )
-        f.alice_point = LocationPointFactory(owner=f.alice)
-        f.bob_point = LocationPointFactory(owner=f.bob)
+        # Fixed times, not the factory's `now - n minutes` (n counts every point made so far in
+        # the session): Alice's point must stay inside her timeline segment (now-3h .. now-1h),
+        # or how many tests ran before decides whether her two histories overlap
+        # (test_coverage_api's trip comparison).
+        f.alice_point = LocationPointFactory(
+            owner=f.alice, ts=timezone.now() - dt.timedelta(hours=2)
+        )
+        f.bob_point = LocationPointFactory(owner=f.bob, ts=timezone.now() - dt.timedelta(hours=2))
         f.alice_segment = TimelineSegmentFactory(owner=f.alice)
         f.alice_raw = RawFileFactory(owner=f.alice)
         f.alice_flight = FlightRecord.objects.create(
