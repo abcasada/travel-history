@@ -1190,6 +1190,16 @@
       },
       "CompanionSessionOut": {
         "properties": {
+          "import_limits": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImportLimitsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -1213,7 +1223,8 @@
           "token_prefix",
           "name",
           "scopes",
-          "photo_limits"
+          "photo_limits",
+          "import_limits"
         ],
         "title": "CompanionSessionOut",
         "type": "object"
@@ -3459,6 +3470,32 @@
           "finished_at"
         ],
         "title": "ImportBatchOut",
+        "type": "object"
+      },
+      "ImportLimitsOut": {
+        "properties": {
+          "chunk_bytes": {
+            "title": "Chunk Bytes",
+            "type": "integer"
+          },
+          "kinds": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Kinds",
+            "type": "array"
+          },
+          "max_bytes": {
+            "title": "Max Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "max_bytes",
+          "chunk_bytes",
+          "kinds"
+        ],
+        "title": "ImportLimitsOut",
         "type": "object"
       },
       "InviteCreatedOut": {
@@ -11761,6 +11798,11 @@
       },
       "UploadTokenIn": {
         "properties": {
+          "imports": {
+            "default": false,
+            "title": "Imports",
+            "type": "boolean"
+          },
           "name": {
             "maxLength": 100,
             "minLength": 1,
@@ -14253,6 +14295,7 @@
     },
     "/api/v1/imports/{batch_id}": {
       "get": {
+        "description": "One import. The companion's upload token reads only the batches its own uploads made,\nwithout the raw file's name and size (it sent the file itself).",
         "operationId": "getImport",
         "parameters": [
           {
@@ -14280,6 +14323,9 @@
         "security": [
           {
             "BrowserSession": []
+          },
+          {
+            "UploadTokenAuth": []
           },
           {
             "OidcBearer": []
@@ -19926,6 +19972,7 @@
     },
     "/api/v1/uploads": {
       "post": {
+        "description": "Start an import upload. The companion's upload token (scope `imports`) may send only\n`google_timeline` and `gpx` (422 otherwise).",
         "operationId": "createUpload",
         "parameters": [],
         "requestBody": {
@@ -19953,6 +20000,9 @@
         "security": [
           {
             "BrowserSession": []
+          },
+          {
+            "UploadTokenAuth": []
           },
           {
             "OidcBearer": []
@@ -19987,6 +20037,9 @@
         "security": [
           {
             "BrowserSession": []
+          },
+          {
+            "UploadTokenAuth": []
           },
           {
             "OidcBearer": []
@@ -20026,6 +20079,9 @@
         "security": [
           {
             "BrowserSession": []
+          },
+          {
+            "UploadTokenAuth": []
           },
           {
             "OidcBearer": []
@@ -20079,6 +20135,9 @@
             "BrowserSession": []
           },
           {
+            "UploadTokenAuth": []
+          },
+          {
             "OidcBearer": []
           }
         ],
@@ -20118,6 +20177,9 @@
         "security": [
           {
             "BrowserSession": []
+          },
+          {
+            "UploadTokenAuth": []
           },
           {
             "OidcBearer": []

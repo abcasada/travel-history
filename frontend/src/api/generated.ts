@@ -414,6 +414,12 @@ export interface CandidateOut {
   title: string;
 }
 
+export interface ImportLimitsOut {
+  chunk_bytes: number;
+  kinds: string[];
+  max_bytes: number;
+}
+
 export interface PhotoLimitsOut {
   chunk_bytes: number;
   formats: string[];
@@ -422,6 +428,7 @@ export interface PhotoLimitsOut {
 }
 
 export interface CompanionSessionOut {
+  import_limits: ImportLimitsOut | null;
   name: string;
   photo_limits: PhotoLimitsOut;
   scopes: string[];
@@ -3031,6 +3038,7 @@ export interface UploadTokenCreatedOut {
 }
 
 export interface UploadTokenIn {
+  imports?: boolean;
   /**
      * @minLength 1
      * @maxLength 100
@@ -7127,6 +7135,8 @@ export const getGetImportUrl = (batchId: number,) => {
 }
 
 /**
+ * One import. The companion's upload token reads only the batches its own uploads made,
+ * without the raw file's name and size (it sent the file itself).
  * @summary Get Import
  */
 export const getImport = async (batchId: number, options?: Parameters<typeof apiFetch>[1]): Promise<ImportBatchOut> => {
@@ -17992,6 +18002,8 @@ export const getCreateUploadUrl = () => {
 }
 
 /**
+ * Start an import upload. The companion's upload token (scope `imports`) may send only
+ * `google_timeline` and `gpx` (422 otherwise).
  * @summary Create Upload
  */
 export const createUpload = async (uploadIn: UploadIn, options?: Parameters<typeof apiFetch>[1]): Promise<UploadOut> => {
