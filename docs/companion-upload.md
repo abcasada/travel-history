@@ -155,4 +155,4 @@ was removed from the trip meanwhile), "the upload device was revoked".
 
 - **Timeline and GPX uploads** with the token: not in its scope yet (D-290 (4)); the import
   upload API (`/api/v1/uploads`) needs a browser session or the companion's OIDC sign-in.
-- **A trip list for the companion's picker:** the token reads no trips (D-290 (5)).
+- **A trip list for the companion's picker:** the token reads no trips (D-290 (5)). Until it can, the Android app takes the trip as a typed number (or a pasted trip page address) and learns from the first request's 404 whether the account may add photos to it ([android.md](android.md)).

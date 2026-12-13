@@ -44,7 +44,7 @@ Shipped in the APK:
 
 | Library | Licence |
 |---|---|
-| AndroidX (Core, Activity, Lifecycle, Compose UI, Foundation, Material 3, CameraX and their AndroidX dependencies) | Apache-2.0 |
+| AndroidX (Core, Activity, Lifecycle, Compose UI, Foundation, Material 3, CameraX, WorkManager with its Room, SQLite, Startup and Tracing dependencies, and the rest of their AndroidX dependencies) | Apache-2.0 |
 | Kotlin standard library, kotlinx.coroutines, kotlinx.serialization | Apache-2.0 |
 | OkHttp, Okio (Square) | Apache-2.0 |
 | ZXing core (QR decoding) | Apache-2.0 |
