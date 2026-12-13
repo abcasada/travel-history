@@ -380,6 +380,12 @@ check_not_found() {
       fail "GET $path 404 without the app's headers (route not pointing at the app?)"
     fi
   done
+  # Request access (item 36, D-330) is off in .env.prod.example, which local mode runs with;
+  # a live server answers whatever Adam chose.
+  if [ "$mode" = local ]; then
+    expect "GET /request-access (off in production by default)" 404 \
+      "$(request GET "$canonical" /request-access)"
+  fi
   # The login wall lets /app/assets/ through and spa_index answers any /app/ path, so an unknown
   # asset gets the SPA shell (code references only, no data), not a 404. Reported for item 41a.
   status="$(request GET "$canonical" /app/assets/nope.js)"
