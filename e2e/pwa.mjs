@@ -6,6 +6,7 @@
 // install entry, and that after sign-out the shell shows Sign in (the worker passes 401s
 // through) with no API response in any cache. Screenshots land in e2e/out/pwa-*.png.
 import { chromium } from "playwright-core";
+import { firstLogin } from "./firstlogin.mjs";
 const base = process.argv[2];
 const cdpPort = process.env.CDP_PORT || "9222";
 const oidcPort = process.env.OIDC_PORT || "8781";
@@ -56,8 +57,7 @@ try {
   await page.locator("input[name=username]").fill("dev-member");
   await page.locator("input[type=submit]").click();
   await page.waitForURL(/\/app\//);
-  const notice = page.getByRole("button", { name: "I understand" });
-  await notice.waitFor({ timeout: 10000 }).then(() => notice.click(), () => {});
+  await firstLogin(page);
   await page.getByRole("link", { name: "History" }).waitFor();
 
   // iOS and install tags in the shell.

@@ -65,6 +65,8 @@ E2E_ROWS = (
     ("trips_tag", "owner_id", "name", "e2e-bulk-%"),
 )
 TRIP_SHEET = "trip_sheet"
+# The request-access step's SYNTHETIC requests (item 36, e2e/access.mjs) and their audit rows.
+E2E_ACCESS_REQUEST_EMAIL = "e2e-request-%@example.test"
 
 _FKS_SQL = """
 SELECT ch.relname, ca.attname, ca.attnotnull, pr.relname, pa.attname
@@ -438,8 +440,9 @@ def synthetic_sheet_batches(raw_dir: Path) -> list[int]:
 
 
 def remove_e2e_leftovers(raw_dir: Path) -> E2eCleanupReport:
-    """What `./dev e2e` leaves in a live database (F-11): persons named "E2E …", its tags, and
-    the SYNTHETIC trip-sheet batches with their parsed tabs and key links. By name and marker
+    """What `./dev e2e` leaves in a live database (F-11): persons named "E2E …", its tags, the
+    SYNTHETIC trip-sheet batches with their parsed tabs and key links, and the request-access
+    step's requests (`e2e-request-…@example.test`) with their audit rows. By name and marker
     only, in every account (the e2e signs in as dev-member). Raw files stay (rule 12): a later
     run reuses the archived one (D-100), and the dev copy prunes it."""
     report = E2eCleanupReport()
@@ -462,4 +465,19 @@ def remove_e2e_leftovers(raw_dir: Path) -> E2eCleanupReport:
             if ids:
                 count = delete_rows(cursor, fks, table, "id", ids, report.nulled)
                 report.removed[table] = report.removed.get(table, 0) + count
+        cursor.execute(
+            "SELECT id FROM accounts_accessrequest WHERE email ILIKE %s",
+            [E2E_ACCESS_REQUEST_EMAIL],
+        )
+        requests = [row[0] for row in cursor.fetchall()]
+        if requests:
+            cursor.execute(
+                "DELETE FROM accounts_auditlog WHERE object_type = 'access_request' "
+                "AND object_id = ANY(%s)",
+                [[str(r) for r in requests]],
+            )
+            report.removed["accounts_auditlog"] = cursor.rowcount
+            report.removed["accounts_accessrequest"] = delete_rows(
+                cursor, fks, "accounts_accessrequest", "id", requests, report.nulled
+            )
     return report

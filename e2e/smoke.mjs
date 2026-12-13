@@ -1,6 +1,7 @@
 // Browser smoke test (dev stack only: signs in at the mock OIDC provider as dev-member).
 // Run with ./dev e2e [base-url]; screenshots land in e2e/out/.
 import { chromium } from "playwright-core";
+import { firstLogin } from "./firstlogin.mjs";
 const base = process.argv[2];
 // Ports come from ./dev e2e (a worktree lane has its own block, D-98).
 const cdpPort = process.env.CDP_PORT || "9222";
@@ -39,8 +40,7 @@ await page.waitForURL((u) => u.port === oidcPort);
 await page.locator("input[name=username]").fill("dev-member");
 await page.locator("input[type=submit]").click();
 await page.waitForURL(/\/app\//);
-const notice = page.getByRole("button", { name: "I understand" });
-await notice.waitFor({ timeout: 10000 }).then(() => notice.click(), () => {});
+await firstLogin(page);
 // Headless Chrome has no precise pointer, so the automatic choice is mobile; use the manual
 // switch on the mobile shell's Me tab (D-150).
 await page.getByRole("navigation", { name: "Tabs" }).getByRole("link", { name: "Me" }).click();
@@ -809,8 +809,7 @@ await a.waitForURL((u) => u.port === oidcPort);
 await a.locator("input[name=username]").fill("dev-admin");
 await a.locator("input[type=submit]").click();
 await a.waitForURL(/\/app\//);
-const adminNotice = a.getByRole("button", { name: "I understand" });
-await adminNotice.waitFor({ timeout: 10000 }).then(() => adminNotice.click(), () => {});
+await firstLogin(a);
 const adminApi = async (method, path, data) => {
   const token = (await adminContext.cookies()).find((c) => c.name === "csrftoken")?.value ?? "";
   const r = await a.request.fetch(`${base}${path}`, { method, data, headers: { "X-CSRFToken": token } });

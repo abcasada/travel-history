@@ -37,6 +37,9 @@ services:
       # The hourly provider re-check (D-108) is off in development; a lane's .env may set a few
       # seconds for `./dev e2e --recheck` (D-120).
       OIDC_SESSION_RECHECK_SECONDS: ${OIDC_SESSION_RECHECK_SECONDS:-0}
+      # Every `./dev e2e` run posts one request-access form from the same address (item 36);
+      # production's 5 an hour would stop the sixth run.
+      REQUEST_ACCESS_POSTS_PER_IP: ${REQUEST_ACCESS_POSTS_PER_IP:-60}
       SMTP_HOST: mail
       SMTP_PORT: "1025"
       SMTP_USE_TLS: "false"

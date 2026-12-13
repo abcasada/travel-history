@@ -144,6 +144,8 @@ case "$cmd" in
     node_image=node:24.22.0-trixie-slim@sha256:a6155384446670e9719bdc4fd0ebe4d4b29fb32a8d6aa523da3547a6cfbcf22c
     # a previous run's containers may still be going away
     docker rm -f "$fwd" "$chrome" >/dev/null 2>&1 || true
+    web_port="$(env_value TRAVEL_WEB_PORT)"; web_port="${web_port:-8780}"
+    mail_port="$(env_value TRAVEL_MAIL_PORT)"; mail_port="${mail_port:-8782}"
     browser_net=host
     case "$(env_value TRAVEL_DEV_HOST)" in
       localhost|127.0.0.1) browser_net="${DEV_PROJECT}_egress" ;;
@@ -156,8 +158,6 @@ case "$cmd" in
     export E2E_RUNNER_NET=host
     if [ "$browser_net" != host ]; then
       E2E_RUNNER_NET="container:$chrome"
-      web_port="$(env_value TRAVEL_WEB_PORT)"; web_port="${web_port:-8780}"
-      mail_port="$(env_value TRAVEL_MAIL_PORT)"; mail_port="${mail_port:-8782}"
       # The same ports as on the host; web + 6 is scripts/e2e-pwa.sh's production-build server.
       docker run -d --rm --name "$fwd" --network "$E2E_RUNNER_NET" --user "$(id -u):$(id -g)" \
         -v "$PWD/e2e:/w:ro" -w /w "$node_image" node forward.mjs \
@@ -169,6 +169,15 @@ case "$cmd" in
       -e CDP_PORT="$cdp" -e OIDC_PORT="$oidc_port" \
       -e RECHECK_SECONDS="$(env_value OIDC_SESSION_RECHECK_SECONDS)" \
       -v "$PWD/e2e:/w" -w /w node:24.22.0-trixie-slim@sha256:a6155384446670e9719bdc4fd0ebe4d4b29fb32a8d6aa523da3547a6cfbcf22c node "$script" "$base" && status=0 || status=$?
+    # Then request access (e2e/access.mjs, item 36): dev-admin, who signed in during the smoke
+    # test, approves a SYNTHETIC request, so it must be an Admin (a no-op where it is one).
+    if [ "$script" = smoke.mjs ] && [ "$status" = 0 ]; then
+      "$0" manage set_role dev-admin@example.test admin >/dev/null &&
+        docker run --rm --network "$E2E_RUNNER_NET" --user "$(id -u):$(id -g)" -e HOME=/tmp \
+          -e CDP_PORT="$cdp" -e OIDC_PORT="$oidc_port" -e WEB_PORT="$web_port" \
+          -e MAIL_PORT="$mail_port" -v "$PWD/e2e:/w" -w /w "$node_image" node access.mjs "$base" &&
+        status=0 || status=$?
+    fi
     # Then the installed-app check against a production build (service worker, offline reload;
     # scripts/e2e-pwa.sh, D-130). --no-pwa skips it.
     if [ "$script" = smoke.mjs ] && [ "$status" = 0 ] && [ "$pwa" = 1 ]; then

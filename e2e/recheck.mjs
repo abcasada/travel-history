@@ -13,6 +13,7 @@
 // The mock provider asks for a user name each time; Authentik answers silently while its own
 // session lasts.
 import { chromium } from "playwright-core";
+import { firstLogin } from "./firstlogin.mjs";
 const base = process.argv[2];
 const cdpPort = process.env.CDP_PORT || "9222";
 const oidcPort = process.env.OIDC_PORT || "8781";
@@ -63,8 +64,7 @@ try {
   await signInAtProvider();
   await page.waitForURL(/\/app\//);
   const signedInAt = Date.now(); // the callback stamped the session just before
-  const notice = page.getByRole("button", { name: "I understand" });
-  await notice.waitFor({ timeout: 10000 }).then(() => notice.click(), () => {});
+  await firstLogin(page);
   // Headless Chrome gets the mobile shell (its Me tab has the layout switch); the desktop one
   // has the Review link used below.
   await page.getByRole("navigation", { name: "Tabs" }).getByRole("link", { name: "Me" }).click();

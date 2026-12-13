@@ -272,3 +272,29 @@ def test_e2e_cleanup_removes_the_sheet_step_leftovers_in_every_account(sheets, s
     out = io.StringIO()
     call_command("e2e_cleanup", "0" * 64, stdout=out)
     assert "no other e2e rows" in out.getvalue()
+
+
+def test_e2e_cleanup_removes_the_request_access_steps_requests(tmp_path, settings):
+    """e2e/access.mjs (item 36) leaves a SYNTHETIC request, approved, with its audit rows."""
+    from travel.accounts.models import AccessRequest, AuditLog
+
+    settings.BULK_DIR = tmp_path
+    admin = _user("dev-admin@example.test")
+    e2e = AccessRequest.objects.create(
+        name="E2E Synthetic Cousin", email="e2e-request-1@example.test", relationship="cousin"
+    )
+    real = AccessRequest.objects.create(
+        name="Synthetic Aunt", email="aunt@example.test", relationship="aunt"
+    )
+    for request in (e2e, real):
+        AuditLog.objects.create(
+            actor=admin,
+            action="access_request.approve",
+            object_type="access_request",
+            object_id=str(request.pk),
+        )
+    out = io.StringIO()
+    call_command("e2e_cleanup", "0" * 64, stdout=out)
+    assert list(AccessRequest.objects.values_list("pk", flat=True)) == [real.pk]
+    assert list(AuditLog.objects.values_list("object_id", flat=True)) == [str(real.pk)]
+    assert "accounts_accessrequest 1" in out.getvalue()
