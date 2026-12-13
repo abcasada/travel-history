@@ -26,3 +26,6 @@ delete this file.
   answered offers of deleted "E2E transfer …" trips and their audit rows.
 - **Open / later:** home periods aren't offered (kind exists); push for offers comes with item
   37's `webpush` channel (same `notify_user` call); no nav badge for waiting offers.
+- **Verified in the lane (2026-12-13):** `./dev test-quick` exit 0 (backend 4567 passed, Vitest
+  475 passed, type check), `./dev lint` exit 0, `./dev e2e` exit 0 (transfer step green; its
+  cleanup removed the answered offer and audit row), `makemigrations --check` clean.
