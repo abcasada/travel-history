@@ -374,3 +374,55 @@ def test_command_line_import_detects_the_format(alice):
     with rls_context(alice.pk):
         batch = ImportBatch.objects.get()
         assert batch.kind == formats.FLIGHTY and batch.status == ImportBatch.Status.DONE
+
+
+@pytest.mark.parametrize(
+    ("kind", "path", "rows"),
+    [(formats.MFR24, MFR24, 13), (formats.FLIGHTY, FLIGHTY, 10)],
+)
+def test_upload_api_takes_the_export_kinds_and_imports_them(client, alice, kind, path, rows):
+    """No API change: the upload endpoint already lists these kinds; this is the same path the
+    imports page uses (create, chunk, complete, then the worker job)."""
+    import hashlib
+
+    from travel.history import uploads
+
+    with as_owner():
+        client.force_login(alice)
+    data = path.read_bytes()
+    created = client.post(
+        "/api/v1/uploads",
+        {"filename": path.name, "size": len(data), "kind": kind},
+        content_type="application/json",
+    )
+    assert created.status_code == 201
+    upload_id = created.json()["id"]
+    sent = client.put(
+        f"/api/v1/uploads/{upload_id}/chunks/0",
+        data,
+        content_type="application/octet-stream",
+        HTTP_X_CHUNK_SHA256=hashlib.sha256(data).hexdigest(),
+    )
+    assert sent.status_code == 200
+    assert client.post(f"/api/v1/uploads/{upload_id}/complete").status_code == 202
+    batch = uploads.process_upload(upload_id, alice.pk)
+    assert batch.kind == kind and batch.status == ImportBatch.Status.DONE
+    assert batch.summary["rows"] == rows and len(records(alice)) == rows
+    # The same bytes again are recognised as a duplicate, not imported twice.
+    again = client.post(
+        "/api/v1/uploads",
+        {"filename": path.name, "size": len(data), "kind": kind},
+        content_type="application/json",
+    ).json()["id"]
+    client.put(
+        f"/api/v1/uploads/{again}/chunks/0",
+        data,
+        content_type="application/octet-stream",
+        HTTP_X_CHUNK_SHA256=hashlib.sha256(data).hexdigest(),
+    )
+    client.post(f"/api/v1/uploads/{again}/complete")
+    assert uploads.process_upload(again, alice.pk).status == ImportBatch.Status.DUPLICATE
+    assert len(records(alice)) == rows
+    # The imports list shows the batch with its summary to the owner only.
+    listed = client.get("/api/v1/imports").json()
+    assert {b["kind"] for b in listed} == {kind}

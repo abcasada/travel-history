@@ -13,6 +13,7 @@ import { formatBytes } from "../pages/History";
 import { pickFiles } from "../platform/files";
 import { QueryState } from "../ui/QueryState";
 import { type Progress, uploadFile } from "../upload/chunkedUpload";
+import { FlightImports, isFlightBatch } from "./FlightImports";
 import { importPaths } from "./paths";
 
 export const XLSX_ACCEPT =
@@ -45,7 +46,11 @@ export function ImportsPage() {
     query: {
       enabled: canImport,
       refetchInterval: (query) =>
-        query.state.data?.some((b) => b.kind === "trip_sheet" && BUSY.has(b.status)) ? 3000 : false,
+        query.state.data?.some(
+          (b) => (b.kind === "trip_sheet" || isFlightBatch(b)) && BUSY.has(b.status),
+        )
+          ? 3000
+          : false,
     },
   });
 
@@ -115,7 +120,10 @@ export function ImportsPage() {
           <h3 className="mt-5 mb-2 font-medium">Your spreadsheet imports</h3>
           <QueryState query={imports} what="import list">
             {(batches) => (
-              <SheetBatchList batches={batches.filter((b) => b.kind === "trip_sheet")} />
+              <>
+                <SheetBatchList batches={batches.filter((b) => b.kind === "trip_sheet")} />
+                <FlightImports batches={batches.filter(isFlightBatch)} />
+              </>
             )}
           </QueryState>
         </>
