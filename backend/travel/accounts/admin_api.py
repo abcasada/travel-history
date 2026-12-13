@@ -410,12 +410,16 @@ def list_invites(request):
 
 
 @router.post("/admin/invites", response={201: InviteCreatedOut}, operation_id="createInvite")
-@sensitive_variables()
 def create_invite(request, payload: InviteIn):
     _require_admin(request)
     _require_fresh_sign_in(request)
     if payload.days > settings.INVITE_MAX_DAYS:
         raise HttpError(422, f"an invite works for at most {settings.INVITE_MAX_DAYS} days")
+    return Status(201, _new_invite(request, payload))
+
+
+@sensitive_variables()  # the link carries the token (error reports leave it out)
+def _new_invite(request, payload: InviteIn) -> dict:
     new = invites.create(
         request.user.pk,
         name=payload.name,
@@ -424,9 +428,7 @@ def create_invite(request, payload: InviteIn):
         days=payload.days,
     )
     url = _invite_url(request, new.path)
-    return Status(
-        201, {"invite": _invites_out([new.invite])[0], "url": url, "qr": qr_data_uri(url)}
-    )
+    return {"invite": _invites_out([new.invite])[0], "url": url, "qr": qr_data_uri(url)}
 
 
 @router.delete("/admin/invites/{invite_id}", response={204: None}, operation_id="revokeInvite")
