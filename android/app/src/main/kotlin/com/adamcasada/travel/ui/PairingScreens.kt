@@ -42,6 +42,7 @@ import com.adamcasada.travel.R
 import com.adamcasada.travel.core.pairing.PairLinkException.Reason
 import com.adamcasada.travel.pairing.PairingCheck
 import com.adamcasada.travel.pairing.PairingUiState
+import com.adamcasada.travel.upload.UploadListState
 
 /** Callbacks the pairing screens send to the view model. */
 data class PairingActions(
@@ -53,7 +54,13 @@ data class PairingActions(
 )
 
 @Composable
-fun PairingApp(state: PairingUiState, actions: PairingActions, modifier: Modifier = Modifier) {
+fun PairingApp(
+    state: PairingUiState,
+    actions: PairingActions,
+    uploads: UploadListState,
+    uploadActions: UploadActions,
+    modifier: Modifier = Modifier,
+) {
     Column(
         modifier
             .fillMaxSize()
@@ -64,7 +71,7 @@ fun PairingApp(state: PairingUiState, actions: PairingActions, modifier: Modifie
         val paired = state.paired
         when {
             state.loading -> CircularProgressIndicator()
-            paired != null -> PairedContent(paired.server, paired.host, paired.tokenPrefix, state.check, actions)
+            paired != null -> PairedContent(paired.server, paired.host, paired.tokenPrefix, state.check, actions, uploads, uploadActions)
             else -> NotPairedContent(state.linkError, actions)
         }
     }
@@ -148,7 +155,15 @@ private fun NotPairedContent(error: Reason?, actions: PairingActions) {
 }
 
 @Composable
-private fun PairedContent(server: String, host: String, tokenPrefix: String, check: PairingCheck, actions: PairingActions) {
+private fun PairedContent(
+    server: String,
+    host: String,
+    tokenPrefix: String,
+    check: PairingCheck,
+    actions: PairingActions,
+    uploads: UploadListState,
+    uploadActions: UploadActions,
+) {
     val context = LocalContext.current
     Text(
         stringResource(R.string.paired_title),
@@ -168,7 +183,7 @@ private fun PairedContent(server: String, host: String, tokenPrefix: String, che
     if (check == PairingCheck.UNREACHABLE) {
         OutlinedButton(onClick = actions.recheck) { Text(stringResource(R.string.check_again)) }
     }
-    Text(stringResource(R.string.uploads_later))
+    UploadList(uploads, uploadActions)
     OutlinedButton(onClick = {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("$server/app/")))
     }) { Text(stringResource(R.string.open_app)) }

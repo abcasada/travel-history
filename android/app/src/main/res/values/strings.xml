@@ -29,7 +29,32 @@
     <string name="check_refused">The server refused this phone\'s token. It was probably revoked on the Upload devices page. Unpair, then pair again with a new link.</string>
     <string name="check_unreachable">Couldn\'t reach the server. Uploads will wait until it can be reached.</string>
     <string name="check_again">Check again</string>
-    <string name="uploads_later">Sharing photos to a trip comes in the next version of this app.</string>
     <string name="open_app">Open Travel in the browser</string>
     <string name="unpair">Unpair this phone</string>
+
+    <string name="close">Close</string>
+
+    <string name="uploads_title">Photos</string>
+    <string name="uploads_empty">Nothing waiting. Share photos from your gallery to Travel to add them to a trip.</string>
+    <string name="uploads_clear">Clear the ones added</string>
+    <string name="upload_retry">Retry</string>
+    <string name="upload_remove">Remove</string>
+    <string name="upload_retry_description">Retry %1$s</string>
+    <string name="upload_remove_description">Remove %1$s</string>
+
+    <string name="share_title">Add photos to a trip</string>
+    <string name="share_copying">Getting the photos ready…</string>
+    <string name="share_ready">%1$s ready to add.</string>
+    <string name="share_nothing">None of the shared files could be read as photos. Share them again from the gallery.</string>
+    <string name="share_unreadable">%1$s couldn\'t be read and were left out.</string>
+    <string name="share_skipped">%1$d shared items weren\'t photos, or were more than 30 at once, and were left out.</string>
+    <string name="share_trip_label">Trip number</string>
+    <string name="share_trip_help">The number at the end of the trip page\'s address, like 12 in …/app/trips/12. You can paste the whole address.</string>
+    <string name="share_trip_invalid">That isn\'t a trip number or a trip page address.</string>
+    <string name="share_add">Add to the trip</string>
+    <string name="share_pair_first">Pair this phone with your Travel server first, then share the photos again.</string>
+
+    <string name="channel_progress">Photo upload progress</string>
+    <string name="channel_results">Photo upload results</string>
+    <string name="progress_starting">Sending photos</string>
 </resources>

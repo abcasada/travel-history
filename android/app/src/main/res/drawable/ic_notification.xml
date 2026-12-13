@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Status-bar icon: the map pin, white on transparent (the system tints it). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M12,2 C8.1,2 5,5.1 5,8.9 C5,14 12,21.5 12,21.5 C12,21.5 19,14 19,8.9 C19,5.1 15.9,2 12,2 Z M12,6.5 C10.6,6.5 9.5,7.6 9.5,9 C9.5,10.4 10.6,11.5 12,11.5 C13.4,11.5 14.5,10.4 14.5,9 C14.5,7.6 13.4,6.5 12,6.5 Z" />
+</vector>

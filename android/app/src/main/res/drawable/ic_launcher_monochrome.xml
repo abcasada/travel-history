@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The themed (monochrome) icon of Android 13+: the same pin, one colour. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M54,28 C43.5,28 35,36.3 35,46.6 C35,60.4 54,80 54,80 C54,80 73,60.4 73,46.6 C73,36.3 64.5,28 54,28 Z M54,39.5 C50.4,39.5 47.5,42.4 47.5,46 C47.5,49.6 50.4,52.5 54,52.5 C57.6,52.5 60.5,49.6 60.5,46 C60.5,42.4 57.6,39.5 54,39.5 Z" />
+</vector>

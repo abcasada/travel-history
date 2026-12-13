@@ -41,7 +41,7 @@ class PairingViewModel(
     private val checker: PairingChecker,
     private val allowLanCleartext: Boolean,
     private val io: CoroutineDispatcher,
-    /** Called after a new pairing is saved (resumes uploads paused for pairing; item 45). */
+    /** Called on [io] after a new pairing is saved (resumes uploads paused for pairing). */
     private val onPaired: () -> Unit = {},
     /** Called after unpairing (forgets the Keystore key). */
     private val onUnpaired: () -> Unit = {},
@@ -74,7 +74,7 @@ class PairingViewModel(
         viewModelScope.launch {
             withContext(io) { store.save(pairing) }
             _state.update { it.copy(paired = pairing, offered = null, linkError = null) }
-            onPaired()
+            withContext(io) { onPaired() }
             check(pairing)
         }
     }
