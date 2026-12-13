@@ -8,6 +8,7 @@ from travel.accounts.admin_api import router as admin_router
 from travel.accounts.api import people_router
 from travel.accounts.api import router as accounts_router
 from travel.accounts.devices_api import router as upload_tokens_router
+from travel.accounts.push_api import router as push_router
 from travel.core import ratelimit
 from travel.core.api_auth import API_AUTH
 from travel.flights.api import router as flights_router
@@ -67,3 +68,4 @@ api.add_router("/", media_router)
 api.add_router("/", vehicles_router)
 api.add_router("/", transfers_router)
 api.add_router("/", admin_router)
+api.add_router("/", push_router)

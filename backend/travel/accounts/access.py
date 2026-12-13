@@ -6,8 +6,11 @@ security (core migration 0002, accounts migration 0007) and `policy.can_manage_a
   address up in the allowlist and insert one bare pending request, nothing else. Everything
   that differs between addresses (allowlisted or not, a repeat) happens later in the worker
   (`process_new`), so the form's answer is the same, and takes the same time, for all of them.
-- `process_new` runs in the worker: an allowlisted address is approved as the Admin who
-  allowlisted it, anything else notifies every active Admin.
+- `submit_invited` is the same for a personal invite link (item 37, travel.accounts.invites):
+  it redeems the invite and stores the request naming it, in one transaction.
+- `process_new` runs in the worker: an invited request is approved as the Admin who made the
+  invite, an allowlisted address as the Admin who allowlisted it; anything else notifies every
+  active Admin.
 - `approve` / `reject` run as an Admin, after a fresh sign-in (the API checks it). An approval
   calls the provisioner once and queues the person's email.
 """
@@ -15,7 +18,7 @@ security (core migration 0002, accounts migration 0007) and `policy.can_manage_a
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from django.conf import settings
 from django.db import IntegrityError, connection, transaction
@@ -24,7 +27,7 @@ from django.utils.crypto import salted_hmac
 
 from travel.core.rls import rls_context, set_context
 
-from . import notify
+from . import invites, notify
 from .models import AccessRequest, AllowlistEntry, AuditLog, Person, User
 from .provisioning import ProvisionRequest, ProvisionResult, get_provisioner
 
@@ -73,7 +76,34 @@ def submit(submission: Submission, *, client_ip: str) -> int:
     return request_id
 
 
-def _insert_pending(submission: Submission, email: str, ip_hash: str) -> int:
+def submit_invited(submission: Submission, token: str, *, client_ip: str) -> int | None:
+    """Redeem the invite and store its request; None if the invite isn't open (nothing stored).
+    The invite's own address, if it names one, replaces whatever the form sent."""
+    from .tasks import process_access_request
+
+    redeemed = invites.redeem(token)  # sets the form's context
+    if redeemed is None:
+        return None
+    try:
+        email = redeemed.email or normalize_email(submission.email)
+        request_id = _insert_pending(
+            replace(submission, email=email),
+            email,
+            ip_digest(client_ip),
+            invite_id=redeemed.invite_id,
+        )
+    finally:
+        set_context(None)
+    process_access_request.defer(
+        request_id=request_id, allowlisted_by=None, invited_by=redeemed.invited_by
+    )
+    log.info("access request %s received (invite)", request_id)
+    return request_id
+
+
+def _insert_pending(
+    submission: Submission, email: str, ip_hash: str, *, invite_id: int | None = None
+) -> int:
     """A plain INSERT: the ORM's INSERT ... RETURNING would need a SELECT policy that passes
     for the new row, and the form context may read no request (its `form_returning` policy
     can't vouch for a row before it is stored). The id comes from the column's sequence."""
@@ -82,8 +112,9 @@ def _insert_pending(submission: Submission, email: str, ip_hash: str) -> int:
         (request_id,) = cursor.fetchone()
         cursor.execute(
             "INSERT INTO accounts_accessrequest (id, name, email, relationship, note, status, "
-            "ip_hash, turnstile_ok, decision_source, provisioner, idp_user_id, created_at) "
-            "VALUES (%s, %s, %s, %s, %s, 'pending', %s, true, '', '', '', now())",
+            "ip_hash, turnstile_ok, decision_source, provisioner, idp_user_id, invite_id, "
+            "created_at) "
+            "VALUES (%s, %s, %s, %s, %s, 'pending', %s, true, '', '', '', %s, now())",
             [
                 request_id,
                 submission.name,
@@ -91,6 +122,7 @@ def _insert_pending(submission: Submission, email: str, ip_hash: str) -> int:
                 submission.relationship,
                 submission.note,
                 ip_hash,
+                invite_id,
             ],
         )
     return request_id
@@ -184,8 +216,23 @@ def auto_approved_message(request_id: int) -> notify.Message:
     )
 
 
-def process_new(request_id: int, allowlisted_by: int | None) -> str:
+def invite_used_message(request_id: int) -> notify.Message:
+    return notify.Message(
+        subject="Travel History: an invite was used",
+        body=(
+            "Someone used a personal invite link to ask to join, so the request was approved "
+            "without asking you. Open it to see what's next."
+        ),
+        path=ADMIN_REQUEST_PATH.format(id=request_id),
+    )
+
+
+def process_new(request_id: int, allowlisted_by: int | None, invited_by: int | None = None) -> str:
     """The worker's half of a submission. Returns what it did (for the job's result)."""
+    if invited_by is not None:
+        outcome = _approve_invited(request_id, invited_by)
+        if outcome is not None:
+            return outcome
     if allowlisted_by is not None:
         outcome = _approve_allowlisted(request_id, allowlisted_by)
         if outcome is not None:
@@ -209,28 +256,53 @@ def process_new(request_id: int, allowlisted_by: int | None) -> str:
 def _approve_allowlisted(request_id: int, admin_id: int) -> str | None:
     """Approve as the Admin who allowlisted the address, if they still are an Admin and the
     address is still on the list. None: not approved (the Admins are told instead)."""
+
+    def still_listed(request: AccessRequest) -> bool:
+        return AllowlistEntry.objects.filter(email__iexact=request.email).exists()
+
+    return _approve_as(
+        request_id, admin_id, AccessRequest.Source.ALLOWLIST, still_listed, auto_approved_message
+    )
+
+
+def _approve_invited(request_id: int, admin_id: int) -> str | None:
+    """Approve as the Admin who made the invite the request redeemed, if they still are an
+    Admin. None: not approved (the Admins are told instead)."""
+    from .models import Invite
+
+    def their_invite(request: AccessRequest) -> bool:
+        return (
+            request.invite_id is not None
+            and Invite.objects.filter(pk=request.invite_id, created_by_id=admin_id).exists()
+        )
+
+    return _approve_as(
+        request_id, admin_id, AccessRequest.Source.INVITE, their_invite, invite_used_message
+    )
+
+
+def _approve_as(request_id, admin_id, source, still_valid, make_message) -> str | None:
     from .provisioning import ProvisioningError
 
     try:
         with rls_context(admin_id):
             request = AccessRequest.objects.filter(pk=request_id).first()
-            listed = AllowlistEntry.objects.filter(email__iexact=request.email) if request else None
-            if request is None or not listed.exists():
-                return None  # no longer an Admin (RLS hides it), or taken off the list
+            if request is None or not still_valid(request):
+                return None  # no longer an Admin (RLS hides it), or no longer vouched for
             if request.status != AccessRequest.Status.PENDING:
                 return "already decided"
-            approve(request, admin_id, source=AccessRequest.Source.ALLOWLIST)
+            approve(request, admin_id, source=source)
     except ProvisioningError as error:
         log.warning("access request %s: provisioning failed (%s)", request_id, error)
         return None
     notify.notify_admins(
         lambda _admin: (
-            auto_approved_message(request_id)
+            make_message(request_id)
             if AccessRequest.objects.filter(pk=request_id).exists()
             else None
         )
     )
-    return "approved (allowlist)"
+    return f"approved ({source})"
 
 
 def approval_email(request: AccessRequest) -> tuple[str, str]:

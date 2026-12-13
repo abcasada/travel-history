@@ -1,13 +1,19 @@
 {% extends "base.html" %}
 {% block title %}Request access · Travel History{% endblock %}
 {% block content %}
+{% if invite %}
+<h1>You're invited</h1>
+<p>Travel History is a private site for Adam's family, and this link is your invitation. Check
+the details below and send them; you'll get an email with what to do next.</p>
+{% else %}
 <h1>Request access</h1>
 <p>Travel History is a private site for Adam's family. Tell him who you are; if he can add you,
 you'll get an email with what to do next.</p>
+{% endif %}
 <p class="muted">Privacy here is enforced by the app. The server's operator has technical access
 to the database and backups.</p>
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-<form method="post" action="/request-access">
+<form method="post" action="{{ action }}">
   {% csrf_token %}
   {% for field in form %}
     <label for="{{ field.id_for_label }}">{{ field.label }}{% if not field.field.required %} (optional){% endif %}</label>
@@ -21,7 +27,7 @@ to the database and backups.</p>
     <input type="text" id="id_{{ honeypot }}" name="{{ honeypot }}" tabindex="-1" autocomplete="off">
   </div>
   <div class="cf-turnstile" data-sitekey="{{ site_key }}"></div>
-  <button type="submit">Send request</button>
+  <button type="submit">{% if invite %}Accept the invitation{% else %}Send request{% endif %}</button>
 </form>
 <p><a href="/">Back</a></p>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>

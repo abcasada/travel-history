@@ -762,8 +762,14 @@ def can_detect_home_periods(user) -> bool:
 
 
 def can_manage_access(user) -> bool:
-    """Access requests, allowlist, invites, roles."""
+    """Access requests, allowlist, invites (item 37), roles."""
     return is_admin(user)
+
+
+def can_manage_push_subscriptions(user) -> bool:
+    """Web Push on one's own browsers (auth.md §7.5, item 37): every active account, and only
+    its own subscriptions (row-level security: core 0002 `own_all`)."""
+    return is_family(user)
 
 
 def can_link_account_to_person(user, target: User, person: Person) -> bool:

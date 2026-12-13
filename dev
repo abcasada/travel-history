@@ -34,6 +34,18 @@ case "$cmd" in
   logs)     compose logs -f --tail=100 "$@" ;;
   build)    compose build "$@" ;;
   manage)   compose run --rm tools python manage.py "$@" ;;
+  vapid-keys)
+    # Web Push's key into this checkout's .env, once (auth.md §7.5). Production: docs/go-live.md.
+    if [ -n "$(env_value VAPID_PRIVATE_KEY)" ]; then
+      echo "VAPID_PRIVATE_KEY is set in .env already; replacing it would unsubscribe every browser"
+      exit 0
+    fi
+    line="$(compose run --rm -T tools python manage.py vapid_keys 2>/dev/null | grep '^VAPID_PRIVATE_KEY=' | tail -1)"
+    [ -n "$line" ] || die "could not generate a key"
+    sed -i '/^VAPID_PRIVATE_KEY=$/d' .env
+    printf '%s\n' "$line" >> .env
+    echo "wrote VAPID_PRIVATE_KEY into .env; ./dev up to restart with Web Push on"
+    ;;
   shell)    compose run --rm tools python manage.py shell "$@" ;;
   psql)     compose exec db psql -U travel_owner -d travel "$@" ;;
   test)
@@ -222,6 +234,7 @@ case "$cmd" in
 ./dev test-quick [args]   like ./dev test, minus tests marked slow (for item ends; full suite at milestones)
 ./dev lint | fmt          ruff + Biome
 ./dev manage <cmd>        Django management command (runs as the OWNER role)
+./dev vapid-keys          Web Push: write a VAPID key into .env (once)
 ./dev shell | psql        Django shell / psql (owner role)
 ./dev npm <args>          npm inside the Node container (frontend/)
 ./dev backup-now          run one encrypted backup into the outbox (needs AGE_RECIPIENT in .env)

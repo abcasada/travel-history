@@ -11,6 +11,10 @@ requests, allowlist, invites, roles"):
     DELETE /api/v1/admin/allowlist/{id}
     GET    /api/v1/admin/users                       every account (for linking new ones)
     PUT    /api/v1/admin/users/{id}/person           fresh sign-in; link to an existing person
+    GET    /api/v1/admin/invites                     personal invite links (item 37)
+    POST   /api/v1/admin/invites                     fresh sign-in (it approves in advance);
+                                                     the link and its QR code, shown once
+    DELETE /api/v1/admin/invites/{id}                revoke an unused invite
 
 The Admin only (`policy.can_manage_access`); everyone else 403, and row-level security shows
 them none of these rows anyway. A browser session only: the "fresh sign-in" is the session's
@@ -27,15 +31,17 @@ from typing import Annotated
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
+from django.views.decorators.debug import sensitive_variables
 from ninja import Field, Router, Schema, Status
 from ninja.errors import HttpError
 from pydantic import AfterValidator, StringConstraints
 
 from travel.core import policy
 from travel.core.api_auth import BrowserSession
+from travel.tracking.setup import qr_data_uri
 
-from . import access
-from .models import AccessRequest, AllowlistEntry, Person, User, UserDirectory
+from . import access, invites
+from .models import AccessRequest, AllowlistEntry, Invite, Person, User, UserDirectory
 from .provisioning import ProvisioningError
 
 router = Router(tags=["admin"], auth=BrowserSession())
@@ -69,6 +75,9 @@ class AdminSessionOut(Schema):
         description="until when approvals work without signing in again; null: sign in first"
     )
     reauth_max_age: int
+    request_access: bool = Field(
+        description="the public form and invite links are on (TRAVEL_REQUEST_ACCESS)"
+    )
 
 
 class AccessRequestOut(Schema):
@@ -181,7 +190,11 @@ def _get_request(request_id: int) -> AccessRequest:
 @router.get("/admin/session", response=AdminSessionOut, operation_id="getAdminSession")
 def admin_session(request):
     _require_admin(request)
-    return {"fresh_until": fresh_until(request), "reauth_max_age": settings.REAUTH_MAX_AGE}
+    return {
+        "fresh_until": fresh_until(request),
+        "reauth_max_age": settings.REAUTH_MAX_AGE,
+        "request_access": settings.TRAVEL_REQUEST_ACCESS,
+    }
 
 
 @router.get(
@@ -328,3 +341,102 @@ def link_account_person(request, user_id: int, payload: AccountPersonIn):
     except access.Conflict as error:
         raise HttpError(409, str(error)) from error
     return _accounts_out([account])[0]
+
+
+# --- Personal invites (item 37) ------------------------------------------------------------
+
+
+class InviteOut(Schema):
+    id: int
+    name: str
+    email: str
+    relationship: str
+    status: str = Field(description="open, used or expired")
+    created_at: dt.datetime
+    created_by: str | None
+    expires_at: dt.datetime
+    used_at: dt.datetime | None
+    request_id: int | None = Field(description="the request it was used for")
+
+
+class InviteIn(Schema):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=150)]
+    email: Email | None = None
+    relationship: Annotated[str, StringConstraints(strip_whitespace=True, max_length=150)] = ""
+    days: int = Field(default=14, ge=1, description="how long the link works (at most 60 days)")
+
+
+class InviteCreatedOut(Schema):
+    invite: InviteOut
+    url: str = Field(description="the link; shown only now, it can't be shown again")
+    qr: str = Field(description="SVG data URI of the link")
+
+
+def _invites_out(rows: list[Invite]) -> list[dict]:
+    names = _names({i.created_by_id for i in rows})
+    used_for = dict(
+        AccessRequest.objects.filter(invite_id__in=[i.pk for i in rows]).values_list(
+            "invite_id", "pk"
+        )
+    )
+    return [
+        {
+            "id": i.pk,
+            "name": i.name,
+            "email": i.email,
+            "relationship": i.relationship,
+            "status": invites.status(i),
+            "created_at": i.created_at,
+            "created_by": names.get(i.created_by_id),
+            "expires_at": i.expires_at,
+            "used_at": i.used_at,
+            "request_id": used_for.get(i.pk),
+        }
+        for i in rows
+    ]
+
+
+def _invite_url(request, path: str) -> str:
+    """`TRAVEL_PUBLIC_BASE_URL` (the link goes to someone outside); the address this page was
+    opened at only when that is unset."""
+    base = settings.TRAVEL_PUBLIC_BASE_URL or request.build_absolute_uri("/").rstrip("/")
+    return f"{base}{path}"
+
+
+@router.get("/admin/invites", response=list[InviteOut], operation_id="listInvites")
+def list_invites(request):
+    _require_admin(request)
+    return _invites_out(list(Invite.objects.order_by("-created_at", "-id")[:500]))
+
+
+@router.post("/admin/invites", response={201: InviteCreatedOut}, operation_id="createInvite")
+@sensitive_variables()
+def create_invite(request, payload: InviteIn):
+    _require_admin(request)
+    _require_fresh_sign_in(request)
+    if payload.days > settings.INVITE_MAX_DAYS:
+        raise HttpError(422, f"an invite works for at most {settings.INVITE_MAX_DAYS} days")
+    new = invites.create(
+        request.user.pk,
+        name=payload.name,
+        email=payload.email or "",
+        relationship=payload.relationship,
+        days=payload.days,
+    )
+    url = _invite_url(request, new.path)
+    return Status(
+        201, {"invite": _invites_out([new.invite])[0], "url": url, "qr": qr_data_uri(url)}
+    )
+
+
+@router.delete("/admin/invites/{invite_id}", response={204: None}, operation_id="revokeInvite")
+def revoke_invite(request, invite_id: int):
+    _require_admin(request)
+    invite = Invite.objects.filter(pk=invite_id).first()
+    if invite is None:
+        raise HttpError(404, "not found")
+    try:
+        invites.revoke(request.user.pk, invite)
+    except invites.Used as error:
+        raise HttpError(409, "this invite was used; it stays on the list") from error
+    return Status(204, None)

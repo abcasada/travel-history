@@ -250,11 +250,42 @@ REQUEST_ACCESS_MIN_SECONDS = env.float("REQUEST_ACCESS_MIN_SECONDS", 0.5)
 IDENTITY_PROVISIONER = env.str("IDENTITY_PROVISIONER", "") or (
     "manual" if TRAVEL_PRODUCTION else "stub"
 )
-# How the Admin hears about a new request (auth.md §7.5, travel.accounts.notify): "email" now;
-# item 37 adds "webpush".
-NOTIFY_CHANNELS = env.list("NOTIFY_CHANNELS", ["email"])
 # The origin in emails' links (the approval page, sign-in). Never taken from a request's Host.
 TRAVEL_PUBLIC_BASE_URL = env.str("TRAVEL_PUBLIC_BASE_URL", "").rstrip("/")
+# Web Push (auth.md §7.5, item 37, travel.accounts.webpush). The VAPID private key: a P-256
+# key as base64url (`./dev vapid-keys` writes one into .env; production's goes in .env.prod,
+# docs/go-live.md). The public key is derived from it. Empty: no Web Push.
+VAPID_PRIVATE_KEY = env.str("VAPID_PRIVATE_KEY", "")
+# The contact the push services see in each request's VAPID token: this site's own address,
+# never a person's (rule 13). Apple refuses anything but https or mailto.
+VAPID_SUBJECT = env.str("VAPID_SUBJECT", "") or (
+    TRAVEL_PUBLIC_BASE_URL
+    if TRAVEL_PUBLIC_BASE_URL.startswith("https://")
+    else "mailto:noreply@example.com"
+)
+# Push services a subscription may point at (host names; a leading dot allows subdomains): the
+# worker posts to the endpoint, so anything else (an internal address) is refused.
+PUSH_SERVICE_HOSTS = env.list(
+    "PUSH_SERVICE_HOSTS",
+    [
+        "fcm.googleapis.com",  # Chrome, Edge on Android, Samsung Internet
+        ".push.services.mozilla.com",  # Firefox
+        ".push.apple.com",  # Safari, iOS home-screen apps
+        ".notify.windows.com",  # Edge on Windows
+    ],
+)
+PUSH_TIMEOUT = env.float("PUSH_TIMEOUT", 10.0)
+# How long a push service keeps an undelivered notification (a phone switched off).
+PUSH_TTL_SECONDS = env.int("PUSH_TTL_SECONDS", 86_400)
+PUSH_MAX_PER_USER = env.int("PUSH_MAX_PER_USER", 10)
+# How people hear about things (auth.md §7.5, travel.accounts.notify). Empty means the default:
+# email, plus Web Push once a VAPID key exists (production stays email-only until Adam adds one).
+NOTIFY_CHANNELS = [c.strip() for c in env.str("NOTIFY_CHANNELS", "").split(",") if c.strip()] or (
+    ["email", "webpush"] if VAPID_PRIVATE_KEY else ["email"]
+)
+# Personal invite links (auth.md §7.3): how long one stays valid, in days.
+INVITE_DEFAULT_DAYS = env.int("INVITE_DEFAULT_DAYS", 14)
+INVITE_MAX_DAYS = env.int("INVITE_MAX_DAYS", 60)
 
 # --- Email (auth.md §7.4): generic SMTP shared with Authentik; Mailpit in development -------
 SMTP_HOST = env.str("SMTP_HOST", "")

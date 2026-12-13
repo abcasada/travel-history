@@ -13,6 +13,7 @@ PUBLIC_EXACT = frozenset(
         "/request-access",
         "/app/manifest.webmanifest",  # fetched without cookies by browsers
         "/app/sw.js",
+        "/app/push-sw.js",  # the worker's push handler, imported by sw.js (item 37)
         "/favicon.ico",
         "/robots.txt",
     }

@@ -1,21 +1,22 @@
 """Telling people something happened (auth.md §7.5, D-09; work-order item 36).
 
 A `Channel` delivers a `Message` to one account. Channels are adapters behind one interface,
-so a new one (Web Push in item 37, ntfy later) is a class and a `CHANNELS` entry; callers only
-say who should hear what:
+so a new one (ntfy later) is a class and a `CHANNELS` entry; callers only say who should hear
+what. Built: `email` and `webpush` (item 37, travel.accounts.webpush: the account's browsers):
 
 - `notify_user(user_id, message)` sends through every channel in `NOTIFY_CHANNELS`. It must run
   where the account's own rows are readable: the worker wraps it in `rls_context(user_id)`, so a
-  channel reads that account's address (or, later, push subscriptions) under row-level
-  security, as the account itself.
+  channel reads that account's address or push subscriptions under row-level security, as
+  the account itself.
 - `notify_admins(make_message)` does that for every active Admin, each in their own context
   (`app.job_user_ids`, D-87). `make_message` runs in that context too, so it may read what the
   Admin may read.
 - `send_email(to, subject, body)` is for an address with no account yet (an approved request).
 
 Messages carry as little as possible: email passes through a hosted provider (Resend in
-production, auth.md §7.4), so they say what happened and link to the app, without names,
-notes or anything else from the request (rule 13).
+production, auth.md §7.4) and pushes through the browser makers' push services, so they say
+what happened and link to the app, without names, notes or anything else from the request
+(rule 13). A push shows only the subject and opens the path.
 """
 
 from __future__ import annotations
@@ -39,7 +40,7 @@ class Message:
     subject: str
     body: str
     # An app path ("/app/admin/requests/5"): channels make it absolute (email) or open it when
-    # the notification is tapped (Web Push, item 37).
+    # the notification is tapped (Web Push).
     path: str = ""
 
 
@@ -82,8 +83,11 @@ class EmailChannel:
         return send_email(address, message.subject, body)
 
 
-# Item 37 adds "webpush" (the account's push subscriptions, VAPID); "ntfy" may follow.
-CHANNELS: dict[str, Channel] = {"email": EmailChannel()}
+# Here, below `Message`, which webpush imports from this module.
+from .webpush import WebPushChannel  # noqa: E402
+
+# "ntfy" may follow (auth.md §7.5).
+CHANNELS: dict[str, Channel] = {"email": EmailChannel(), "webpush": WebPushChannel()}
 
 
 def notify_user(user_id: int, message: Message) -> dict[str, bool]:

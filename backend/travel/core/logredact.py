@@ -16,6 +16,8 @@ _PATTERNS = (
     (re.compile(r"trk_[A-Za-z0-9_-]{4,}"), "trk_[redacted]"),
     # The companion's upload tokens (D-290).
     (re.compile(r"upl_[A-Za-z0-9_-]{4,}"), "upl_[redacted]"),
+    # Personal invite links (item 37): the token is in the path, /invite/inv_….
+    (re.compile(r"inv_[A-Za-z0-9_-]{4,}"), "inv_[redacted]"),
     # Token-like query parameters.
     (
         re.compile(r"([?&](?:token|access_token|password)=)[^&\s\"']*", re.IGNORECASE),
