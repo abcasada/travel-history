@@ -208,6 +208,7 @@ class AccessRequest(models.Model):
         NONE = "", "Not decided"
         ADMIN = "admin", "The Admin"
         ALLOWLIST = "allowlist", "Allowlisted address"
+        INVITE = "invite", "Personal invite"
 
     name = models.CharField(max_length=150)
     email = models.EmailField()
@@ -231,6 +232,16 @@ class AccessRequest(models.Model):
     provisioner = models.CharField(max_length=16, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
+    class Meta:
+        constraints = [
+            # An invite is used once: by the one request that redeemed it (accounts 0008).
+            models.UniqueConstraint(
+                fields=["invite"],
+                condition=models.Q(invite__isnull=False),
+                name="accessrequest_one_per_invite",
+            )
+        ]
+
     def __str__(self) -> str:
         return f"request {self.pk} ({self.status})"
 
@@ -250,7 +261,11 @@ class AllowlistEntry(models.Model):
 
 
 class Invite(models.Model):
-    """Personal invite link / QR code that pre-fills the request form. Token stored hashed."""
+    """Personal invite link / QR code that pre-fills the request form (auth.md §7.3, item 37).
+    Only the SHA-256 of the token is stored; the link is shown once, when the Admin makes it.
+    Single use: the anonymous form marks it used and stores the request naming it in one
+    transaction (accounts migration 0008), and that request is approved as the inviting Admin.
+    Revoking an unused invite deletes it (audited); a used one stays, for the record."""
 
     token_hash = models.CharField(max_length=64, unique=True)
     name = models.CharField(max_length=150, blank=True)
@@ -265,11 +280,24 @@ class Invite(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
 
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(token_hash__regex=r"^[0-9a-f]{64}$"),  # noqa: S106
+                name="invite_hash_is_sha256",
+            )
+        ]
+
     def __str__(self) -> str:
         return f"invite for {self.name or self.email or '?'}"
 
 
 class PushSubscription(models.Model):
+    """One browser's Web Push subscription (auth.md §7.5, item 37): the push service's endpoint
+    and the browser's keys for encrypting to it. Own rows only (core migration 0002); an
+    endpoint belongs to one account at a time (a second account subscribing in the same browser
+    takes it over, accounts migration 0008)."""
+
     user = models.ForeignKey(User, on_delete=models.DB_CASCADE, related_name="push_subscriptions")
     endpoint = models.TextField(unique=True)
     p256dh = models.CharField(max_length=255)
@@ -278,6 +306,14 @@ class PushSubscription(models.Model):
     failures = models.PositiveIntegerField(default=0)
     last_success_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(endpoint__startswith="https://"),
+                name="pushsubscription_endpoint_https",
+            )
+        ]
 
     def __str__(self) -> str:
         return f"push for {self.user_id}"
