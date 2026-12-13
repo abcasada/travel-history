@@ -262,7 +262,11 @@ def test_e2e_cleanup_removes_the_sheet_step_leftovers_in_every_account(sheets, s
         revoked_at=stamp,
     )  # fmt: skip
     real_token = DeviceToken.objects.create(
-        user=other, name="Real phone", kind="owntracks", token_prefix="thd_real", token_hash="b" * 64
+        user=other,
+        name="Real phone",
+        kind="owntracks",
+        token_prefix="thd_real",
+        token_hash="b" * 64,
     )
     LocationPointFactory(owner=other, device=e2e_token, source="owntracks")
     kept_point = LocationPointFactory(owner=other, device=real_token, source="owntracks")

@@ -323,7 +323,8 @@ def mismatches(tab):
 # With the example's four fields the stops are rows 7-8 and the legs start at row 11.
 ROUND_STOPS = [
     ["home", "Synthport, MO, US", "", "waypoint", "", "2015-06-12 06:30", "", ""],
-    ["far", "Fernhill Synth, CO, US", "", "lodging", "2015-06-12 12:15", "2015-06-14 09:00", "", ""],
+    ["far", "Fernhill Synth, CO, US", "", "lodging", "2015-06-12 12:15", "2015-06-14 09:00",
+     "", ""],
 ]  # fmt: skip
 
 

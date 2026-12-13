@@ -453,8 +453,9 @@ def _is_referenced(cursor, fks: list[ForeignKey], table: str, pk: int) -> bool:
 
 def remove_e2e_leftovers(raw_dir: Path) -> E2eCleanupReport:
     """What `./dev e2e` leaves in a live database (F-11): persons named "E2E …", its tags, its
-    unused places, the SYNTHETIC trip-sheet batches with their parsed tabs and key links, and the
-    request-access step's requests (`e2e-request-…@example.test`) with their audit rows. By name and marker
+    unused places, its revoked tracker tokens with their points, the SYNTHETIC trip-sheet
+    batches with their parsed tabs and key links, and the request-access step's requests
+    (`e2e-request-…@example.test`) with their audit rows. By name and marker
     only, in every account (the e2e signs in as dev-member). Raw files stay (rule 12): a later
     run reuses the archived one (D-100), and the dev copy prunes it."""
     report = E2eCleanupReport()
