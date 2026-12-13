@@ -5,7 +5,7 @@ data class SharedItem(val uri: String, val mimeType: String?)
 
 /**
  * What a "Share to Travel" intent asked for, reduced to what the app decides on: only images are
- * accepted (JPEG, PNG, WebP, HEIC/HEIF and whatever else is `image/*`; the server refuses
+ * accepted (JPEG, PNG, WebP, HEIC/HEIF and any other image type; the server refuses
  * formats it can't read, with a sentence). Parsing the Android `Intent` itself is a few lines in
  * the activity; the rules are here so they're tested on the JVM.
  */

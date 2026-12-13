@@ -75,6 +75,6 @@ class UploadEngine(
             onProgress = onProgress,
         )
         val summary = runner.runOnce()
-        return Result(summary, RunDecision.of(summary, stopped = cancelled()))
+        return Result(summary, RunDecision.of(summary, stopped = cancelled() && queue.hasRunnable()))
     }
 }

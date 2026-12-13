@@ -129,9 +129,11 @@ class UploadQueue(private val store: QueueStore) {
      * The person tapped Retry on a failed item: it starts afresh (a new server upload; the old
      * one failed or was refused), keeping its outbox copy. Returns false if it isn't failed.
      */
-    fun retry(localId: String): Boolean =
+    fun retry(localId: String): Boolean {
+        var was = false
         update(localId) {
-            if (it.state != QueuedUpload.State.FAILED) {
+            was = it.state == QueuedUpload.State.FAILED
+            if (!was) {
                 it
             } else {
                 it.copy(
@@ -146,7 +148,9 @@ class UploadQueue(private val store: QueueStore) {
                     reported = false,
                 )
             }
-        }?.state == QueuedUpload.State.QUEUED
+        }
+        return was
+    }
 
     /** Finished items whose result hasn't been told to the person yet. */
     fun unreported(): List<QueuedUpload> = all().filter { it.state.finished && !it.reported }
