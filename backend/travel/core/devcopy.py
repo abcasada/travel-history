@@ -67,6 +67,7 @@ E2E_ROWS = (
 TRIP_SHEET = "trip_sheet"
 # The request-access step's SYNTHETIC requests (item 36, e2e/access.mjs) and their audit rows.
 E2E_ACCESS_REQUEST_EMAIL = "e2e-request-%@example.test"
+E2E_INVITE_NAME = "E2E %"
 
 _FKS_SQL = """
 SELECT ch.relname, ca.attname, ca.attnotnull, pr.relname, pa.attname
@@ -455,8 +456,9 @@ def remove_e2e_leftovers(raw_dir: Path) -> E2eCleanupReport:
     """What `./dev e2e` leaves in a live database (F-11): persons named "E2E …", its tags, its
     unused places, its revoked tracker tokens with their points, the SYNTHETIC trip-sheet
     batches with their parsed tabs and key links, the transfer step's answered offers of its
-    deleted "E2E transfer …" trips (with their audit rows), and the request-access step's requests
-    (`e2e-request-…@example.test`) with their audit rows. By name and marker
+    deleted "E2E transfer …" trips (with their audit rows), the request-access step's requests
+    (`e2e-request-…@example.test`) with their audit rows, and the invite step's invites (named
+    "E2E …") with theirs. By name and marker
     only, in every account (the e2e signs in as dev-member). Raw files stay (rule 12): a later
     run reuses the archived one (D-100), and the dev copy prunes it."""
     report = E2eCleanupReport()
@@ -530,5 +532,20 @@ def remove_e2e_leftovers(raw_dir: Path) -> E2eCleanupReport:
             report.removed["accounts_auditlog"] = cursor.rowcount
             report.removed["accounts_accessrequest"] = delete_rows(
                 cursor, fks, "accounts_accessrequest", "id", requests, report.nulled
+            )
+        # The invite step's invites (item 37), after the requests that used them.
+        cursor.execute("SELECT id FROM accounts_invite WHERE name ILIKE %s", [E2E_INVITE_NAME])
+        invites = [row[0] for row in cursor.fetchall()]
+        if invites:
+            cursor.execute(
+                "DELETE FROM accounts_auditlog WHERE object_type = 'invite' "
+                "AND object_id = ANY(%s)",
+                [[str(i) for i in invites]],
+            )
+            report.removed["accounts_auditlog"] = (
+                report.removed.get("accounts_auditlog", 0) + cursor.rowcount
+            )
+            report.removed["accounts_invite"] = delete_rows(
+                cursor, fks, "accounts_invite", "id", invites, report.nulled
             )
     return report

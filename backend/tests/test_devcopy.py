@@ -363,3 +363,39 @@ def test_e2e_cleanup_removes_the_transfer_steps_answered_offers(tmp_path, settin
     assert set(TransferOffer.objects.values_list("pk", flat=True)) == {real.pk, alive.pk}
     assert str(gone.pk) not in set(AuditLog.objects.values_list("object_id", flat=True))
     assert "trips_transferoffer 1" in out.getvalue()
+
+
+def test_e2e_cleanup_removes_the_invite_steps_invites(tmp_path, settings):
+    """e2e/access.mjs (item 37) leaves a SYNTHETIC invite, used by an e2e request."""
+    import datetime as dt
+
+    from django.utils import timezone
+
+    from travel.accounts.models import AccessRequest, AuditLog, Invite
+
+    settings.BULK_DIR = tmp_path
+    admin = _user("dev-admin@example.test")
+    soon = timezone.now() + dt.timedelta(days=1)
+    e2e = Invite.objects.create(
+        token_hash="a" * 64,
+        name="E2E Synthetic Invitee 1",
+        created_by=admin,
+        expires_at=soon,
+        used_at=timezone.now(),
+    )
+    real = Invite.objects.create(
+        token_hash="b" * 64, name="Synthetic Aunt", created_by=admin, expires_at=soon
+    )
+    AccessRequest.objects.create(
+        name="E2E", email="e2e-request-invite-1@example.test", relationship="x", invite=e2e
+    )
+    for invite in (e2e, real):
+        AuditLog.objects.create(
+            actor=admin, action="invite.create", object_type="invite", object_id=str(invite.pk)
+        )
+    out = io.StringIO()
+    call_command("e2e_cleanup", "0" * 64, stdout=out)
+    assert list(Invite.objects.values_list("pk", flat=True)) == [real.pk]
+    assert list(AuditLog.objects.values_list("object_id", flat=True)) == [str(real.pk)]
+    assert not AccessRequest.objects.exists()
+    assert "accounts_invite 1" in out.getvalue()

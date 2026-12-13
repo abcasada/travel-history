@@ -41,6 +41,11 @@ for (const path of ["/app/sw.js", "/app/index.html"]) {
   check(/script-src 'self'/.test(r.headers.get("content-security-policy") || ""), `${path} has the CSP (D-107)`);
   check(r.headers.get("x-frame-options") === "DENY", `${path} has X-Frame-Options`);
 }
+// The worker's push handler (item 37): public like sw.js (code only), imported by it.
+const pushScript = await anon("/app/push-sw.js");
+check(pushScript.status === 200, `/app/push-sw.js status ${pushScript.status}`);
+check(/javascript/.test(pushScript.headers.get("content-type") || ""), "push-sw.js content type");
+check(/importScripts\([^)]*push-sw\.js/.test(await (await anon("/app/sw.js")).text()), "sw.js imports push-sw.js");
 // The login wall still stands for the app's own routes and the API.
 check((await anon("/app/trips")).status === 302, "/app/trips redirects anonymous visitors to sign-in");
 check((await anon("/api/v1/me")).status === 401, "/api/v1/me refuses anonymous requests");
@@ -95,6 +100,17 @@ try {
   await page.getByRole("navigation", { name: "Tabs" }).getByRole("link", { name: "Me" }).click();
   await page.getByRole("button", { name: "Install app" }).click();
   check(await page.evaluate(() => window.__installPrompted === true), "Install app shows the browser's prompt");
+  // Notifications on this device (item 37): offered where the server has a VAPID key, and the
+  // browser asks for permission only after the click (not tested here: it would subscribe at
+  // Google's push service).
+  const pushConfig = await page.evaluate(async () => (await fetch("/api/v1/push/config")).json());
+  const pushButton = page.getByRole("button", { name: "Turn on notifications on this device" });
+  if (pushConfig.available) {
+    await pushButton.waitFor({ timeout: 10000 });
+    check(await page.evaluate(() => Notification.permission) === "default", "no permission asked on load");
+  } else {
+    check((await pushButton.count()) === 0, "no notifications control without a VAPID key");
+  }
 
   // Offline reload: the shell from the worker with a clear offline screen.
   offline = true;
