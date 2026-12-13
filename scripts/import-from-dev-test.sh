@@ -3,8 +3,9 @@
 # Two scratch PostGIS databases (a "dev" and a "production") on their own internal network, both
 # migrated with the working tree's code and SYNTHETIC data only; then the same steps as
 # `./dev prod import-from-dev` (scripts/import-from-dev.sh) with hooks that point at them:
-#   1. a copy succeeds: one account left, its real batch kept, its SYNTHETIC batch and the other
-#      account pruned, the raw file copied and verified, the scratch "dev" untouched;
+#   1. a copy succeeds: one account left, its real batch kept, its SYNTHETIC batch, the other
+#      account and the credentials made in dev pruned, the raw file copied and verified, the
+#      scratch "dev" untouched;
 #   2. it is repeatable (the raw file already there is compared, not overwritten);
 #   3. refused when the migrations differ, production unchanged;
 #   4. refused once production has a real (https) identity, production unchanged.
@@ -108,6 +109,15 @@ batch(other, {"SYNTHETIC": "generated test data", "other": True}, 5, "other.json
 for owner in (keep, other):
     Trip.objects.create(owner=owner, title="Synthetic trip", start_date=dt.date(2024, 5, 1),
                         end_date=dt.date(2024, 5, 2))
+# Made in development (delta review M-3): pruned, and left out of the verification.
+from travel.accounts.models import AllowlistEntry, Invite, PushSubscription, UploadToken
+UploadToken.objects.create(user=keep, name="Synthetic phone", token_prefix="upl_AAAA",
+                           token_hash="c" * 64)
+PushSubscription.objects.create(user=keep, endpoint="https://push.example.test/synthetic",
+                                p256dh="k", auth="a")
+Invite.objects.create(token_hash="e" * 64, name="Synthetic", created_by=keep,
+                      expires_at=timezone.now() + dt.timedelta(days=1))
+AllowlistEntry.objects.create(email="synthetic-cousin@example.test", created_by=keep)
 '
 dev_before="$(q "$devc" "SELECT (SELECT count(*) FROM accounts_user) || '/' || (SELECT count(*) FROM history_locationpoint) || '/' || (SELECT count(*) FROM trips_trip)")"
 [ "$dev_before" = 2/15/2 ] || fail "unexpected scratch dev data $dev_before"
@@ -118,6 +128,10 @@ grep -q 'dev-member@example.test: ' "$tmp/out.txt" || fail "no dry-run inventory
 grep -q 'synthetic batches of the kept account: \[' "$tmp/out.txt" || fail "synthetic batch not found"
 got="$(q "$prodc" "SELECT (SELECT string_agg(email, ',') FROM accounts_user) || '/' || (SELECT count(*) FROM history_importbatch) || '/' || (SELECT count(*) FROM history_locationpoint) || '/' || (SELECT count(*) FROM trips_trip) || '/' || (SELECT count(*) FROM history_rawfile)")"
 [ "$got" = "dev-admin@example.test/1/7/1/1" ] || fail "production after the copy: $got"
+dev_made="$(q "$prodc" "SELECT (SELECT count(*) FROM accounts_uploadtoken) + (SELECT count(*) FROM accounts_pushsubscription) + (SELECT count(*) FROM accounts_invite) + (SELECT count(*) FROM accounts_allowlistentry)")"
+[ "$dev_made" = 0 ] || fail "credentials made in dev reached production ($dev_made)"
+grep -q 'allowlist entries removed.*synthetic-cousin@example.test' "$tmp/out.txt" \
+  || fail "the allowlist wasn't listed"
 [ "$(find "$tmp/prod/raw" -type f | wc -l)" = 1 ] || fail "expected exactly one raw file in production"
 grep -q 'raw files verified: 1' "$tmp/out.txt" || fail "raw file not verified"
 [ "$(q "$devc" "SELECT (SELECT count(*) FROM accounts_user) || '/' || (SELECT count(*) FROM history_locationpoint) || '/' || (SELECT count(*) FROM trips_trip)")" = "$dev_before" ] \

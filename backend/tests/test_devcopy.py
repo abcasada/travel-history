@@ -104,6 +104,61 @@ def test_execute_keeps_only_the_real_data_of_one_account(world):
     assert report.nulled == {}
 
 
+def test_prune_drops_credentials_and_addresses_made_in_dev(world):
+    """Delta review M-3: tokens shown in dev (and in e2e screenshots), dev browsers' push
+    subscriptions, open invite links, allowlisted and requesting test addresses don't move into
+    production; the dry run lists them for Adam (D-400)."""
+    from django.utils import timezone
+
+    from travel.accounts.models import (
+        AccessRequest,
+        AllowlistEntry,
+        Invite,
+        PushSubscription,
+        UploadToken,
+    )
+    from travel.media.models import PhotoUpload
+
+    keep = world["keep"]
+    token = UploadToken.objects.create(
+        user=keep, name="Synthetic phone", token_prefix="upl_AAAA", token_hash="c" * 64
+    )
+    trip = Trip.objects.get(title="Synthetic real trip")
+    upload = PhotoUpload.objects.create(
+        owner=keep, trip=trip, total_size=10, chunk_size=10, origin="upload_token",
+        upload_token=token,
+    )
+    PushSubscription.objects.create(
+        user=keep, endpoint="https://push.example.test/synthetic", p256dh="k", auth="a"
+    )
+    soon = timezone.now() + dt.timedelta(days=1)
+    used = Invite.objects.create(
+        token_hash="d" * 64, name="Synthetic Used", created_by=keep, expires_at=soon,
+        used_at=timezone.now(),
+    )  # fmt: skip
+    Invite.objects.create(token_hash="e" * 64, name="Synthetic Open", created_by=keep, expires_at=soon)
+    AllowlistEntry.objects.create(email="synthetic-cousin@example.test", created_by=keep)
+    AccessRequest.objects.create(name="Synthetic", email="req@example.test", relationship="x")
+    dry = devcopy.prune("dev-admin@example.test", world["raw_dir"], execute=False)
+    assert dry.dev_made == {
+        "media_photoupload": 1,
+        "accounts_uploadtoken": 1,
+        "accounts_pushsubscription": 1,
+        "accounts_invite": 1,
+        "accounts_allowlistentry": 1,
+        "accounts_accessrequest": 1,
+    }
+    assert dry.allowlist == ["synthetic-cousin@example.test"]
+    text = devcopy.format_inventory(dry)
+    assert "synthetic-cousin@example.test" in text and "accounts_uploadtoken=1" in text
+    assert UploadToken.objects.exists()  # a dry run changes nothing
+    devcopy.prune("dev-admin@example.test", world["raw_dir"], execute=True)
+    for model in (UploadToken, PushSubscription, AllowlistEntry, AccessRequest):
+        assert not model.objects.exists(), model
+    assert list(Invite.objects.values_list("pk", flat=True)) == [used.pk]  # the record stays
+    assert not PhotoUpload.objects.filter(pk=upload.pk).exists()
+
+
 def test_prune_refuses_in_the_live_database(world, monkeypatch):
     with connection.cursor() as cursor:
         cursor.execute("SELECT current_database()")

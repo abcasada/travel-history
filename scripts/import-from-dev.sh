@@ -15,8 +15,9 @@ KEEP_ACCOUNT="${TRAVEL_KEEP_ACCOUNT:-dev-admin@example.test}"
 
 # Per-table rows of the kept account (every foreign key to accounts_user), its batches' points,
 # the policies and the `app` functions: equal in dev and in the pruned copy. Rows the pruning
-# removes from the kept account on purpose (:'synth', its SYNTHETIC batches as "1,2", and the
-# e2e leftovers named "E2E ...") are left out on both sides.
+# removes from the kept account on purpose (:'synth', its SYNTHETIC batches as "1,2", the e2e
+# leftovers named "E2E ...", and the credentials and addresses made in development) are left
+# out on both sides.
 IMPORT_VERIFY_SQL=$(cat <<'SQL'
 WITH k AS (SELECT id FROM accounts_user WHERE lower(email) = lower(:'keep')),
 s AS (SELECT string_to_array(:'synth', ',')::bigint[] AS ids)
@@ -33,6 +34,13 @@ SELECT 'rows ' || cl.relname || '.' || a.attname || '=' || (xpath('/row/c/text()
      WHEN 'trips_trip' THEN ' and t.title not like ''E2E %'''
      WHEN 'trips_place' THEN ' and t.name not like ''E2E %'''
      WHEN 'accounts_devicetoken' THEN ' and t.name not like ''E2E %'''
+     -- Made in development, pruned on purpose (devcopy.DEV_MADE, delta review M-3).
+     WHEN 'accounts_uploadtoken' THEN ' and false'
+     WHEN 'accounts_pushsubscription' THEN ' and false'
+     WHEN 'accounts_accessrequest' THEN ' and false'
+     WHEN 'accounts_allowlistentry' THEN ' and false'
+     WHEN 'accounts_invite' THEN ' and t.used_at is not null'
+     WHEN 'media_photoupload' THEN ' and t.upload_token_id is null'
      ELSE '' END,
   false, true, '')))[1]::text
 FROM pg_constraint co JOIN pg_class cl ON cl.oid = co.conrelid

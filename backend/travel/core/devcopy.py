@@ -10,8 +10,9 @@ production's, then runs these functions there through `manage.py dev_copy` (owne
 - `prune`: every account but the kept one goes with all its rows, the kept account's synthetic
   rows (batches whose raw file carries the SYNTHETIC fixture marker or, for a trip
   spreadsheet, a title starting with it; such raw files no batch uses; the e2e smoke test's
-  leftovers: trips, places, tokens and persons named "E2E …", its tags) too, and the
-  operational tables (sessions, the job queue, rate-limit counters, the routing cache) are
+  leftovers: trips, places, tokens and persons named "E2E …", its tags) too, the credentials
+  and addresses made in development (`DEV_MADE`: upload tokens, push subscriptions, open
+  invites, the allowlist, access requests; delta review M-3), and the operational tables (sessions, the job queue, rate-limit counters, the routing cache) are
   emptied. One transaction; a dry run rolls back.
 - `remove_e2e_leftovers` (`e2e_cleanup`, the live dev and lane databases): the same e2e rows and
   SYNTHETIC trip-sheet batches, by name and marker only, never a raw file.
@@ -64,6 +65,20 @@ E2E_ROWS = (
     ("trips_tag", "owner_id", "name", "e2e"),
     ("trips_tag", "owner_id", "name", "e2e-bulk-%"),
 )
+# Made in development, never wanted in production (delta review M-3, D-400): companion tokens
+# shown in dev and in e2e screenshots, dev browsers' push subscriptions, invite links not yet
+# used, and test addresses (allowlisted or requesting). A used invite stays, for the record:
+# its token can't be redeemed again. A companion's upload sessions go with its token (a
+# session names its token or none, by its origin); the photos they made stay. (table, extra
+# condition), in deletion order.
+DEV_MADE = (
+    ("media_photoupload", "upload_token_id IS NOT NULL"),
+    ("accounts_uploadtoken", ""),
+    ("accounts_pushsubscription", ""),
+    ("accounts_accessrequest", ""),
+    ("accounts_invite", "used_at IS NULL"),
+    ("accounts_allowlistentry", ""),
+)
 TRIP_SHEET = "trip_sheet"
 # The request-access step's SYNTHETIC requests (item 36, e2e/access.mjs) and their audit rows.
 E2E_ACCESS_REQUEST_EMAIL = "e2e-request-%@example.test"
@@ -102,6 +117,8 @@ class PruneReport:
     after: dict[str, dict[str, int]]
     synthetic_batches: list[int] = field(default_factory=list)
     synthetic_raw_files: list[int] = field(default_factory=list)
+    dev_made: dict[str, int] = field(default_factory=dict)
+    allowlist: list[str] = field(default_factory=list)
     operational: dict[str, int] = field(default_factory=dict)
     nulled: dict[str, int] = field(default_factory=dict)
     executed: bool = False
@@ -372,7 +389,20 @@ def prune(keep_email: str, raw_dir: Path, *, execute: bool) -> PruneReport:
                     [keep_id, pattern],
                 )
             _remove_orphans(cursor, fks, report.nulled)
-            # 3. Operational tables.
+            # 3. Credentials and addresses made in development; the allowlist is listed, so
+            #    Adam can add the real addresses again in production.
+            cursor.execute("SELECT email FROM accounts_allowlistentry ORDER BY lower(email)")
+            report.allowlist = [row[0] for row in cursor.fetchall()]
+            for table, condition in DEV_MADE:
+                cursor.execute(
+                    f"SELECT id FROM {_q(table)}"  # noqa: S608 - fixed names
+                    + (f" WHERE {condition}" if condition else "")
+                )
+                ids = [row[0] for row in cursor.fetchall()]
+                report.dev_made[table] = delete_rows(
+                    cursor, fks, table, "id", ids, report.nulled
+                )
+            # 4. Operational tables.
             for table in OPERATIONAL_TABLES:
                 cursor.execute(f"SELECT count(*) FROM {_q(table)}")  # noqa: S608
                 report.operational[table] = cursor.fetchone()[0]
@@ -398,6 +428,14 @@ def format_inventory(report: PruneReport) -> str:
             lines.extend(f"    {table}: {count}" for table, count in sorted(tables.items()))
     lines.append(f"synthetic batches of the kept account: {report.synthetic_batches or 'none'}")
     lines.append(f"synthetic raw files no batch used: {report.synthetic_raw_files or 'none'}")
+    lines.append(
+        "made in development, removed: "
+        + (", ".join(f"{t}={n}" for t, n in report.dev_made.items()) or "none")
+    )
+    lines.append(
+        "allowlist entries removed (add the real ones again in production): "
+        + (", ".join(report.allowlist) or "none")
+    )
     lines.append(
         "operational tables emptied: "
         + ", ".join(f"{t}={n}" for t, n in report.operational.items())
