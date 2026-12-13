@@ -720,6 +720,15 @@ def can_use_upload_token(user, token: UploadToken) -> bool:
     return can_create(user) and token.user_id == user.pk and token.revoked_at is None
 
 
+def can_list_trips_with_token(user, token: UploadToken) -> bool:
+    """The companion's trip picker (D-390): a live token given the `trips_read` scope. Which
+    trips it lists is the database's view `trips_companiontrip` (confirmed trips the account may
+    add photos to, `app.can_contribute`), which repeats this check."""
+    from travel.accounts.models import UploadToken
+
+    return can_use_upload_token(user, token) and UploadToken.Scope.TRIPS_READ in token.scopes
+
+
 def can_add_photos_with_token(user, token: UploadToken, trip: Trip) -> bool:
     """Photos to this trip from the companion: the contribution rule (owner or participant), for
     a live photo-scope token. Asked of the database's own rule, `app.can_contribute`: the token's
@@ -729,7 +738,7 @@ def can_add_photos_with_token(user, token: UploadToken, trip: Trip) -> bool:
 
     from travel.accounts.models import UploadToken
 
-    if not can_use_upload_token(user, token) or token.scope != UploadToken.Scope.PHOTOS:
+    if not can_use_upload_token(user, token) or UploadToken.Scope.PHOTOS not in token.scopes:
         return False
     with connection.cursor() as cursor:
         cursor.execute("SELECT app.can_contribute(%s)", [trip.pk])

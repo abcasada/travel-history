@@ -32,6 +32,7 @@ NO_UPDATE_FOR_APP = {
 # window past row-level security: list it here and give it a test (D-76).
 APP_READABLE_VIEWS = {
     "accounts_userdirectory",  # family-visible account columns (D-72)
+    "trips_companiontrip",  # the companion's trip picker: id, title, dates (D-390)
 }
 
 # The only tables the public renderer may read.

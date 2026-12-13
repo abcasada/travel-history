@@ -1,4 +1,5 @@
 from django.contrib.auth.base_user import AbstractBaseUser, BaseUserManager
+from django.contrib.postgres.fields import ArrayField
 from django.db import models
 from django.db.models.functions import Lower
 
@@ -160,6 +161,11 @@ class DeviceToken(models.Model):
         return f"{self.name} ({self.token_prefix}…)"
 
 
+def default_upload_scopes() -> list[str]:
+    """New tokens: photo uploads and the trip picker (D-390)."""
+    return ["photos", "trips_read"]
+
+
 class UploadToken(models.Model):
     """Write-only credential for the companion app's uploads (work-order item 32b, D-290): a
     phone that sends photos to trips without a browser session. Item 7's pattern: only the
@@ -172,10 +178,17 @@ class UploadToken(models.Model):
 
     class Scope(models.TextChoices):
         PHOTOS = "photos", "Photo uploads"
+        # The companion's trip picker: id, title and dates of the trips the account may add
+        # photos to (item 44b, D-390; trips migration 0016's `trips_companiontrip` view).
+        TRIPS_READ = "trips_read", "Trip list for the picker"
 
     user = models.ForeignKey(User, on_delete=models.DB_CASCADE, related_name="upload_tokens")
     name = models.CharField(max_length=100)
-    scope = models.CharField(max_length=16, choices=Scope.choices, default=Scope.PHOTOS)
+    # What the token may do, fixed when it is made (a widening is a new pairing, D-390). Every
+    # token can upload photos; new ones also read the trip list.
+    scopes = ArrayField(
+        models.CharField(max_length=16, choices=Scope.choices), default=default_upload_scopes
+    )
     token_prefix = models.CharField(max_length=12)
     token_hash = models.CharField(max_length=64, unique=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -187,7 +200,12 @@ class UploadToken(models.Model):
             models.CheckConstraint(
                 condition=models.Q(token_hash__regex=r"^[0-9a-f]{64}$"),  # noqa: S106
                 name="uploadtoken_hash_is_sha256",
-            )
+            ),
+            models.CheckConstraint(
+                condition=models.Q(scopes__contains=["photos"])
+                & models.Q(scopes__contained_by=["photos", "trips_read"]),
+                name="uploadtoken_scopes_known",
+            ),
         ]
 
     def __str__(self) -> str:

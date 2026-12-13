@@ -171,9 +171,16 @@ def device_token(user: User, kind: str = "owntracks", name: str = "Synthetic pho
     return token, new.secret
 
 
-def upload_token(user: User, name: str = "Synthetic companion", *, revoked: bool = False):
+def upload_token(
+    user: User,
+    name: str = "Synthetic companion",
+    *,
+    revoked: bool = False,
+    scopes: list[str] | None = None,
+):
     """A companion upload token for `user` (created as the owner role) and its secret, for tests
-    that call the photo-upload endpoints with it. Returns (UploadToken, secret)."""
+    that call the photo-upload endpoints with it. `scopes` defaults to a new token's (photos and
+    trips_read); `["photos"]` is one paired before D-390. Returns (UploadToken, secret)."""
     from django.utils import timezone
 
     from tests.helpers import as_owner
@@ -188,5 +195,6 @@ def upload_token(user: User, name: str = "Synthetic companion", *, revoked: bool
             token_prefix=new.display_prefix,
             token_hash=new.token_hash,
             revoked_at=timezone.now() if revoked else None,
+            **({"scopes": scopes} if scopes is not None else {}),
         )
     return token, new.secret

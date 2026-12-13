@@ -40,7 +40,7 @@ PAIR_LINK = "com.adamcasada.travel:/pair"
 class UploadTokenOut(Schema):
     id: int
     name: str
-    scope: str
+    scopes: list[str]  # photos; trips_read (the companion's trip picker, D-390)
     token_prefix: str
     created_at: dt.datetime
     last_used_at: dt.datetime | None

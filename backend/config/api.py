@@ -7,6 +7,7 @@ from ninja import NinjaAPI
 from travel.accounts.admin_api import router as admin_router
 from travel.accounts.api import people_router
 from travel.accounts.api import router as accounts_router
+from travel.accounts.companion_api import router as companion_router
 from travel.accounts.devices_api import router as upload_tokens_router
 from travel.accounts.push_api import router as push_router
 from travel.core import ratelimit
@@ -60,6 +61,7 @@ api.add_router("/", trips_merge_router)
 api.add_router("/", trips_router)
 api.add_router("/", tracking_router)
 api.add_router("/", upload_tokens_router)
+api.add_router("/", companion_router)
 api.add_router("/", flights_router)
 api.add_router("/", geo_router)
 api.add_router("/", routing_router)

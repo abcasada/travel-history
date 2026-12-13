@@ -97,7 +97,7 @@ def test_a_token_identity_is_fixed_and_a_revocation_final(scenario):
     set_context(f.alice.pk)
     assert updates(UploadToken, token.pk, name="renamed")
     assert not updates(UploadToken, token.pk, token_hash="f" * 64)
-    assert not updates(UploadToken, token.pk, scope="imports")
+    assert not updates(UploadToken, token.pk, scopes=["photos"])
     assert updates(UploadToken, token.pk, revoked_at=timezone.now())
     with as_owner():
         UploadToken.objects.filter(pk=token.pk).update(revoked_at=timezone.now())
