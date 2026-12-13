@@ -1,5 +1,5 @@
 """Fake routing providers for tests (work-order item 25). `fake(answers)` replaces
-`requests.get/post` in travel.routing.providers with a recorder that answers with synthetic
+`requests.get/post` (and Valhalla's session) in travel.routing.providers with a recorder that answers with synthetic
 payloads and remembers exactly what would have left the server (rule 13)."""
 
 import json
@@ -107,6 +107,12 @@ def fake(monkeypatch, settings):
         recorder = Recorder(answers)
         monkeypatch.setattr(providers.requests, "get", recorder.get)
         monkeypatch.setattr(providers.requests, "post", recorder.post)
+        # Valhalla's own session (no proxies, no redirects; tests/test_valhalla_egress.py).
+        monkeypatch.setattr(
+            providers,
+            "_valhalla_request",
+            lambda method, url, **kwargs: recorder._answer(method, url, **kwargs),
+        )
         return recorder
 
     return install

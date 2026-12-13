@@ -154,6 +154,20 @@ _STATUS_TTL = 300.0
 _status_cache: dict[str, tuple[float, Provenance]] = {}
 
 
+def _valhalla_request(method: str, url: str, **kwargs: Any) -> requests.Response:
+    """Every request to VALHALLA_URL (rule 13: map matching sends raw points): no proxy from
+    the environment, and no redirect, so the points can only reach the address configured
+    (which production checks is the compose service or a private one, `production_problems`;
+    delta review M-7, D-410). A redirect raises TooManyRedirects, a RequestException."""
+    session = requests.Session()
+    session.trust_env = False
+    session.max_redirects = 0
+    try:
+        return session.request(method, url, **kwargs)
+    finally:
+        session.close()
+
+
 def valhalla_provenance() -> Provenance:
     """Version and data date from `/status` (cached for 5 minutes). The data date is
     VALHALLA_DATA_DATE (the OSM extract's date) when set, else the tile build time."""
@@ -164,7 +178,7 @@ def valhalla_provenance() -> Provenance:
         return cached[1]
     version, data_date = "", None
     try:
-        status = requests.get(f"{url}/status", headers=_headers(), timeout=5).json()
+        status = _valhalla_request("GET", f"{url}/status", headers=_headers(), timeout=5).json()
         version = str(status.get("version", ""))
         built = status.get("tileset_last_modified")
         if isinstance(built, int | float):
@@ -186,7 +200,16 @@ def valhalla(waypoints: list[Waypoint]) -> tuple[dict, Provenance]:
         "shape_format": "geojson",
         "narrative": False,
     }
-    response = _post(f"{settings.VALHALLA_URL.rstrip('/')}/route", body, _headers())
+    try:
+        response = _valhalla_request(
+            "POST",
+            f"{settings.VALHALLA_URL.rstrip('/')}/route",
+            json=body,
+            headers=_headers(),
+            timeout=_timeout(),
+        )
+    except requests.RequestException as error:
+        raise Unavailable(type(error).__name__) from error
     if response.status_code >= 500 or response.status_code in (401, 403, 429):
         raise Unavailable(f"valhalla {response.status_code}")
     data = _json(response)
@@ -237,8 +260,8 @@ def valhalla_trace(
     }
     url = f"{settings.VALHALLA_URL.rstrip('/')}/trace_route"
     try:
-        response = requests.post(
-            url, json=body, headers=_headers(), timeout=settings.MAP_MATCH_TIMEOUT
+        response = _valhalla_request(
+            "POST", url, json=body, headers=_headers(), timeout=settings.MAP_MATCH_TIMEOUT
         )
     except requests.RequestException as error:
         raise Unavailable(type(error).__name__) from error

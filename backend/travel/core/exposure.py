@@ -37,9 +37,11 @@ D-96); settings.py raises ImproperlyConfigured when it isn't empty.
 
 from __future__ import annotations
 
+import ipaddress
 import re
 from collections.abc import Mapping
 from typing import Any
+from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.http import (
@@ -329,7 +331,38 @@ def production_problems(conf: Mapping[str, Any]) -> list[str]:
         problems.append("OIDC_REQUIRED_GROUP must name the app's group (travel-users)")
     if not conf["OIDC_SECOND_FACTOR_AMR"]:
         problems.append("OIDC_SECOND_FACTOR_AMR must list the second-factor methods (G-5)")
+    if not valhalla_url_is_private(conf.get("VALHALLA_URL", "")):
+        problems.append(
+            f"VALHALLA_URL must be http(s):// the compose service ({VALHALLA_SERVICE}) or a "
+            "private address: map matching sends it raw location points (rule 13)"
+        )
     return problems
+
+
+# The shared routing engine's compose service (valhalla/compose.yaml), reached over the
+# `valhalla` network.
+VALHALLA_SERVICE = "valhalla"
+
+
+def valhalla_url_is_private(url: str) -> bool:
+    """VALHALLA_URL names the compose service or a private (or loopback) IP address, without
+    credentials (delta review M-7, D-410). Any other host name could resolve to a hosted
+    service, which raw points must never reach."""
+    try:
+        parts = urlsplit(url)
+        host = parts.hostname or ""
+        parts.port  # noqa: B018 - raises ValueError for a malformed port
+    except ValueError:
+        return False
+    if parts.scheme not in ("http", "https") or parts.username or parts.password or not host:
+        return False
+    if host == VALHALLA_SERVICE:
+        return True
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return (address.is_private or address.is_loopback) and not address.is_global
 
 
 # Cloudflare's documented Turnstile test secrets (always pass, always fail, token already spent):

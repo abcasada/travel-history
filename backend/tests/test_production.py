@@ -196,6 +196,7 @@ def production_conf(**overrides) -> dict:
             "TRAVEL_UPLOAD_MAX_BYTES",
             "OIDC_REQUIRED_GROUP",
             "OIDC_SECOND_FACTOR_AMR",
+            "VALHALLA_URL",
         )
     }
     conf.update(
