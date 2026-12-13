@@ -10,10 +10,17 @@
  */
 const APP = "/app/";
 
+// Normalise first, then check: "/app/../x" starts with /app/ but opens /x (delta review M-10).
 function appPath(path) {
   if (typeof path !== "string" || !path.startsWith(APP)) return APP;
-  const url = new URL(path, self.location.origin);
-  return url.origin === self.location.origin ? url.pathname + url.search : APP;
+  let url;
+  try {
+    url = new URL(path, self.location.origin);
+  } catch {
+    return APP;
+  }
+  if (url.origin !== self.location.origin || !url.pathname.startsWith(APP)) return APP;
+  return url.pathname + url.search;
 }
 
 self.addEventListener("push", (event) => {
