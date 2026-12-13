@@ -2,6 +2,13 @@
 
 Handoff for the orchestrator. Overwrite, don't append.
 
+## Status: done (2026-12-12), awaiting verification
+
+Lane 2: `./dev test-quick` 4303 passed (35 deselected) + frontend 454/454 (66 files);
+`./dev lint` clean; `./dev e2e` green (smoke, access.mjs with the real Turnstile test widget,
+PWA). A first e2e run failed only because backend files were edited mid-run (runserver reload,
+502s); the rerun on the final code passed.
+
 ## What was built (D-330; auth.md §7.3–7.6 "As built")
 
 - `/request-access` (server-rendered; `accounts/access_views.py`): Turnstile checked server-side
