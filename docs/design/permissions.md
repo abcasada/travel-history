@@ -100,7 +100,10 @@ object under §6.2. "Participant" means a Member whose person participates in th
 | Tracker ingestion (write points) | — | — | — | — | — | device token only: into its owner's history, while the token is live and the owner an active Admin/Member |
 | Photos: upload with an upload token (start, chunks, complete, status, abort) | — | — | — | — | — | upload token only: its own uploads, to trips its owner may add photos to (owner or participant, active Admin/Member), while the token is live; nothing else readable or writable |
 | Access requests, allowlist, invites, roles (approve / reject / allowlist add / account link need a sign-in ≤ 5 min old; a decision is final and the deciding Admin's own; item 36) | ✅ | ❌ | ❌ | ❌ | ❌ | submit request only (`/request-access` while on; a bare pending row) |
-| Transfer offers | create/confirm | accept/decline own | — | — | — | ❌ |
+| Transfer offers: offer a trip (one or many as a batch; only confirmed trips; to an active Admin or Member other than oneself), withdraw it while pending (item 35, D-360) | own trips only (never another's: D-17) | ✅ own | ❌ | ❌ | own trips (frozen since D-300: the one change left to them) | ❌ |
+| Transfer offers: offer a vehicle, withdraw it | the vehicles they manage (not as Admin) | managing user | managing user | managing user | managing user | ❌ |
+| Transfer offers: receive, accept / decline (accept: one transaction, audited; the owner and purpose change, nothing else) | own (offers to them) | own | own | own | decline only (Viewers receive nothing) | ❌ |
+| Transfer offers: read | made by or to them | same | same | same | same | ❌ |
 | Public profile | own | own | own | own | own | read if enabled |
 | Merge duplicate trips (two confirmed trips of **one owner**; everything moves to the survivor, the other is deleted; item 34, D-320) | if can edit both | if owner of both (survivor and other) | ❌ | ❌ | ❌ | ❌ |
 | Join an existing trip ("join existing trip": move one's own confirmed trip into someone else's confirmed trip one is on, as one's contributions; never into a public trip from a non-public one, D-109; item 34) | own trip into a trip they're on (vis + participant) | — (that's a merge) | ✅ own trip into this one | ❌ | ❌ | ❌ |
@@ -455,6 +458,41 @@ Notes:
     policy and through the API, the Admin still editing, a Member owner still deleting a left
     contribution).
 
+- Transfers (work-order item 35, D-360; data-model.md `transfer_offer`):
+  - **Offer:** `policy.can_offer_trip` (the trip's owner, any active role, confirmed trips) and
+    `can_offer_vehicle` (its managing user, unmerged); `app.offer_transfers` (SECURITY DEFINER,
+    trips 0015) checks the same after locking each row, that the recipient passes
+    `app.can_receive_transfer` (active Admin or Member, not the caller) and that nothing is
+    offered twice. The Admin offers only what they own or manage: taking someone's trip away
+    is not an Admin power (D-17). A vehicle owned today by the offerer's person needs a
+    recipient with a person (they become its owner from the accept day).
+  - **Accept:** `policy.can_decide_transfer_offer` (the recipient, while an Admin or Member);
+    `app.accept_transfer_offers` checks inside that every offer is the caller's, pending and
+    not expired, and that each trip is still the offerer's (each vehicle still managed by
+    them). It changes `trip.owner` (core 0002's guard lets only the owner role do that) and the
+    purpose (to the recipient's of the same name), drops detection evidence (remembered as
+    rejected for the old owner), and, for a vehicle, `created_by` and possibly today's owner.
+    Everything else follows from the owner: `access`, visibility (the old owner keeps the trip
+    only if their person is on it or it's family-shared), contributions (their authors keep
+    them; the old owner's core legs stay core, so the new owner edits them).
+  - **Decline / withdraw / expire:** plain updates under RLS; a guard trigger allows only the
+    recipient's `declined`, the offerer's `withdrawn` and anyone's `expired` once `expires_at`
+    has passed, once, and fixes every other column.
+  - **Vehicle handovers** (replacing D-240's instant one): `app.replace_vehicle_ownership`
+    refuses a history whose new managing user is another account reached through today's
+    owner person; `app.guard_ownership_handover` refuses the same in a direct period write;
+    `app.guard_vehicle_creator` keeps `created_by` for the accept; `app.guard_vehicle_offered`
+    refuses merging a vehicle with a pending offer.
+  - `access.transfer` (`can_offer_trip`) joins the trip's permissions block (D-300).
+  - Tests: `tests/permissions/test_transfers_api.py` (offer, accept, decline, withdraw per actor
+    through the API and as `travel_app`; the functions refuse whoever the rule refuses; no
+    direct insert, delete or accept; reads by the two accounts only; expiry; trip delete
+    withdraws; a pending offer blocks a merge, an expired one doesn't; a merged-away trip can't
+    be offered; vehicles both ways and the refused handover; the email has no names),
+    `tests/permissions/test_trip_access.py` (`transfer` per actor, the Viewer-owner's `true`),
+    `tests/test_trip_merge.py`, and the matrix rows `offer_alice_family_trip`,
+    `accept_trip_offer_to_self`, `read_alices_offer_to_carol` (now 128 actions × 7 actors).
+
 - Duplicate trips (work-order item 34, D-320; data-model.md "Merging and joining trips"):
   - **Merge** needs `policy.can_merge_trips(user, survivor, other)`: two confirmed trips of the
     same owner, both of which the caller may edit (`can_merge_trip` = confirmed and
@@ -506,6 +544,8 @@ schema and fails if any user-owned table lacks RLS or a policy for each command.
 | `trip_note`, `media`, `trip_tag`, `track_contribution` | view trip | contributor and `author = me` | `author = me` while they may contribute (trip photos; vehicle photos and avatars as before) | same, or the trip owner once the author left the trip (Q-16) |
 | `trips_tripduplicatedismissal` (item 34) | `owner = me AND app.is_family()` | `owner = me AND app.can_create()`, both trips visible | same | same |
 | trips merge functions (item 34, `trips` 0014; SECURITY DEFINER) | `app.can_merge_trips(s, o)`, `app.can_join_trip(s, o)`: true/false, the policy's rules | `app.merge_trips(s, o)`: `can_merge_trips`; moves the other trip's rows in place; audit row | `app.join_trip(s, o)`: `can_join_trip`; the joiner's contributions; audit row | `app.lock_trips_for_merge`: refuses callers who may do neither; pending transfers refuse |
+| `trips_transferoffer` (item 35, trips 0015) | `from_user = me OR to_user = me` (family) | none (`WITH CHECK (false)`: `app.offer_transfers` only) | from or to; guard: decline (to), withdraw (from), expire (due), once; content fixed; accept only `app.accept_transfer_offers` | none (`USING (false)`) |
+| transfers functions (item 35, SECURITY DEFINER) | `app.transfer_pending(kind, id)` (only for what the caller sees), `app.can_receive_transfer(u)`, `app.transfer_recipient_ids()` | `app.offer_transfers(to, trips, vehicles, expires)`: owner / managing user, after locking; recipient an active Admin or Member | `app.accept_transfer_offers(ids)`: `can_create`, offers the caller's, pending, unexpired, objects still the offerer's; audit row | deleting a trip or vehicle withdraws its offers (trigger) |
 | `media_photoupload` (item 31) | `owner = me AND app.is_family()` | `owner = me AND app.can_contribute(trip)` | `owner = me` | `owner = me AND app.is_family()` |
 | `vehicle`, `vehicle_ownership` | `app.can_view_vehicle(v)` | any member | `app.can_manage_vehicle(v)` | managing user |
 | `vehicle_private` | managing user | managing user | managing user | managing user |
@@ -519,7 +559,7 @@ schema and fails if any user-owned table lacks RLS or a policy for each command.
 **Implementation notes (milestone 1.3).** Policies are in `backend/travel/core/migrations/0002_row_level_security.py`;
 helpers live in schema `app` and are executable only by `travel_app`. Guard triggers enforce
 column rules RLS cannot: only the Admin changes roles or (de)activates accounts; identity fields
-change only at login; trip owners change only through a transfer; leg author/trip/contribution
+change only at login; trip owners change only through a transfer (`app.accept_transfer_offers`, item 35); leg author/trip/contribution
 status are fixed; only a participant (or their managing user) sets their public consent;
 contributions keep their author. Account privacy (D-76) is `core` migration 0002 tightened by
 `accounts/migrations/0003_user_directory.py`; the only view `travel_app` may read is listed in

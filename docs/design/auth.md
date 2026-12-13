@@ -121,7 +121,8 @@ budget ~2–2.5 GB RAM (§21, §26).
   email.
 - **First login → onboarding:** honesty notice, link the account to an existing person (if the
   Admin pre-created one), Google Timeline export how-to (Android and iPhone), live-tracking setup
-  with QR codes, pending transfer offers (§23 phase 8).
+  with QR codes, pending transfer offers (§23 phase 8; built in item 35, D-360: the welcome
+  lists offers waiting, with Accept / Decline, and /app/transfers keeps them).
 
 **As built (work-order item 36, D-330; invite links/QR and Web Push are item 37):**
 
