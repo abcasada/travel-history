@@ -1,0 +1,14 @@
+Date,Flight number,From,To,Dep time,Arr time,Duration,Airline,Aircraft,Registration,Seat number,Seat type,Flight class,Flight reason,Note,Dep_id,Arr_id,Airline_id,Aircraft_id
+2019-06-14,UA1234,Kansas City International Airport (MCI/KMCI),Denver International Airport (DEN/KDEN),07:05:00,08:10:00,01:05:00,United Airlines (UA/UAL),Boeing 737-800 (B738),N12345,12A,1,1,1,SYNTHETIC first leg,1,2,3,4
+2019-06-20,UA1235,Denver International Airport (DEN/KDEN),Kansas City International Airport (MCI/KMCI),16:00:00,19:05:00,01:05:00,United Airlines (UA/UAL),Boeing 737-800 (B738),,14C,3,2,2,,2,1,3,4
+2018-11-03,DL100,Chicago O'Hare International Airport (ORD/KORD),John F. Kennedy International Airport (JFK/KJFK),00:00:00,00:00:00,02:10:00,Delta Air Lines (DL/DAL),Airbus A320 (A320),,,,,,,,,,
+2012-08,BA117,London Heathrow Airport (LHR/EGLL),John F. Kennedy International Airport (JFK/KJFK),00:00:00,00:00:00,,British Airways (BA/BAW),Boeing 747-400 (B744),,,,,1,month only,,,,
+2005,,Dallas Love Field (DAL/KDAL),William P. Hobby Airport (HOU/KHOU),,,,Southwest Airlines (WN/SWA),,,,,,1,year only,,,,
+2005,,Dallas Love Field (DAL/KDAL),William P. Hobby Airport (HOU/KHOU),,,,Southwest Airlines (WN/SWA),,,,,,1,twin of the row above,,,,
+2021-05-02,AA6789,Chicago Midway International Airport (MDW/KMDW),St. Louis Lambert International Airport (STL/KSTL),09:30:00,10:35:00,01:05:00,United Airlines (UA/UAL),Airbus A320 (A320),,,,,1,codeshare: operated by United,,,,
+2020-02-10,UA9,Nowhere Field (ZZZ/ZZZZ),Denver International Airport (DEN/KDEN),10:00:00,11:00:00,01:00:00,United Airlines (UA/UAL),,,,,,,unknown origin,,,,
+2020-03-08,UA10,Munich Airport (XXX/EDDM),Oslo Airport (/ENGM),06:00:00,08:00:00,02:00:00,United Airlines (UA/UAL),Airbus A380-800 (A388),,,,,,IATA code wrong; the ICAO code resolves,,,,
+1994-06-12,TW123,Denver International Airport (DEN/KDEN),Kansas City International Airport (MCI/KMCI),08:00:00,09:15:00,01:15:00,Trans World Airlines (TW/TWA),Boeing 727-200 (B722),,,,,1,Stapleton before it closed,,,,
+2017-07-07,BA282,Los Angeles International Airport (LAX/KLAX),London Heathrow Airport (LHR/EGLL),22:30:00,16:15:00,10:45:00,British Airways (BA/BAW),Airbus A380-800 (A388),,,,,1,overnight,,,,
+2022-09-09,FX1,Kansas City International Airport (MCI/KMCI),Denver International Airport (DEN/KDEN),07:00:00,08:00:00,01:00:00,Fictional Air (FX/FXA),Embraer E175 (E75L),,,0,5,0,private class and unknown airline,,,,
+2016-04-01,UA77,Denver International Airport (DEN/KDEN),Kansas City International Airport (MCI/KMCI),25:99:00,09:00:00,01:00:00,United Airlines (UA/UAL),,,,,,,unreadable departure time,,,,

@@ -1,0 +1,12 @@
+Date,Airline,Flight,From,To,Dep Terminal,Dep Gate,Arr Terminal,Arr Gate,Canceled,Diverted To,Gate Departure (Scheduled),Gate Departure (Actual),Take off (Scheduled),Take off (Actual),Landing (Scheduled),Landing (Actual),Gate Arrival (Scheduled),Gate Arrival (Actual),Aircraft Type Name,Tail Number,PNR,Seat,Seat Type,Cabin Class,Flight Reason,Notes
+2023-05-14,UAL,1234,MCI,DEN,B,12,A,40,false,,2023-05-14T07:05,2023-05-14T07:12,2023-05-14T07:20,2023-05-14T07:28,2023-05-14T08:20,2023-05-14T08:15,2023-05-14T08:30,2023-05-14T08:24,Boeing 737-800 (B738),N12345,SYN123,12A,Window,Economy,Leisure,SYNTHETIC first leg
+2023-05-20,UAL,1235,DEN,MCI,,,,,false,,2023-05-20T16:00,,2023-05-20T16:15,,2023-05-20T19:10,,2023-05-20T19:25,,Boeing 737-800,,SYN124,14C,Aisle,Premium Economy,Business,scheduled times only
+2022-03-02,DL,100,ORD,JFK,,,,,false,,2022-03-02T08:00,2022-03-02T08:20,,,,,2022-03-02T11:15,2022-03-02T11:40,Airbus A320 (A320),,,,,Business,Business,airline given as its IATA code
+2022-04-11,UAL,500,MCI,ORD,,,,,true,,2022-04-11T12:00,,,,,,2022-04-11T13:30,,,,,,,,,cancelled flight
+2022-06-18,UAL,880,DEN,MCI,,,,,false,STL,2022-06-18T18:00,2022-06-18T18:10,,,,,2022-06-18T20:00,2022-06-18T20:45,Airbus A320 (A320),,,,,,,diverted to St. Louis
+2022-07-04,AAL,2020,ORD,JFK,,,,,false,,,,,,,,,,,,,,,,,no times at all
+2022-08-01,BAW,282,LAX,LHR,,,,,false,,2022-08-01T21:30,2022-08-01T21:45,,,,,2022-08-02T15:40,2022-08-02T15:58,Airbus A380-800,,,,Window,First,Leisure,overnight; arrives the next day
+2022-10-10,UAL,9,ZZZ,DEN,,,,,false,,2022-10-10T10:00,,,,,,2022-10-10T11:00,,,,,,,,,unknown origin airport
+,UAL,AA6789,MDW,STL,,,,,false,,2021-05-02T09:30,,,,,,2021-05-02T10:35,,Airbus A320,,,,,,,codeshare flight number; the date comes from the departure time
+2022-11-12,UAL,31,DEN,ORD,,,,,false,,2022-11-12T14:00Z,,,,,,2022-11-12T16:30Z,,,,,,,,Other,times in UTC are left out
+2022-12-01,QQQ,1,MCI,DEN,,,,,false,,2022-12-01T08:00,,,,,,2022-12-01T09:00,,,,,,,,,airline not in the reference data

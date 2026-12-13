@@ -22,12 +22,12 @@ from travel.core.rls import rls_context
 from travel.history import importers, rawstore
 from travel.history.models import ImportBatch
 
-from . import grouping
+from . import formats, grouping
 from .models import FlightRecord
 from .template import COLUMNS, REQUIRED, ProcessedRow, process_row, row_keys
 
 CHUNK = 500
-MAX_ROWS = 50_000
+MAX_ROWS = formats.MAX_ROWS
 REPORT_ROWS = 200
 
 
@@ -140,11 +140,11 @@ def summarize(rows: list[ProcessedRow]) -> dict:
     }
 
 
-@importers.register(ImportBatch.Kind.FLIGHTS_TEMPLATE)
-def import_flight_template(batch: ImportBatch) -> dict:
-    with rawstore.open_original(batch.raw_file) as stream:
-        handle = io.TextIOWrapper(stream, encoding="utf-8-sig", newline="")
-        rows = read_template(handle)
+def import_rows(
+    batch: ImportBatch, rows: list[ProcessedRow], skipped: list[formats.Skipped] | None = None
+) -> dict:
+    """Store the rows, group them and build the batch summary: the part every flight format
+    shares, whatever file the rows came from."""
     changed: list[int] = []
     counts = store(batch.owner_id, batch.pk, rows, changed)
     # Milestone 3.3: the new records become legs of trips and candidates right away, so the
@@ -162,7 +162,7 @@ def import_flight_template(batch: ImportBatch) -> dict:
             ).aggregate(lo=Min("date"), hi=Max("date"))
             if span["lo"] is not None:
                 queue_trip_detection(batch.owner_id, span["lo"], span["hi"])
-    return {
+    summary = {
         **summarize(rows),
         "records": {
             "new": counts["new"],
@@ -172,3 +172,30 @@ def import_flight_template(batch: ImportBatch) -> dict:
         "grouping": {**grouped, "trips_flagged": flagged},
         "imported_at": timezone.now().isoformat(),
     }
+    if skipped is not None:
+        # Rows that are not flights taken (a cancelled flight): listed, never imported.
+        summary["skipped"] = len(skipped)
+        summary["skipped_rows"] = [row.as_dict() for row in skipped[:REPORT_ROWS]]
+    return summary
+
+
+@importers.register(ImportBatch.Kind.FLIGHTS_TEMPLATE)
+def import_flight_template(batch: ImportBatch) -> dict:
+    with rawstore.open_original(batch.raw_file) as stream:
+        handle = io.TextIOWrapper(stream, encoding="utf-8-sig", newline="")
+        rows = read_template(handle)
+    return import_rows(batch, rows)
+
+
+def import_flight_export(batch: ImportBatch) -> dict:
+    """MyFlightRadar24 and Flighty exports (formats.py): the same path after the mapping."""
+    with rawstore.open_original(batch.raw_file) as stream:
+        handle = io.TextIOWrapper(stream, encoding="utf-8-sig", newline="")
+        parsed = formats.read(batch.kind, handle)
+    summary = import_rows(batch, parsed.rows, parsed.skipped)
+    summary["format"] = parsed.kind
+    return summary
+
+
+for _kind in formats.READERS:
+    importers.register(_kind)(import_flight_export)

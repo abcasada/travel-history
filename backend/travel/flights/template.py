@@ -64,12 +64,16 @@ class ProcessedRow:
     fields: dict[str, Any]  # FlightRecord field values
     problems: list[Issue] = field(default_factory=list)
     warnings: list[Issue] = field(default_factory=list)
+    # Re-import identity set by a reader whose export has no times worth keying on (formats.py).
+    key: str = ""
 
     @property
     def ok(self) -> bool:
         return not self.problems
 
     def identity(self) -> str:
+        if self.key:
+            return self.key
         v = self.values
         return "|".join(
             [v["date"], v["from"], v["to"], v["airline"].upper(), v["flight_number"], v["dep_time"]]
