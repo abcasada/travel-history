@@ -283,3 +283,54 @@ def test_an_author_without_a_person_counts_as_off_the_trip(scenario):
         note = TripNote.objects.create(trip=f.trips["family"], author=f.carol, body="n")
     set_context(f.alice.pk)
     assert TripNote.objects.filter(pk=note.pk)._raw_delete("default") == 1
+
+
+# --- The unused `transfer` context exempts nothing (delta review M-6, D-410) ------------------
+
+
+def _in_ctx(user_id: int, ctx: str) -> None:
+    """Set a context by hand: `rls.set_context` refuses names outside SYSTEM_CONTEXTS."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT set_config('app.user_id', %s, true), set_config('app.ctx', %s, true)",
+            [str(user_id), ctx],
+        )
+
+
+def _guard_message(fn) -> str:
+    try:
+        with transaction.atomic():
+            fn()
+    except DatabaseError as error:
+        return str(error)
+    return ""
+
+
+def test_the_transfer_context_is_gone():
+    from travel.core import rls
+
+    assert "transfer" not in rls.SYSTEM_CONTEXTS
+    with transaction.atomic(), pytest.raises(ValueError):
+        set_context(1, "transfer")
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ("trip_owner", "trip ownership changes only through a transfer"),
+        ("leg_author", "leg author, trip and contribution status cannot change"),
+        ("note_author", "the author of a contribution cannot change"),
+    ],
+)
+def test_the_guards_hold_in_a_transfer_context(scenario, change, message):
+    """Transfers run in SECURITY DEFINER functions (D-360); a hand-set `app.ctx = 'transfer'`
+    used to switch these three guards off."""
+    f = scenario
+    set_context(f.alice.pk)
+    _in_ctx(f.alice.pk, "transfer")
+    updates = {
+        "trip_owner": lambda: Trip.objects.filter(pk=f.trips["family"].pk).update(owner=f.bob),
+        "leg_author": lambda: Leg.objects.filter(pk=f.core_leg.pk).update(author=f.bob),
+        "note_author": lambda: TripNote.objects.filter(pk=f.alice_note.pk).update(author=f.bob),
+    }
+    assert message in _guard_message(updates[change])

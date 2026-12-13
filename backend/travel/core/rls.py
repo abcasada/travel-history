@@ -15,10 +15,9 @@ from django.db import connections, transaction
 # no policy grants it any rows. 'detection': trip detection writing as the user; it grants
 # nothing either, and guard triggers refuse its writes to confirmed, locked or edited trips
 # (trips migration 0010, D-200). 'upload': the companion's upload token looked up by its hash
-# (accounts migration 0006, D-290).
-SYSTEM_CONTEXTS = frozenset(
-    {"", "auth", "detection", "ingest", "jobs", "public_form", "transfer", "upload"}
-)
+# (accounts migration 0006, D-290). There is no 'transfer' context: transfers run in SECURITY
+# DEFINER functions (D-360), and core migration 0004 took its guard exemptions away (D-410).
+SYSTEM_CONTEXTS = frozenset({"", "auth", "detection", "ingest", "jobs", "public_form", "upload"})
 
 
 def set_context(
