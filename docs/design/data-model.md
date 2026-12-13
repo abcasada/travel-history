@@ -137,7 +137,9 @@ otherwise `created_by`. Edit rights: managing user, plus the Admin if the Admin 
 - The history is written only whole, through `app.replace_vehicle_ownership(v, periods jsonb)`
   (SECURITY DEFINER: checks the caller manages the vehicle and sees every owner person, then
   replaces the rows); the API checks the deferred continuity triggers before answering. A trigger
-  lets `travel_app` write an owner person only if the caller can see them.
+  lets `travel_app` write an owner person only if the caller can see them. Since D-360 and
+  D-400 (vehicles 0004), neither may make another account's person today's owner or a later one:
+  that account accepts a transfer offer instead.
 - `plate` is stored trimmed and upper-case; `plate_last4` is its last four letters or digits (or
   typed alone when only the end is known). `app.vehicle_plate_matches(v, last4)` answers only
   true/false and false for any vehicle the caller can't see.

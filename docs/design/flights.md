@@ -91,7 +91,9 @@ missing a required column fails the batch with a reason naming the likely right 
   what users fill in or correct later and a changed time should update the flight, not add a
   second one. Identical files are recognised by hash (duplicate); a newer export updates changed
   records, adds new ones and never deletes; a changed record flags its confirmed trip
-  `source_changed` and never changes a leg (rules 6 and 7). The same flight imported from two
+  `source_changed` and never changes a leg (rules 6 and 7), but only a trip the importer owns:
+  after a transfer or a join the record is counted as "no longer your trip" instead, and its
+  link stays (D-400). The same flight imported from two
   formats stays two records but meets one leg: grouping matches a record to an existing leg by
   airports, local date and flight number.
 - **MyFlightRadar24 mapping** (`date, flight_number, from, to, dep_time, arr_time, duration,
@@ -160,5 +162,6 @@ the outline above leaves open:
   halves recursively and gives 129). Every flight leg with two airports gets one, whatever
   made the leg; new airports insert a new version; other route kinds are kept.
 - A changed re-imported record flags its trip (`source_changed`); it never changes the leg.
+  Only the importer's own trips are flagged; records and flags commit in one transaction (D-400).
 - Dedupe runs after grouping and after every Timeline import. Trip detection must skip segments
   already in a leg's `source_segments`.
