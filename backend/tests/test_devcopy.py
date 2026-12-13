@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 import zstandard
+from django.contrib.gis.geos import Point
 from django.core.management import CommandError, call_command
 from django.db import connection
 
@@ -22,6 +23,7 @@ from travel.core import devcopy
 from travel.history.models import ImportBatch, LocationPoint, RawFile
 from travel.trips.models import (
     Leg,
+    Place,
     Tag,
     Trip,
     TripParticipant,
@@ -248,6 +250,9 @@ def test_e2e_cleanup_removes_the_sheet_step_leftovers_in_every_account(sheets, s
     member_sheet = _sheet_batch(other, raw_dir, E2E_SHEET, "e2e-sheet-trip", "E2E sheet trip")
     PersonFactory(created_by=other, display_name="E2E Sheet Cousin")
     Tag.objects.create(owner=other, name="E2E")
+    # The places the e2e's trips leave behind once the trips are deleted, and a real one.
+    for name in ("E2E Start", "E2E Sheet Lake", "Synthetic Springs"):
+        Place.objects.create(owner=other, name=name, point=Point(-97.3, 37.7, srid=4326))
     raw_files = set(RawFile.objects.values_list("pk", flat=True))
     points = LocationPoint.objects.count()
 
@@ -261,6 +266,8 @@ def test_e2e_cleanup_removes_the_sheet_step_leftovers_in_every_account(sheets, s
     assert not Person.objects.filter(display_name__istartswith="E2E ").exists()
     assert Person.objects.filter(display_name="Synthetic Grandma").exists()
     assert sorted(Tag.objects.values_list("name", flat=True)) == ["e2e-trip-ideas", "summer"]
+    assert not Place.objects.filter(name__istartswith="E2E ").exists()
+    assert Place.objects.filter(name="Synthetic Springs").exists()
     # The e2e's sheet trips themselves stay (the e2e deletes its own); their provenance goes.
     assert Trip.objects.filter(title="E2E sheet trip").count() == 2
     assert Leg.objects.filter(import_batch__in=gone).count() == 0

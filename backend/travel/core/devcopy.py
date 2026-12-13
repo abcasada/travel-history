@@ -439,10 +439,22 @@ def synthetic_sheet_batches(raw_dir: Path) -> list[int]:
     return found
 
 
+def _is_referenced(cursor, fks: list[ForeignKey], table: str, pk: int) -> bool:
+    for fk in fks:
+        if fk.parent == table and fk.parent_column == "id":
+            cursor.execute(
+                f"SELECT 1 FROM {_q(fk.table)} WHERE {_q(fk.column)} = %s LIMIT 1",  # noqa: S608
+                [pk],
+            )
+            if cursor.fetchone():
+                return True
+    return False
+
+
 def remove_e2e_leftovers(raw_dir: Path) -> E2eCleanupReport:
-    """What `./dev e2e` leaves in a live database (F-11): persons named "E2E …", its tags, the
-    SYNTHETIC trip-sheet batches with their parsed tabs and key links, and the request-access
-    step's requests (`e2e-request-…@example.test`) with their audit rows. By name and marker
+    """What `./dev e2e` leaves in a live database (F-11): persons named "E2E …", its tags, its
+    unused places, the SYNTHETIC trip-sheet batches with their parsed tabs and key links, and the
+    request-access step's requests (`e2e-request-…@example.test`) with their audit rows. By name and marker
     only, in every account (the e2e signs in as dev-member). Raw files stay (rule 12): a later
     run reuses the archived one (D-100), and the dev copy prunes it."""
     report = E2eCleanupReport()
@@ -455,13 +467,17 @@ def remove_e2e_leftovers(raw_dir: Path) -> E2eCleanupReport:
                 cursor, fks, "history_importbatch", "id", batches, report.nulled
             )
         for table, _owner, name, pattern in E2E_ROWS:
-            if table not in ("accounts_person", "trips_tag"):
-                continue  # trips, places and tokens: the e2e deletes or revokes its own
+            if table not in ("accounts_person", "trips_tag", "trips_place"):
+                continue  # trips and tokens: the e2e deletes or revokes its own
             cursor.execute(
                 f"SELECT id FROM {_q(table)} WHERE {_q(name)} ILIKE %s",  # noqa: S608 - fixed names
                 [pattern],
             )
             ids = [row[0] for row in cursor.fetchall()]
+            if table == "trips_place":
+                # The e2e deletes its trips but their places stay. One a stop or leg still
+                # uses (a crashed run's trip) stays too, so nothing is nulled or cascaded.
+                ids = [pk for pk in ids if not _is_referenced(cursor, fks, table, pk)]
             if ids:
                 count = delete_rows(cursor, fks, table, "id", ids, report.nulled)
                 report.removed[table] = report.removed.get(table, 0) + count
