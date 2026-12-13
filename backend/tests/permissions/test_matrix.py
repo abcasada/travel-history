@@ -39,6 +39,7 @@ from travel.trips.models import (
     Stop,
     Tag,
     TrackContribution,
+    TransferOffer,
     Trip,
     TripDuplicateDismissal,
     TripNote,
@@ -238,6 +239,61 @@ def _duplicate_actions():
                 )
             ),
             lambda f, u: policy.can_check_duplicates(u) and policy.can_view_trip(u, family(f)),
+        ),
+    }
+
+
+def _with_offer(f, a, to_user, then):
+    """An offer of alice's family trip to `to_user`, written as the owner role, then `then(offer)`
+    as the actor; rolled back."""
+
+    def run():
+        with as_owner():
+            offer = TransferOffer.objects.create(
+                from_user=f.alice,
+                to_user=to_user,
+                kind="trip",
+                object_id=f.trips["family"].pk,
+                batch="00000000-0000-0000-0000-000000000009",
+                summary={"title": "Synthetic"},
+                expires_at=dt.datetime.now(dt.UTC) + dt.timedelta(days=1),
+            )
+        set_context(a.pk if a else None)
+        return then(offer)
+
+    return _rolled_back(run)
+
+
+def _transfer_actions():
+    """Item 35 (D-360): offering alice's family trip, accepting an offer made to oneself, and
+    reading alice's offer to carol."""
+    family = lambda f: f.trips["family"]  # noqa: E731
+    return {
+        "offer_alice_family_trip": (
+            lambda f, a: _rolled_back(
+                lambda: _merge_call(
+                    "SELECT app.offer_transfers(%s, %s, %s, now() + interval '1 day')",
+                    [f.admin.pk if a == f.carol else f.carol.pk, [family(f).pk], []],
+                )
+            ),
+            lambda f, u: policy.can_offer_trip(u, family(f)),
+        ),
+        "accept_trip_offer_to_self": (
+            lambda f, a: _with_offer(
+                f,
+                a,
+                a or f.carol,
+                lambda o: _merge_call("SELECT app.accept_transfer_offers(%s)", [[o.pk]]),
+            ),
+            lambda f, u: policy.can_receive_transfers(u),
+        ),
+        "read_alices_offer_to_carol": (
+            lambda f, a: _with_offer(
+                f, a, f.carol, lambda o: TransferOffer.objects.filter(pk=o.pk).exists()
+            ),
+            lambda f, u: policy.can_view_transfer_offer(
+                u, TransferOffer(from_user=f.alice, to_user=f.carol)
+            ),
         ),
     }
 
@@ -920,6 +976,7 @@ ACTIONS = {
     **_contribution_actions(),
     **_trip_sheet_actions(),
     **_duplicate_actions(),
+    **_transfer_actions(),
 }
 
 T, F = True, False
@@ -1053,6 +1110,10 @@ MATRIX = {
     "merge_alice_trips":                        (T, T, F, F, F, F, F),
     "join_own_trip_into_family_trip":           (F, F, T, F, F, F, F),
     "dismiss_duplicate":                        (T, T, T, T, F, F, F),
+    # Transfers (item 35, D-360)
+    "offer_alice_family_trip":                  (F, T, F, F, F, F, F),
+    "accept_trip_offer_to_self":                (T, T, T, T, F, F, F),
+    "read_alices_offer_to_carol":               (F, T, F, T, F, F, F),
 }  # fmt: skip
 
 CASES = [

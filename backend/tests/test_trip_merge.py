@@ -21,6 +21,7 @@ import pytest
 from django.contrib.gis.geos import Point
 from django.db import connection
 from django.db.backends.postgresql.psycopg_any import DateTimeTZRange
+from django.utils import timezone
 
 from tests.factories import (
     LegFactory,
@@ -393,7 +394,12 @@ def test_a_pending_transfer_refuses_the_merge(client, world):
     w = world
     with as_owner():
         TransferOffer.objects.create(
-            from_user=w.alice, to_user=w.bob, kind="trip", object_id=w.o.pk, batch=uuid.uuid4()
+            from_user=w.alice,
+            to_user=w.bob,
+            kind="trip",
+            object_id=w.o.pk,
+            batch=uuid.uuid4(),
+            expires_at=timezone.now() + dt.timedelta(days=1),
         )
     login(client, w.alice)
     response = _merge(client, w.s, w.o, _preview(client, w.s, w.o)["seen"])

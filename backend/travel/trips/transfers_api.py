@@ -182,9 +182,7 @@ def accept_transfers(request, payload: TransferIdsIn):
     }
 
 
-@router.post(
-    "/transfers/decline", response=list[TransferOfferOut], operation_id="declineTransfers"
-)
+@router.post("/transfers/decline", response=list[TransferOfferOut], operation_id="declineTransfers")
 def decline_transfers(request, payload: TransferIdsIn):
     _family(request)
     try:

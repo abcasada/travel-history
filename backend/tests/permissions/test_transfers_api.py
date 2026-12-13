@@ -90,9 +90,7 @@ def test_offer_alices_trip_per_actor(client, scenario, vis, actor):
     response = _offer(client, to.pk, trips=[f.trips[vis].pk])
     assert response.status_code == expected, response.content[:300]
     with as_owner():
-        assert TransferOffer.objects.filter(object_id=f.trips[vis].pk).exists() is (
-            expected == 200
-        )
+        assert TransferOffer.objects.filter(object_id=f.trips[vis].pk).exists() is (expected == 200)
 
 
 @pytest.mark.parametrize("actor", ACTORS)
@@ -198,9 +196,7 @@ def test_accept_an_offer_made_to_the_actor(client, scenario, actor):
     offer = _make_offer(f.alice, recipient, object_id=trip.pk)
     as_actor(client, f, actor)
     response = call(client, "POST", f"{API}/transfers/accept", {"ids": [offer.pk]})
-    expected = {"admin": 200, "alice": 403, "bob": 200, "carol": 200, "victor": 403}.get(
-        actor, 401
-    )
+    expected = {"admin": 200, "alice": 403, "bob": 200, "carol": 200, "victor": 403}.get(actor, 401)
     assert response.status_code == expected, response.content[:300]
     assert _owner_of(trip.pk) == (recipient.pk if expected == 200 else f.alice.pk)
 
@@ -211,9 +207,7 @@ def test_only_the_recipient_accepts(client, scenario, actor):
     offer = _make_offer(f.alice, f.carol, object_id=f.trips["family"].pk)
     as_actor(client, f, actor)
     response = call(client, "POST", f"{API}/transfers/accept", {"ids": [offer.pk]})
-    expected = {"admin": 404, "alice": 403, "bob": 404, "carol": 200, "victor": 404}.get(
-        actor, 401
-    )
+    expected = {"admin": 404, "alice": 403, "bob": 404, "carol": 200, "victor": 404}.get(actor, 401)
     assert response.status_code == expected, response.content[:300]
 
 
@@ -228,7 +222,9 @@ def test_accept_changes_the_owner_and_nothing_else(client, scenario):
         leg.current_route = route
         leg.save(update_fields=["current_route"])
         note = TripNote.objects.create(trip=trip, author=f.bob, body="Bob's synthetic note")
-        people = set(TripParticipant.objects.filter(trip=trip).values_list("person", "public_consent"))
+        people = set(
+            TripParticipant.objects.filter(trip=trip).values_list("person", "public_consent")
+        )
         routes = list(Route.objects.filter(leg__trip=trip).values_list("pk", "version", "kind"))
     as_actor(client, f, "alice")
     offer = _offer(client, f.carol.pk, trips=[trip.pk]).json()["offers"][0]
@@ -248,11 +244,15 @@ def test_accept_changes_the_owner_and_nothing_else(client, scenario):
             False,
             route.pk,
         )
-        assert list(Route.objects.filter(leg__trip=trip).values_list("pk", "version", "kind")) == routes
+        assert (
+            list(Route.objects.filter(leg__trip=trip).values_list("pk", "version", "kind"))
+            == routes
+        )
         assert TripNote.objects.get(pk=note.pk).author_id == f.bob.pk
-        assert set(
-            TripParticipant.objects.filter(trip=trip).values_list("person", "public_consent")
-        ) == people
+        assert (
+            set(TripParticipant.objects.filter(trip=trip).values_list("person", "public_consent"))
+            == people
+        )
         audit = AuditLog.objects.get(action="transfer_accept")
         assert audit.actor_id == f.carol.pk
         assert audit.details["trips"] == [trip.pk]
@@ -361,7 +361,7 @@ def test_decline_and_withdraw_per_actor(client, scenario, actor):
         "admin": (404, 404),
         "alice": (403, 200),
         "bob": (404, 404),
-        "carol": (200, 409),
+        "carol": (200, 403),
         "victor": (404, 404),
     }.get(actor, (401, 401))
     assert (decline.status_code, withdraw.status_code) == expected
@@ -391,7 +391,9 @@ def test_an_expired_offer(client, scenario):
     assert call(client, "POST", f"{API}/transfers/accept", {"ids": [offer.pk]}).status_code == 409
     # Even straight to the function.
     set_context(f.carol.pk)
-    assert _rolled_back(lambda: _sql("SELECT app.accept_transfer_offers(%s)", [[offer.pk]])) is False
+    assert (
+        _rolled_back(lambda: _sql("SELECT app.accept_transfer_offers(%s)", [[offer.pk]])) is False
+    )
     # The offerer may offer it again (the old one is marked expired).
     as_actor(client, f, "alice")
     assert _offer(client, f.bob.pk, trips=[trip.pk]).status_code == 200
@@ -428,7 +430,7 @@ def test_lists_show_each_side_its_own(client, scenario):
     assert call(client, "GET", f"{API}/transfers").json()["can_receive"] is False
 
 
-# --- Merge and join: a pending offer blocks them, and they block offers --------------------------
+# --- Merge and join: a pending offer blocks them, and they block offers ------------------------
 
 
 def test_a_pending_offer_blocks_a_merge_and_an_expired_one_doesnt(client, scenario):
@@ -475,15 +477,17 @@ def test_offers_are_never_inserted_or_deleted_directly(scenario, actor):
     user = getattr(f, actor)
     set_context(user.pk if user else None)
     inserted = _rolled_back(
-        lambda: TransferOffer.objects.create(
-            from_user_id=user.pk if user else f.alice.pk,
-            to_user_id=f.carol.pk,
-            kind="trip",
-            object_id=f.trips["family"].pk,
-            batch="00000000-0000-0000-0000-000000000002",
-            expires_at=timezone.now() + dt.timedelta(days=1),
+        lambda: (
+            TransferOffer.objects.create(
+                from_user_id=user.pk if user else f.alice.pk,
+                to_user_id=f.carol.pk,
+                kind="trip",
+                object_id=f.trips["family"].pk,
+                batch="00000000-0000-0000-0000-000000000002",
+                expires_at=timezone.now() + dt.timedelta(days=1),
+            )
+            and True
         )
-        and True
     )
     assert inserted is False
     offer = _make_offer(f.alice, f.carol, object_id=f.trips["family"].pk)
@@ -550,7 +554,9 @@ def test_a_viewer_cant_accept_even_an_offer_made_to_them(scenario):
     f = scenario
     offer = _make_offer(f.alice, f.victor, object_id=f.trips["family"].pk)
     set_context(f.victor.pk)
-    assert _rolled_back(lambda: _sql("SELECT app.accept_transfer_offers(%s)", [[offer.pk]])) is False
+    assert (
+        _rolled_back(lambda: _sql("SELECT app.accept_transfer_offers(%s)", [[offer.pk]])) is False
+    )
 
 
 def test_the_owner_change_stays_closed_outside_a_transfer(scenario):
@@ -573,7 +579,7 @@ def test_transfer_pending_is_no_oracle(scenario):
     assert _sql("SELECT app.transfer_pending('trip', %s)", [f.trips["private"].pk]) is True
 
 
-# --- Vehicles --------------------------------------------------------------------------------------
+# --- Vehicles ----------------------------------------------------------------------------------
 
 
 def test_a_vehicle_owned_by_the_offerers_person_changes_owner_today(client, scenario):
@@ -588,10 +594,11 @@ def test_a_vehicle_owned_by_the_offerers_person_changes_owner_today(client, scen
     with as_owner():
         vehicle = Vehicle.objects.get(pk=f.vehicle.pk)
         assert vehicle.created_by_id == f.bob.pk
-        periods = list(
-            VehicleOwnership.objects.filter(vehicle=vehicle)
-            .order_by("valid_from")
-            .values_list("owner_person_id", "valid_from", "valid_to")
+        periods = sorted(
+            VehicleOwnership.objects.filter(vehicle=vehicle).values_list(
+                "owner_person_id", "valid_from", "valid_to"
+            ),
+            key=lambda p: p[1] or dt.date.min,
         )
         today = dt.date.today()
         assert periods == [(f.alice.person.pk, None, today), (f.bob.person.pk, today, None)]
@@ -608,7 +615,11 @@ def test_a_vehicle_owned_by_someone_without_an_account_changes_creator(client, s
     with as_owner():
         vehicle = Vehicle.objects.get(pk=f.kid_vehicle.pk)
         assert vehicle.created_by_id == f.carol.pk
-        assert list(VehicleOwnership.objects.filter(vehicle=vehicle).values_list("owner_person_id", flat=True)) == [f.kid.pk]
+        assert list(
+            VehicleOwnership.objects.filter(vehicle=vehicle).values_list(
+                "owner_person_id", flat=True
+            )
+        ) == [f.kid.pk]
         assert policy.vehicle_manager_id(vehicle) == f.carol.pk
 
 
@@ -667,7 +678,9 @@ def test_the_instant_handover_needs_an_offer_now(client, scenario):
         kid = f.kid
     as_actor(client, f, "admin")
     kid_path = f"{API}/vehicles/{f.kid_vehicle.pk}/ownership"
-    assert call(client, "PUT", kid_path, {"periods": [{"owner_person_id": kid.pk}]}).status_code == 200
+    assert (
+        call(client, "PUT", kid_path, {"periods": [{"owner_person_id": kid.pk}]}).status_code == 200
+    )
 
 
 def test_a_direct_period_write_cant_hand_a_vehicle_over(scenario):

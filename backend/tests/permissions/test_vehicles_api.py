@@ -456,22 +456,31 @@ def test_database_refuses_gaps_and_owner_less_vehicles(scenario):
 
 
 def test_ownership_history_round_trip_and_handover(client, scenario):
-    """Selling a car: the history is replaced as a whole; recording a family member as today's
-    owner hands the vehicle to them (they manage it, see its plate; the old manager doesn't)."""
+    """Selling a car: the history is replaced as a whole. Recording a family member with an
+    account as today's owner is refused (D-360: they accept a transfer offer instead); selling
+    it to an outside owner leaves it with its creator."""
     f = scenario
     as_actor(client, f, "alice")
+    path = f"{API}/vehicles/{f.vehicle.pk}/ownership"
     periods = [
         {"owner_person_id": f.alice.person_id, "valid_to": "2022-06-01"},
         {"owner_person_id": f.carol.person_id, "valid_from": "2022-06-01"},
     ]
-    response = call(client, "PUT", f"{API}/vehicles/{f.vehicle.pk}/ownership", {"periods": periods})
+    response = call(client, "PUT", path, {"periods": periods})
+    assert response.status_code == 422, response.content[:300]
+    assert "transfer offer" in response.json()["detail"]
+    periods[1] = {
+        "outside_owner_name": "Synthetic dealer",
+        "outside_owner_kind": "dealer",
+        "valid_from": "2022-06-01",
+    }
+    response = call(client, "PUT", path, {"periods": periods})
     assert response.status_code == 200, response.content[:300]
     body = response.json()
-    assert [p["owner_person"]["display_name"] for p in body["ownership"]] == ["Alice", "Carol"]
-    assert body["current_owner"] == "Carol"
-    assert body["manages"] is False and body["plate"] is None
+    assert body["ownership"][0]["owner_person"]["display_name"] == "Alice"
+    assert body["manages"] is True and body["plate"] == "SYN1234"
     carol = _get(client, f, "carol", f"{API}/vehicles/{f.vehicle.pk}")
-    assert carol["manages"] is True and carol["plate"] == "SYN1234"
+    assert carol["manages"] is False and carol["plate"] is None
 
 
 # --- Merge -----------------------------------------------------------------------------------

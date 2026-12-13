@@ -146,7 +146,7 @@ def offer(user, request: OfferRequest) -> tuple[str, list[TransferOffer]]:
     return str(batch), offers
 
 
-# --- Answering ----------------------------------------------------------------------------------
+# --- Answering -------------------------------------------------------------------------------
 
 
 def _offers(user, ids: list[int]) -> list[TransferOffer]:
@@ -218,7 +218,7 @@ def withdraw(user, ids: list[int]) -> list[TransferOffer]:
     return _answer(user, ids, TransferOffer.Status.WITHDRAWN)
 
 
-# --- Listing --------------------------------------------------------------------------------------
+# --- Listing ---------------------------------------------------------------------------------
 
 
 def listed(user, *, limit: int = 200) -> list[TransferOffer]:
@@ -239,7 +239,7 @@ def names(user_ids) -> dict[int, dict]:
     return {uid: found.get(uid, {"id": uid, "display_name": ""}) for uid in user_ids}
 
 
-# --- Notifications ---------------------------------------------------------------------------------
+# --- Notifications ---------------------------------------------------------------------------
 
 
 def offer_message(to_user: int, batch: str):
@@ -248,9 +248,7 @@ def offer_message(to_user: int, batch: str):
     from travel.accounts import notify
 
     offers = [
-        o
-        for o in TransferOffer.objects.filter(batch=batch, to_user_id=to_user)
-        if is_open(o)
+        o for o in TransferOffer.objects.filter(batch=batch, to_user_id=to_user) if is_open(o)
     ]
     if not offers:
         return None

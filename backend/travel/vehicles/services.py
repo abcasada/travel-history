@@ -68,11 +68,20 @@ def guarded_write() -> Iterator[None]:
             raise invalid("the ownership history has a gap") from None
         if state == "23514" and "no owner" in str(error):
             raise invalid("a vehicle needs at least one owner") from None
+        if state == "23514" and "transfer offer" in str(error):
+            raise invalid(
+                "someone with an account becomes the owner only by accepting a transfer offer: "
+                "offer them the vehicle instead (D-360)"
+            ) from None
         raise invalid("the data breaks a database rule") from None
     except DatabaseError as error:
         state = getattr(error.__cause__, "sqlstate", "")
         if state == "42501":  # RLS or a guard
             raise VehicleError(403, "not allowed") from None
+        if state == "55006":  # a transfer offer waits for an answer (D-360)
+            raise VehicleError(
+                409, "a transfer of one of these vehicles is waiting for an answer"
+            ) from None
         if state == "23001":
             raise VehicleError(409, "this vehicle is used on legs: merge or hide it") from None
         raise

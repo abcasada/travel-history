@@ -2415,6 +2415,96 @@ export interface TrackPatchIn {
   start_utc?: string | null;
 }
 
+export type TransferOfferOutKind = typeof TransferOfferOutKind[keyof typeof TransferOfferOutKind];
+
+
+export const TransferOfferOutKind = {
+  trip: 'trip',
+  vehicle: 'vehicle',
+  home_period: 'home_period',
+} as const;
+
+export type TransferOfferOutStatus = typeof TransferOfferOutStatus[keyof typeof TransferOfferOutStatus];
+
+
+export const TransferOfferOutStatus = {
+  pending: 'pending',
+  accepted: 'accepted',
+  declined: 'declined',
+  withdrawn: 'withdrawn',
+  expired: 'expired',
+} as const;
+
+/**
+ * What the offerer chose to show: a trip's title and dates, or a vehicle's name.
+ */
+export interface TransferSummaryOut {
+  end_date?: string | null;
+  name?: string | null;
+  start_date?: string | null;
+  title?: string | null;
+}
+
+export interface TransferOfferOut {
+  batch: string;
+  can_accept: boolean;
+  can_decline: boolean;
+  can_withdraw: boolean;
+  created_at: string;
+  decided_at: string | null;
+  expires_at: string;
+  from_user: UserRef;
+  id: number;
+  /** made to the caller (else made by them) */
+  incoming: boolean;
+  kind: TransferOfferOutKind;
+  object_id: number;
+  status: TransferOfferOutStatus;
+  summary: TransferSummaryOut;
+  to_user: UserRef;
+}
+
+export interface TransferAcceptOut {
+  offers: TransferOfferOut[];
+  trips: number[];
+  vehicles: number[];
+}
+
+export interface TransferBatchOut {
+  batch: string;
+  offers: TransferOfferOut[];
+}
+
+export interface TransferIdsIn {
+  /**
+     * @minItems 1
+     * @maxItems 500
+     */
+  ids: number[];
+}
+
+export interface TransferOfferIn {
+  to_user: number;
+  /** @maxItems 500 */
+  trips?: number[];
+  /** @maxItems 500 */
+  vehicles?: number[];
+}
+
+export interface TransferRecipientOut {
+  display_name: string;
+  /** linked to a person: needed to receive a vehicle whose owner today has an account (they become its owner from the day they accept) */
+  has_person: boolean;
+  id: number;
+}
+
+export interface TransfersOut {
+  /** the caller may accept offers (Admins and Members) */
+  can_receive: boolean;
+  incoming: TransferOfferOut[];
+  outgoing: TransferOfferOut[];
+}
+
 /**
  * what a leg the caller adds becomes; null: they can't add one
  */
@@ -2464,6 +2554,8 @@ export interface TripAccessOut {
   set_cover: boolean;
   /** "I was on this leg" for the caller's own person */
   set_my_legs: boolean;
+  /** offer this trip to another account (its owner, Viewers too; item 35) */
+  transfer: boolean;
 }
 
 export interface TripSpanOut {
@@ -13002,6 +13094,566 @@ export const useUpdateTrack = <TError = unknown,
         TContext
       > => {
       return useMutation(getUpdateTrackMutationOptions(options), queryClient);
+    }
+
+export const getListTransfersUrl = () => {
+
+
+
+
+  return `/api/v1/transfers`
+}
+
+/**
+ * Offers made to the caller and by them: every open one and the latest answered ones.
+ * @summary List Transfers
+ */
+export const listTransfers = async ( options?: Parameters<typeof apiFetch>[1]): Promise<TransfersOut> => {
+
+  return apiFetch<TransfersOut>(getListTransfersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListTransfersQueryKey = () => {
+    return [
+    `/api/v1/transfers`
+    ] as const;
+    }
+
+
+export const getListTransfersQueryOptions = <TData = Awaited<ReturnType<typeof listTransfers>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTransfers>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListTransfersQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listTransfers>>> = ({ signal }) => listTransfers({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listTransfers>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListTransfersQueryResult = NonNullable<Awaited<ReturnType<typeof listTransfers>>>
+export type ListTransfersQueryError = unknown
+
+
+export function useListTransfers<TData = Awaited<ReturnType<typeof listTransfers>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTransfers>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listTransfers>>,
+          TError,
+          Awaited<ReturnType<typeof listTransfers>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListTransfers<TData = Awaited<ReturnType<typeof listTransfers>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTransfers>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listTransfers>>,
+          TError,
+          Awaited<ReturnType<typeof listTransfers>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListTransfers<TData = Awaited<ReturnType<typeof listTransfers>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTransfers>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Transfers
+ */
+
+export function useListTransfers<TData = Awaited<ReturnType<typeof listTransfers>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTransfers>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListTransfersQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getOfferTransferUrl = () => {
+
+
+
+
+  return `/api/v1/transfers`
+}
+
+/**
+ * Offer trips (one, or many from the trip list) and vehicles to one account, all or
+ * nothing. Viewers may offer the trips they own (frozen until transferred).
+ * @summary Offer Transfer
+ */
+export const offerTransfer = async (transferOfferIn: TransferOfferIn, options?: Parameters<typeof apiFetch>[1]): Promise<TransferBatchOut> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<TransferBatchOut>(getOfferTransferUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(transferOfferIn)
+  }
+);}
+
+
+
+
+
+export const getOfferTransferMutationKey = () => ['offerTransfer'] as const;
+
+export const getOfferTransferMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof offerTransfer>>, TError,OfferTransferMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof offerTransfer>>, TError,OfferTransferMutationVariables, TContext> => {
+
+const mutationKey = getOfferTransferMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof offerTransfer>>, OfferTransferMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  offerTransfer(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type OfferTransferMutationResult = NonNullable<Awaited<ReturnType<typeof offerTransfer>>>
+    export type OfferTransferMutationBody = TransferOfferIn
+    export type OfferTransferMutationError = unknown
+    export type OfferTransferMutationVariables = {data: TransferOfferIn}
+
+    /**
+ * @summary Offer Transfer
+ */
+export const useOfferTransfer = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof offerTransfer>>, TError,OfferTransferMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof offerTransfer>>,
+        TError,
+        OfferTransferMutationVariables,
+        TContext
+      > => {
+      return useMutation(getOfferTransferMutationOptions(options), queryClient);
+    }
+
+export const getAcceptTransfersUrl = () => {
+
+
+
+
+  return `/api/v1/transfers/accept`
+}
+
+/**
+ * Accept offers made to the caller, all or nothing: they become each trip's owner (each
+ * vehicle's managing user).
+ * @summary Accept Transfers
+ */
+export const acceptTransfers = async (transferIdsIn: TransferIdsIn, options?: Parameters<typeof apiFetch>[1]): Promise<TransferAcceptOut> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<TransferAcceptOut>(getAcceptTransfersUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(transferIdsIn)
+  }
+);}
+
+
+
+
+
+export const getAcceptTransfersMutationKey = () => ['acceptTransfers'] as const;
+
+export const getAcceptTransfersMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acceptTransfers>>, TError,AcceptTransfersMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof acceptTransfers>>, TError,AcceptTransfersMutationVariables, TContext> => {
+
+const mutationKey = getAcceptTransfersMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof acceptTransfers>>, AcceptTransfersMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  acceptTransfers(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AcceptTransfersMutationResult = NonNullable<Awaited<ReturnType<typeof acceptTransfers>>>
+    export type AcceptTransfersMutationBody = TransferIdsIn
+    export type AcceptTransfersMutationError = unknown
+    export type AcceptTransfersMutationVariables = {data: TransferIdsIn}
+
+    /**
+ * @summary Accept Transfers
+ */
+export const useAcceptTransfers = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acceptTransfers>>, TError,AcceptTransfersMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof acceptTransfers>>,
+        TError,
+        AcceptTransfersMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAcceptTransfersMutationOptions(options), queryClient);
+    }
+
+export const getDeclineTransfersUrl = () => {
+
+
+
+
+  return `/api/v1/transfers/decline`
+}
+
+/**
+ * @summary Decline Transfers
+ */
+export const declineTransfers = async (transferIdsIn: TransferIdsIn, options?: Parameters<typeof apiFetch>[1]): Promise<TransferOfferOut[]> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<TransferOfferOut[]>(getDeclineTransfersUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(transferIdsIn)
+  }
+);}
+
+
+
+
+
+export const getDeclineTransfersMutationKey = () => ['declineTransfers'] as const;
+
+export const getDeclineTransfersMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof declineTransfers>>, TError,DeclineTransfersMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof declineTransfers>>, TError,DeclineTransfersMutationVariables, TContext> => {
+
+const mutationKey = getDeclineTransfersMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof declineTransfers>>, DeclineTransfersMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  declineTransfers(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeclineTransfersMutationResult = NonNullable<Awaited<ReturnType<typeof declineTransfers>>>
+    export type DeclineTransfersMutationBody = TransferIdsIn
+    export type DeclineTransfersMutationError = unknown
+    export type DeclineTransfersMutationVariables = {data: TransferIdsIn}
+
+    /**
+ * @summary Decline Transfers
+ */
+export const useDeclineTransfers = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof declineTransfers>>, TError,DeclineTransfersMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof declineTransfers>>,
+        TError,
+        DeclineTransfersMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeclineTransfersMutationOptions(options), queryClient);
+    }
+
+export const getListTransferRecipientsUrl = () => {
+
+
+
+
+  return `/api/v1/transfers/recipients`
+}
+
+/**
+ * Who an offer may name: active Admins and Members other than the caller.
+ * @summary List Recipients
+ */
+export const listTransferRecipients = async ( options?: Parameters<typeof apiFetch>[1]): Promise<TransferRecipientOut[]> => {
+
+  return apiFetch<TransferRecipientOut[]>(getListTransferRecipientsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListTransferRecipientsQueryKey = () => {
+    return [
+    `/api/v1/transfers/recipients`
+    ] as const;
+    }
+
+
+export const getListTransferRecipientsQueryOptions = <TData = Awaited<ReturnType<typeof listTransferRecipients>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTransferRecipients>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListTransferRecipientsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listTransferRecipients>>> = ({ signal }) => listTransferRecipients({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listTransferRecipients>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListTransferRecipientsQueryResult = NonNullable<Awaited<ReturnType<typeof listTransferRecipients>>>
+export type ListTransferRecipientsQueryError = unknown
+
+
+export function useListTransferRecipients<TData = Awaited<ReturnType<typeof listTransferRecipients>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTransferRecipients>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listTransferRecipients>>,
+          TError,
+          Awaited<ReturnType<typeof listTransferRecipients>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListTransferRecipients<TData = Awaited<ReturnType<typeof listTransferRecipients>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTransferRecipients>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listTransferRecipients>>,
+          TError,
+          Awaited<ReturnType<typeof listTransferRecipients>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListTransferRecipients<TData = Awaited<ReturnType<typeof listTransferRecipients>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTransferRecipients>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Recipients
+ */
+
+export function useListTransferRecipients<TData = Awaited<ReturnType<typeof listTransferRecipients>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTransferRecipients>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListTransferRecipientsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getWithdrawTransfersUrl = () => {
+
+
+
+
+  return `/api/v1/transfers/withdraw`
+}
+
+/**
+ * @summary Withdraw Transfers
+ */
+export const withdrawTransfers = async (transferIdsIn: TransferIdsIn, options?: Parameters<typeof apiFetch>[1]): Promise<TransferOfferOut[]> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<TransferOfferOut[]>(getWithdrawTransfersUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(transferIdsIn)
+  }
+);}
+
+
+
+
+
+export const getWithdrawTransfersMutationKey = () => ['withdrawTransfers'] as const;
+
+export const getWithdrawTransfersMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof withdrawTransfers>>, TError,WithdrawTransfersMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof withdrawTransfers>>, TError,WithdrawTransfersMutationVariables, TContext> => {
+
+const mutationKey = getWithdrawTransfersMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof withdrawTransfers>>, WithdrawTransfersMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  withdrawTransfers(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type WithdrawTransfersMutationResult = NonNullable<Awaited<ReturnType<typeof withdrawTransfers>>>
+    export type WithdrawTransfersMutationBody = TransferIdsIn
+    export type WithdrawTransfersMutationError = unknown
+    export type WithdrawTransfersMutationVariables = {data: TransferIdsIn}
+
+    /**
+ * @summary Withdraw Transfers
+ */
+export const useWithdrawTransfers = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof withdrawTransfers>>, TError,WithdrawTransfersMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof withdrawTransfers>>,
+        TError,
+        WithdrawTransfersMutationVariables,
+        TContext
+      > => {
+      return useMutation(getWithdrawTransfersMutationOptions(options), queryClient);
     }
 
 export const getListTripsUrl = (params?: ListTripsParams,) => {

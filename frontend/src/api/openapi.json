@@ -9317,6 +9317,316 @@
         "title": "TrackerKind",
         "type": "string"
       },
+      "TransferAcceptOut": {
+        "properties": {
+          "offers": {
+            "items": {
+              "$ref": "#/components/schemas/TransferOfferOut"
+            },
+            "title": "Offers",
+            "type": "array"
+          },
+          "trips": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Trips",
+            "type": "array"
+          },
+          "vehicles": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Vehicles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "trips",
+          "vehicles",
+          "offers"
+        ],
+        "title": "TransferAcceptOut",
+        "type": "object"
+      },
+      "TransferBatchOut": {
+        "properties": {
+          "batch": {
+            "title": "Batch",
+            "type": "string"
+          },
+          "offers": {
+            "items": {
+              "$ref": "#/components/schemas/TransferOfferOut"
+            },
+            "title": "Offers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "batch",
+          "offers"
+        ],
+        "title": "TransferBatchOut",
+        "type": "object"
+      },
+      "TransferIdsIn": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "title": "TransferIdsIn",
+        "type": "object"
+      },
+      "TransferOfferIn": {
+        "properties": {
+          "to_user": {
+            "title": "To User",
+            "type": "integer"
+          },
+          "trips": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 500,
+            "title": "Trips",
+            "type": "array"
+          },
+          "vehicles": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 500,
+            "title": "Vehicles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "to_user"
+        ],
+        "title": "TransferOfferIn",
+        "type": "object"
+      },
+      "TransferOfferOut": {
+        "properties": {
+          "batch": {
+            "title": "Batch",
+            "type": "string"
+          },
+          "can_accept": {
+            "title": "Can Accept",
+            "type": "boolean"
+          },
+          "can_decline": {
+            "title": "Can Decline",
+            "type": "boolean"
+          },
+          "can_withdraw": {
+            "title": "Can Withdraw",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "from_user": {
+            "$ref": "#/components/schemas/UserRef"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "incoming": {
+            "description": "made to the caller (else made by them)",
+            "title": "Incoming",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "trip",
+              "vehicle",
+              "home_period"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "object_id": {
+            "title": "Object Id",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "accepted",
+              "declined",
+              "withdrawn",
+              "expired"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/TransferSummaryOut"
+          },
+          "to_user": {
+            "$ref": "#/components/schemas/UserRef"
+          }
+        },
+        "required": [
+          "id",
+          "batch",
+          "kind",
+          "object_id",
+          "summary",
+          "from_user",
+          "to_user",
+          "incoming",
+          "status",
+          "created_at",
+          "expires_at",
+          "decided_at",
+          "can_accept",
+          "can_decline",
+          "can_withdraw"
+        ],
+        "title": "TransferOfferOut",
+        "type": "object"
+      },
+      "TransferRecipientOut": {
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "has_person": {
+            "description": "linked to a person: needed to receive a vehicle whose owner today has an account (they become its owner from the day they accept)",
+            "title": "Has Person",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "display_name",
+          "has_person"
+        ],
+        "title": "TransferRecipientOut",
+        "type": "object"
+      },
+      "TransferSummaryOut": {
+        "description": "What the offerer chose to show: a trip's title and dates, or a vehicle's name.",
+        "properties": {
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "TransferSummaryOut",
+        "type": "object"
+      },
+      "TransfersOut": {
+        "properties": {
+          "can_receive": {
+            "description": "the caller may accept offers (Admins and Members)",
+            "title": "Can Receive",
+            "type": "boolean"
+          },
+          "incoming": {
+            "items": {
+              "$ref": "#/components/schemas/TransferOfferOut"
+            },
+            "title": "Incoming",
+            "type": "array"
+          },
+          "outgoing": {
+            "items": {
+              "$ref": "#/components/schemas/TransferOfferOut"
+            },
+            "title": "Outgoing",
+            "type": "array"
+          }
+        },
+        "required": [
+          "incoming",
+          "outgoing",
+          "can_receive"
+        ],
+        "title": "TransfersOut",
+        "type": "object"
+      },
       "TravelMode": {
         "enum": [
           "drive",
@@ -9415,6 +9725,11 @@
             "description": "\"I was on this leg\" for the caller's own person",
             "title": "Set My Legs",
             "type": "boolean"
+          },
+          "transfer": {
+            "description": "offer this trip to another account (its owner, Viewers too; item 35)",
+            "title": "Transfer",
+            "type": "boolean"
           }
         },
         "required": [
@@ -9430,6 +9745,7 @@
           "review_flags",
           "merge",
           "join",
+          "transfer",
           "read_only"
         ],
         "title": "TripAccessOut",
@@ -16690,6 +17006,240 @@
         "summary": "Update Track",
         "tags": [
           "trips"
+        ]
+      }
+    },
+    "/api/v1/transfers": {
+      "get": {
+        "description": "Offers made to the caller and by them: every open one and the latest answered ones.",
+        "operationId": "listTransfers",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransfersOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "List Transfers",
+        "tags": [
+          "transfers"
+        ]
+      },
+      "post": {
+        "description": "Offer trips (one, or many from the trip list) and vehicles to one account, all or\nnothing. Viewers may offer the trips they own (frozen until transferred).",
+        "operationId": "offerTransfer",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferOfferIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferBatchOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Offer Transfer",
+        "tags": [
+          "transfers"
+        ]
+      }
+    },
+    "/api/v1/transfers/accept": {
+      "post": {
+        "description": "Accept offers made to the caller, all or nothing: they become each trip's owner (each\nvehicle's managing user).",
+        "operationId": "acceptTransfers",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferIdsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferAcceptOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Accept Transfers",
+        "tags": [
+          "transfers"
+        ]
+      }
+    },
+    "/api/v1/transfers/decline": {
+      "post": {
+        "operationId": "declineTransfers",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferIdsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TransferOfferOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Decline Transfers",
+        "tags": [
+          "transfers"
+        ]
+      }
+    },
+    "/api/v1/transfers/recipients": {
+      "get": {
+        "description": "Who an offer may name: active Admins and Members other than the caller.",
+        "operationId": "listTransferRecipients",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TransferRecipientOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "List Recipients",
+        "tags": [
+          "transfers"
+        ]
+      }
+    },
+    "/api/v1/transfers/withdraw": {
+      "post": {
+        "operationId": "withdrawTransfers",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferIdsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TransferOfferOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Withdraw Transfers",
+        "tags": [
+          "transfers"
         ]
       }
     },
