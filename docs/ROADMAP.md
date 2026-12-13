@@ -220,7 +220,7 @@ Tiers (D-301, 2026-12-12): [S] Sonnet medium (builder-medium), [M] Sonnet high (
     - Status: done (2026-12-12; D-320; trips 0014 applied in dev)
 35. **[H] T36:** transfers.
     - Footprint: `trips`, `vehicles`, `core.policy`, fe:transfers (new) (?). Flags: migrations, api.
-    - Status: in progress (2026-12-13, lane 1, Opus high)
+    - Status: done (2026-12-13; D-360; trips 0015 applied in dev)
 36. **[X] T33 core:** request access, the auth flows, and abuse protection.
     - Footprint: `accounts`, `core.web` (public routes, rate limits), `config` (Turnstile, email), backend templates (landing), fe:landing (?). Flags: api, migrations (?).
     - Status: done (2026-12-13; D-330; off in production until Adam turns it on; accounts 0007 applied in dev)
@@ -459,7 +459,7 @@ P1. **[H] Parallel readiness (Adam, 2026-11-23; D-98).** Runs alone, in the main
     - Footprint: `android`. Flags: none.
     - Status: done (2026-12-13; D-350; share target, uploader, upload list; real-device check is Adam's, docs/android.md)
 46. **[M] Optional, in order:** split 2026-11-23 into one item per task so each can pair.
-    - **46a [M] T16:** the other flight importers.
+    - **46a [M] T16:** the other flight importers. Split 2026-12-13 (usage): **46a-1** MyFlightRadar24 + Flighty (in progress 2026-12-13, lane 1, Sonnet high); the rest (App in the Air, TripIt ICS, JetLog, byAir) only once Adam says he used them.
       - Footprint: `flights`, `history` (import kinds). Flags: migrations (?), api (?).
       - Status: todo
     - **46b [M] T41:** the Tauri desktop wrapper.
@@ -663,3 +663,4 @@ Nature: mech = mechanical, mod = moderate, hard. Size is S/M/L/XL with approxima
 - 2026-12-13: item 36 verified and merged (D-330; `./dev test-quick` 4426 + 467 in the main checkout, lint clean; e2e green in the lane). Request access behind `TRAVEL_REQUEST_ACCESS` (on in dev/lanes, off in production); accounts 0007 applied in dev; OpenAPI regenerated after the rebase onto 34 (no diff). Delta review step 22 added. 45 [M, Sonnet high] to lane 2.
 - 2026-12-13: item 43h verified and merged (D-340; `./dev test-quick` 4430 + 467 in the main checkout, lint clean; e2e green in the lane, leftovers counted equal before and after). First Sonnet-high item: merged clean on first verification. 35 [H] to lane 1.
 - 2026-12-13: item 45 verified and merged (D-350; `./dev android test` green in the main checkout with dependency verification on, 114 tests; lint clean; android-only, so no quick suite). Second Sonnet-high item merged clean on first verification. 37 [H] to lane 2 (44b waits: it shares `trips` and `core.policy` with 35).
+- 2026-12-13: item 35 verified and merged (D-360; `./dev test-quick` 4567 + 475 in the main checkout, lint clean; e2e green in the lane). trips 0015 applied in dev. Amends D-240: handing a vehicle to a person with an account now goes through an offer. Delta review step 23. 44b can't pair with 37 (both `accounts`), so 46a-1 [M, Sonnet high] to lane 1, narrowed to the two most common flight apps.
