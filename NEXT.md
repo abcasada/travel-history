@@ -16,7 +16,8 @@ Handoff note for the next session or subagent. Keep it short; overwrite, don't a
 - Merged: 46a-1 (D-380; /app/imports "Import flights from an app": MyFlightRadar24 and Flighty CSV, format detected from the header; medium-confidence formats, check against a real export; export steps in docs/flights/README.md).
 - Delta review done: docs/review/2026-12-13-delta.md (no blockers; fixes in 42b now, 42c after 44b; still to run before 40e: `./dev test` on the deploy commit, golive-smoke, full-history gitleaks).
 - Merged: 42b (D-400; review fixes D-2, M-1, M-2, M-3, M-4 runbook, M-5, M-10; vehicles 0004 applied in dev).
-- In flight: 44b [H] lane 2 (sent back: leaked test data breaks `test_coverage_api`); lane 1 idle until it merges, then 42c (companion `trips_read` scope + session endpoint, Android picker).
+- Merged: 44b (D-390; companion tokens get a `trips_read` scope: the Android share screen lists trips to pick; existing paired phones keep photos-only until re-paired; accounts 0009, trips 0016 applied in dev).
+- In flight: 42c [H] lane 1 (review fixes part 2); lane 2 idle (38, 44c share 42c's areas) (companion `trips_read` scope + session endpoint, Android picker).
 - Next: 44c, 38, push for transfer offers (small). D-301: [S]/[M] items run on Sonnet.
 - Adam's to-do page: https://claude.ai/artifact/4N9BpVQnBHexNz9Cojniw5 (read its answers only when he asks).
 
