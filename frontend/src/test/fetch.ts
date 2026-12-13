@@ -32,7 +32,8 @@ export const ME = {
   role: "member",
   person_id: null,
   privacy_notice_ack_at: "2026-10-20T00:00:00Z",
-  onboarding_done_at: null,
+  onboarding_done_at: "2026-10-20T00:00:00Z",
+  person_name: null,
 };
 
 /**

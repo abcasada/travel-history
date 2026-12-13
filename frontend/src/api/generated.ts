@@ -24,6 +24,59 @@ import type {
 } from '@tanstack/react-query';
 
 import { apiFetch } from './client';
+export interface AccessRequestOut {
+  created_at: string;
+  decided_at: string | null;
+  /** the deciding Admin's name */
+  decided_by: string | null;
+  /** admin or allowlist; empty while pending */
+  decision_source: string;
+  email: string;
+  /** an account with this email exists already */
+  has_account: boolean;
+  id: number;
+  /** the provider's id for what was made, if anything */
+  idp_reference: string;
+  name: string;
+  note: string;
+  /** stub, manual; empty while pending */
+  provisioner: string;
+  relationship: string;
+  /** other requests from the same address */
+  same_email_requests: number;
+  status: string;
+}
+
+export type AccessRequestStatus = typeof AccessRequestStatus[keyof typeof AccessRequestStatus];
+
+
+export const AccessRequestStatus = {
+  pending: 'pending',
+  approved: 'approved',
+  rejected: 'rejected',
+} as const;
+
+export interface AccountPersonIn {
+  person_id: number;
+}
+
+export interface AdminAccountOut {
+  created_at: string;
+  display_name: string;
+  email: string;
+  id: number;
+  is_active: boolean;
+  person_id: number | null;
+  person_name: string | null;
+  role: string;
+}
+
+export interface AdminSessionOut {
+  /** until when approvals work without signing in again; null: sign in first */
+  fresh_until: string | null;
+  reauth_max_age: number;
+}
+
 export interface AirlineOut {
   active: boolean;
   country: string;
@@ -101,6 +154,21 @@ export interface AirportStatOut {
   name: string;
   /** departures plus arrivals */
   visits: number;
+}
+
+export interface AllowlistEntryIn {
+  /** @maxLength 254 */
+  email: string;
+  /** @maxLength 255 */
+  note?: string;
+}
+
+export interface AllowlistEntryOut {
+  created_at: string;
+  created_by: string | null;
+  email: string;
+  id: number;
+  note: string;
 }
 
 export interface AreaOut {
@@ -1228,6 +1296,8 @@ export interface MeOut {
   id: number;
   onboarding_done_at: string | null;
   person_id: number | null;
+  /** the linked person's name */
+  person_name: string | null;
   privacy_notice_ack_at: string | null;
   role: string;
 }
@@ -2888,6 +2958,10 @@ export interface VehiclePatchIn {
   year?: number | null;
 }
 
+export type ListAccessRequestsParams = {
+status?: AccessRequestStatus | null;
+};
+
 export type ListFlightRecordsParams = {
 status?: Status | null;
 import_batch?: number | null;
@@ -3268,6 +3342,917 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getListAccessRequestsUrl = (params?: ListAccessRequestsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/admin/access-requests?${stringifiedParams}` : `/api/v1/admin/access-requests`
+}
+
+/**
+ * @summary List Access Requests
+ */
+export const listAccessRequests = async (params?: ListAccessRequestsParams, options?: Parameters<typeof apiFetch>[1]): Promise<AccessRequestOut[]> => {
+
+  return apiFetch<AccessRequestOut[]>(getListAccessRequestsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAccessRequestsQueryKey = (params?: ListAccessRequestsParams,) => {
+    return [
+    `/api/v1/admin/access-requests`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListAccessRequestsQueryOptions = <TData = Awaited<ReturnType<typeof listAccessRequests>>, TError = unknown>(params?: ListAccessRequestsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAccessRequests>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAccessRequestsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAccessRequests>>> = ({ signal }) => listAccessRequests(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAccessRequests>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListAccessRequestsQueryResult = NonNullable<Awaited<ReturnType<typeof listAccessRequests>>>
+export type ListAccessRequestsQueryError = unknown
+
+
+export function useListAccessRequests<TData = Awaited<ReturnType<typeof listAccessRequests>>, TError = unknown>(
+ params: undefined |  ListAccessRequestsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAccessRequests>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAccessRequests>>,
+          TError,
+          Awaited<ReturnType<typeof listAccessRequests>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAccessRequests<TData = Awaited<ReturnType<typeof listAccessRequests>>, TError = unknown>(
+ params?: ListAccessRequestsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAccessRequests>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAccessRequests>>,
+          TError,
+          Awaited<ReturnType<typeof listAccessRequests>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAccessRequests<TData = Awaited<ReturnType<typeof listAccessRequests>>, TError = unknown>(
+ params?: ListAccessRequestsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAccessRequests>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Access Requests
+ */
+
+export function useListAccessRequests<TData = Awaited<ReturnType<typeof listAccessRequests>>, TError = unknown>(
+ params?: ListAccessRequestsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAccessRequests>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListAccessRequestsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetAccessRequestUrl = (requestId: number,) => {
+
+
+
+
+  return `/api/v1/admin/access-requests/${requestId}`
+}
+
+/**
+ * @summary Get Access Request
+ */
+export const getAccessRequest = async (requestId: number, options?: Parameters<typeof apiFetch>[1]): Promise<AccessRequestOut> => {
+
+  return apiFetch<AccessRequestOut>(getGetAccessRequestUrl(requestId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAccessRequestQueryKey = (requestId: number,) => {
+    return [
+    `/api/v1/admin/access-requests/${requestId}`
+    ] as const;
+    }
+
+
+export const getGetAccessRequestQueryOptions = <TData = Awaited<ReturnType<typeof getAccessRequest>>, TError = unknown>(requestId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccessRequest>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAccessRequestQueryKey(requestId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAccessRequest>>> = ({ signal }) => getAccessRequest(requestId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: requestId !== null && requestId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAccessRequest>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAccessRequestQueryResult = NonNullable<Awaited<ReturnType<typeof getAccessRequest>>>
+export type GetAccessRequestQueryError = unknown
+
+
+export function useGetAccessRequest<TData = Awaited<ReturnType<typeof getAccessRequest>>, TError = unknown>(
+ requestId: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccessRequest>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAccessRequest>>,
+          TError,
+          Awaited<ReturnType<typeof getAccessRequest>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAccessRequest<TData = Awaited<ReturnType<typeof getAccessRequest>>, TError = unknown>(
+ requestId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccessRequest>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAccessRequest>>,
+          TError,
+          Awaited<ReturnType<typeof getAccessRequest>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAccessRequest<TData = Awaited<ReturnType<typeof getAccessRequest>>, TError = unknown>(
+ requestId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccessRequest>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Access Request
+ */
+
+export function useGetAccessRequest<TData = Awaited<ReturnType<typeof getAccessRequest>>, TError = unknown>(
+ requestId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccessRequest>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAccessRequestQueryOptions(requestId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getApproveAccessRequestUrl = (requestId: number,) => {
+
+
+
+
+  return `/api/v1/admin/access-requests/${requestId}/approve`
+}
+
+/**
+ * @summary Approve Access Request
+ */
+export const approveAccessRequest = async (requestId: number, options?: Parameters<typeof apiFetch>[1]): Promise<AccessRequestOut> => {
+
+  return apiFetch<AccessRequestOut>(getApproveAccessRequestUrl(requestId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getApproveAccessRequestMutationKey = () => ['approveAccessRequest'] as const;
+
+export const getApproveAccessRequestMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveAccessRequest>>, TError,ApproveAccessRequestMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof approveAccessRequest>>, TError,ApproveAccessRequestMutationVariables, TContext> => {
+
+const mutationKey = getApproveAccessRequestMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approveAccessRequest>>, ApproveAccessRequestMutationVariables> = (props) => {
+          const {requestId} = props ?? {};
+
+          return  approveAccessRequest(requestId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApproveAccessRequestMutationResult = NonNullable<Awaited<ReturnType<typeof approveAccessRequest>>>
+
+    export type ApproveAccessRequestMutationError = unknown
+    export type ApproveAccessRequestMutationVariables = {requestId: number}
+
+    /**
+ * @summary Approve Access Request
+ */
+export const useApproveAccessRequest = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveAccessRequest>>, TError,ApproveAccessRequestMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof approveAccessRequest>>,
+        TError,
+        ApproveAccessRequestMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApproveAccessRequestMutationOptions(options), queryClient);
+    }
+
+export const getRejectAccessRequestUrl = (requestId: number,) => {
+
+
+
+
+  return `/api/v1/admin/access-requests/${requestId}/reject`
+}
+
+/**
+ * @summary Reject Access Request
+ */
+export const rejectAccessRequest = async (requestId: number, options?: Parameters<typeof apiFetch>[1]): Promise<AccessRequestOut> => {
+
+  return apiFetch<AccessRequestOut>(getRejectAccessRequestUrl(requestId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRejectAccessRequestMutationKey = () => ['rejectAccessRequest'] as const;
+
+export const getRejectAccessRequestMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rejectAccessRequest>>, TError,RejectAccessRequestMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof rejectAccessRequest>>, TError,RejectAccessRequestMutationVariables, TContext> => {
+
+const mutationKey = getRejectAccessRequestMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof rejectAccessRequest>>, RejectAccessRequestMutationVariables> = (props) => {
+          const {requestId} = props ?? {};
+
+          return  rejectAccessRequest(requestId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RejectAccessRequestMutationResult = NonNullable<Awaited<ReturnType<typeof rejectAccessRequest>>>
+
+    export type RejectAccessRequestMutationError = unknown
+    export type RejectAccessRequestMutationVariables = {requestId: number}
+
+    /**
+ * @summary Reject Access Request
+ */
+export const useRejectAccessRequest = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rejectAccessRequest>>, TError,RejectAccessRequestMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof rejectAccessRequest>>,
+        TError,
+        RejectAccessRequestMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRejectAccessRequestMutationOptions(options), queryClient);
+    }
+
+export const getListAllowlistUrl = () => {
+
+
+
+
+  return `/api/v1/admin/allowlist`
+}
+
+/**
+ * @summary List Allowlist
+ */
+export const listAllowlist = async ( options?: Parameters<typeof apiFetch>[1]): Promise<AllowlistEntryOut[]> => {
+
+  return apiFetch<AllowlistEntryOut[]>(getListAllowlistUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAllowlistQueryKey = () => {
+    return [
+    `/api/v1/admin/allowlist`
+    ] as const;
+    }
+
+
+export const getListAllowlistQueryOptions = <TData = Awaited<ReturnType<typeof listAllowlist>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAllowlist>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAllowlistQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAllowlist>>> = ({ signal }) => listAllowlist({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAllowlist>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListAllowlistQueryResult = NonNullable<Awaited<ReturnType<typeof listAllowlist>>>
+export type ListAllowlistQueryError = unknown
+
+
+export function useListAllowlist<TData = Awaited<ReturnType<typeof listAllowlist>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAllowlist>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAllowlist>>,
+          TError,
+          Awaited<ReturnType<typeof listAllowlist>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAllowlist<TData = Awaited<ReturnType<typeof listAllowlist>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAllowlist>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAllowlist>>,
+          TError,
+          Awaited<ReturnType<typeof listAllowlist>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAllowlist<TData = Awaited<ReturnType<typeof listAllowlist>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAllowlist>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Allowlist
+ */
+
+export function useListAllowlist<TData = Awaited<ReturnType<typeof listAllowlist>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAllowlist>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListAllowlistQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getAddAllowlistEntryUrl = () => {
+
+
+
+
+  return `/api/v1/admin/allowlist`
+}
+
+/**
+ * @summary Add Allowlist Entry
+ */
+export const addAllowlistEntry = async (allowlistEntryIn: AllowlistEntryIn, options?: Parameters<typeof apiFetch>[1]): Promise<AllowlistEntryOut> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<AllowlistEntryOut>(getAddAllowlistEntryUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(allowlistEntryIn)
+  }
+);}
+
+
+
+
+
+export const getAddAllowlistEntryMutationKey = () => ['addAllowlistEntry'] as const;
+
+export const getAddAllowlistEntryMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addAllowlistEntry>>, TError,AddAllowlistEntryMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addAllowlistEntry>>, TError,AddAllowlistEntryMutationVariables, TContext> => {
+
+const mutationKey = getAddAllowlistEntryMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addAllowlistEntry>>, AddAllowlistEntryMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  addAllowlistEntry(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddAllowlistEntryMutationResult = NonNullable<Awaited<ReturnType<typeof addAllowlistEntry>>>
+    export type AddAllowlistEntryMutationBody = AllowlistEntryIn
+    export type AddAllowlistEntryMutationError = unknown
+    export type AddAllowlistEntryMutationVariables = {data: AllowlistEntryIn}
+
+    /**
+ * @summary Add Allowlist Entry
+ */
+export const useAddAllowlistEntry = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addAllowlistEntry>>, TError,AddAllowlistEntryMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addAllowlistEntry>>,
+        TError,
+        AddAllowlistEntryMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAddAllowlistEntryMutationOptions(options), queryClient);
+    }
+
+export const getRemoveAllowlistEntryUrl = (entryId: number,) => {
+
+
+
+
+  return `/api/v1/admin/allowlist/${entryId}`
+}
+
+/**
+ * @summary Remove Allowlist Entry
+ */
+export const removeAllowlistEntry = async (entryId: number, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getRemoveAllowlistEntryUrl(entryId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRemoveAllowlistEntryMutationKey = () => ['removeAllowlistEntry'] as const;
+
+export const getRemoveAllowlistEntryMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeAllowlistEntry>>, TError,RemoveAllowlistEntryMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof removeAllowlistEntry>>, TError,RemoveAllowlistEntryMutationVariables, TContext> => {
+
+const mutationKey = getRemoveAllowlistEntryMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeAllowlistEntry>>, RemoveAllowlistEntryMutationVariables> = (props) => {
+          const {entryId} = props ?? {};
+
+          return  removeAllowlistEntry(entryId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveAllowlistEntryMutationResult = NonNullable<Awaited<ReturnType<typeof removeAllowlistEntry>>>
+
+    export type RemoveAllowlistEntryMutationError = unknown
+    export type RemoveAllowlistEntryMutationVariables = {entryId: number}
+
+    /**
+ * @summary Remove Allowlist Entry
+ */
+export const useRemoveAllowlistEntry = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeAllowlistEntry>>, TError,RemoveAllowlistEntryMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof removeAllowlistEntry>>,
+        TError,
+        RemoveAllowlistEntryMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRemoveAllowlistEntryMutationOptions(options), queryClient);
+    }
+
+export const getGetAdminSessionUrl = () => {
+
+
+
+
+  return `/api/v1/admin/session`
+}
+
+/**
+ * @summary Admin Session
+ */
+export const getAdminSession = async ( options?: Parameters<typeof apiFetch>[1]): Promise<AdminSessionOut> => {
+
+  return apiFetch<AdminSessionOut>(getGetAdminSessionUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminSessionQueryKey = () => {
+    return [
+    `/api/v1/admin/session`
+    ] as const;
+    }
+
+
+export const getGetAdminSessionQueryOptions = <TData = Awaited<ReturnType<typeof getAdminSession>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminSession>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminSessionQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminSession>>> = ({ signal }) => getAdminSession({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminSession>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAdminSessionQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminSession>>>
+export type GetAdminSessionQueryError = unknown
+
+
+export function useGetAdminSession<TData = Awaited<ReturnType<typeof getAdminSession>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminSession>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminSession>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminSession>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAdminSession<TData = Awaited<ReturnType<typeof getAdminSession>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminSession>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminSession>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminSession>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAdminSession<TData = Awaited<ReturnType<typeof getAdminSession>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminSession>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Admin Session
+ */
+
+export function useGetAdminSession<TData = Awaited<ReturnType<typeof getAdminSession>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminSession>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAdminSessionQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListAdminAccountsUrl = () => {
+
+
+
+
+  return `/api/v1/admin/users`
+}
+
+/**
+ * @summary List Accounts
+ */
+export const listAdminAccounts = async ( options?: Parameters<typeof apiFetch>[1]): Promise<AdminAccountOut[]> => {
+
+  return apiFetch<AdminAccountOut[]>(getListAdminAccountsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAdminAccountsQueryKey = () => {
+    return [
+    `/api/v1/admin/users`
+    ] as const;
+    }
+
+
+export const getListAdminAccountsQueryOptions = <TData = Awaited<ReturnType<typeof listAdminAccounts>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAdminAccounts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAdminAccountsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAdminAccounts>>> = ({ signal }) => listAdminAccounts({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAdminAccounts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListAdminAccountsQueryResult = NonNullable<Awaited<ReturnType<typeof listAdminAccounts>>>
+export type ListAdminAccountsQueryError = unknown
+
+
+export function useListAdminAccounts<TData = Awaited<ReturnType<typeof listAdminAccounts>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAdminAccounts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAdminAccounts>>,
+          TError,
+          Awaited<ReturnType<typeof listAdminAccounts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAdminAccounts<TData = Awaited<ReturnType<typeof listAdminAccounts>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAdminAccounts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAdminAccounts>>,
+          TError,
+          Awaited<ReturnType<typeof listAdminAccounts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAdminAccounts<TData = Awaited<ReturnType<typeof listAdminAccounts>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAdminAccounts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Accounts
+ */
+
+export function useListAdminAccounts<TData = Awaited<ReturnType<typeof listAdminAccounts>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAdminAccounts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListAdminAccountsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getLinkAccountPersonUrl = (userId: number,) => {
+
+
+
+
+  return `/api/v1/admin/users/${userId}/person`
+}
+
+/**
+ * @summary Link Account Person
+ */
+export const linkAccountPerson = async (userId: number,
+    accountPersonIn: AccountPersonIn, options?: Parameters<typeof apiFetch>[1]): Promise<AdminAccountOut> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<AdminAccountOut>(getLinkAccountPersonUrl(userId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(accountPersonIn)
+  }
+);}
+
+
+
+
+
+export const getLinkAccountPersonMutationKey = () => ['linkAccountPerson'] as const;
+
+export const getLinkAccountPersonMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof linkAccountPerson>>, TError,LinkAccountPersonMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof linkAccountPerson>>, TError,LinkAccountPersonMutationVariables, TContext> => {
+
+const mutationKey = getLinkAccountPersonMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof linkAccountPerson>>, LinkAccountPersonMutationVariables> = (props) => {
+          const {userId,data} = props ?? {};
+
+          return  linkAccountPerson(userId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LinkAccountPersonMutationResult = NonNullable<Awaited<ReturnType<typeof linkAccountPerson>>>
+    export type LinkAccountPersonMutationBody = AccountPersonIn
+    export type LinkAccountPersonMutationError = unknown
+    export type LinkAccountPersonMutationVariables = {userId: number;data: AccountPersonIn}
+
+    /**
+ * @summary Link Account Person
+ */
+export const useLinkAccountPerson = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof linkAccountPerson>>, TError,LinkAccountPersonMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof linkAccountPerson>>,
+        TError,
+        LinkAccountPersonMutationVariables,
+        TContext
+      > => {
+      return useMutation(getLinkAccountPersonMutationOptions(options), queryClient);
+    }
 
 export const getListFlightCandidatesUrl = () => {
 
@@ -6855,6 +7840,81 @@ export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = unk
 
 
 
+
+export const getFinishOnboardingUrl = () => {
+
+
+
+
+  return `/api/v1/me/onboarding-done`
+}
+
+/**
+ * The first-login welcome (auth.md §7.3) is shown once, after the honesty notice.
+ * @summary Finish Onboarding
+ */
+export const finishOnboarding = async ( options?: Parameters<typeof apiFetch>[1]): Promise<MeOut> => {
+
+  return apiFetch<MeOut>(getFinishOnboardingUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getFinishOnboardingMutationKey = () => ['finishOnboarding'] as const;
+
+export const getFinishOnboardingMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof finishOnboarding>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof finishOnboarding>>, TError,void, TContext> => {
+
+const mutationKey = getFinishOnboardingMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof finishOnboarding>>, void> = () => {
+
+
+          return  finishOnboarding(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type FinishOnboardingMutationResult = NonNullable<Awaited<ReturnType<typeof finishOnboarding>>>
+
+    export type FinishOnboardingMutationError = unknown
+
+
+    /**
+ * @summary Finish Onboarding
+ */
+export const useFinishOnboarding = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof finishOnboarding>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof finishOnboarding>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getFinishOnboardingMutationOptions(options), queryClient);
+    }
 
 export const getCreateMyPersonUrl = () => {
 

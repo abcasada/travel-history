@@ -310,7 +310,7 @@ def siteverify(monkeypatch, settings):
 
 
 def test_a_real_secret_asks_cloudflare_with_only_the_secret_and_token(siteverify):
-    fake_post, sent = siteverify
+    _fake_post, sent = siteverify
     assert turnstile.verify("token-from-the-widget") is True
     assert sent == [
         {

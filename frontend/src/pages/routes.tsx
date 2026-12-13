@@ -1,4 +1,6 @@
 import { Route, Routes } from "react-router";
+import { AccessRequestPage } from "../admin/AccessRequestPage";
+import { AdminPage } from "../admin/AdminPage";
 import { FlightsPage } from "../flights/FlightsPage";
 import { BakeoffPage } from "../history/BakeoffPage";
 import { HomeEditPage, HomeNewPage } from "../homes/HomeEditor";
@@ -58,6 +60,8 @@ export function ListRoutes() {
       <Route path="devices" element={<UploadDevicesPage />} />
       <Route path="about" element={<AboutPage />} />
       <Route path="me" element={<MePage />} />
+      <Route path="admin" element={<AdminPage />} />
+      <Route path="admin/requests/:requestId" element={<AccessRequestPage />} />
       <Route path="*" element={<Placeholder title="Not found" phase="—" />} />
     </Routes>
   );

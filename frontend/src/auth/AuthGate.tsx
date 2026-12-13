@@ -5,6 +5,7 @@ import { type MeOut, useGetMe } from "../api/generated";
 import { useOnline } from "../platform/network";
 import { PrivacyNotice } from "./PrivacyNotice";
 import { recheckRedirecting, recheckRefused, useRecheckHold } from "./recheck";
+import { Welcome } from "./Welcome";
 
 const MeContext = createContext<MeOut | null>(null);
 
@@ -14,7 +15,8 @@ export function useMe(): MeOut {
   return me;
 }
 
-/** Renders children only for a signed-in user who has acknowledged the honesty notice. */
+/** Renders children only for a signed-in user who has acknowledged the honesty notice and seen
+ * the first-login welcome. */
 export function AuthGate({ children }: { children: ReactNode }) {
   const me = useGetMe();
   const online = useOnline();
@@ -46,6 +48,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     return <Centered>Couldn't reach the server. Try again shortly.</Centered>;
   }
   if (!me.data.privacy_notice_ack_at) return <PrivacyNotice />;
+  if (!me.data.onboarding_done_at) return <Welcome me={me.data} />;
   return <MeContext value={me.data}>{children}</MeContext>;
 }
 
