@@ -1,7 +1,8 @@
 """Authentication for the JSON API: Django session (browser, CSRF-checked), an OIDC bearer
 access token (Android companion, once it signs in through Authentik), or the companion's upload
-token (D-290; the photo-upload endpoints only). Either way the request's RLS context ends up as
-the user, for an upload token in the token's own narrower context."""
+token (D-290; the photo-upload endpoints, and the import uploads with its `imports` scope,
+D-430). Either way the request's RLS context ends up as the user, for an upload token in the
+token's own narrower context."""
 
 import requests
 from django.conf import settings
@@ -10,7 +11,7 @@ from ninja.errors import HttpError
 from ninja.security import HttpBearer, SessionAuth
 
 from travel.accounts import oidc, provisioning, upload_tokens
-from travel.accounts.models import User
+from travel.accounts.models import UploadToken, User
 from travel.core import ratelimit
 from travel.core.ratelimit import Rate
 from travel.core.rls import set_context
@@ -100,7 +101,14 @@ class UploadTokenAuth(HttpBearer):
 
     A request that presents one is judged by it alone: a refused token answers 401 here rather
     than falling through to the other classes. Limits before the lookup: per address, then per
-    token (by its hash)."""
+    token (by its hash).
+
+    `scope`: the endpoints also need the token to have that scope (403 without; item 44c,
+    D-430): the import uploads take `imports`."""
+
+    def __init__(self, scope: str | None = None):
+        super().__init__()
+        self.scope = scope
 
     def __call__(self, request):
         token_hash = getattr(request, "upload_token_hash", None)
@@ -122,6 +130,8 @@ class UploadTokenAuth(HttpBearer):
             user, device = upload_tokens.resolve(token_hash)
         except upload_tokens.Refused:
             raise HttpError(401, UPLOAD_TOKEN_REFUSED) from None
+        if self.scope is not None and not device.has_scope(self.scope):
+            raise HttpError(403, f"this device's pairing can't do that (no {self.scope} scope)")
         request.user = user
         request.upload_token = device
         return user
@@ -133,3 +143,6 @@ class UploadTokenAuth(HttpBearer):
 API_AUTH = [BrowserSession(), OidcBearer()]
 # The photo-upload endpoints: also the companion's upload token.
 UPLOAD_AUTH = [BrowserSession(), UploadTokenAuth(), OidcBearer()]
+# The import-upload endpoints (item 44c, D-430): also a token given the `imports` scope at
+# pairing; a token without it gets 403.
+IMPORT_AUTH = [BrowserSession(), UploadTokenAuth(scope=UploadToken.Scope.IMPORTS), OidcBearer()]

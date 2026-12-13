@@ -95,11 +95,41 @@ test("adding a device shows its token once with the pairing link and QR code", a
   expect(screen.getByText("https://travel.example.test")).toBeInTheDocument();
   expect(screen.getByText(/only time the token is shown/)).toBeInTheDocument();
   const post = fetchMock.mock.calls.find(([, init]) => init?.method === "POST");
-  expect(JSON.parse(String(post?.[1]?.body))).toEqual({ name: "Synthetic phone" });
+  // Timeline uploads are opt-in (D-430).
+  expect(JSON.parse(String(post?.[1]?.body))).toEqual({ name: "Synthetic phone", imports: false });
 
   await user.click(screen.getByRole("button", { name: /Done, hide the token/ }));
   expect(screen.queryByLabelText("Token")).not.toBeInTheDocument();
   expect(document.body.textContent).not.toContain(SECRET);
+});
+
+test("Timeline uploads are asked for only when ticked, and the device then says so", async () => {
+  const user = userEvent.setup();
+  const withImports = { ...PHONE, scopes: ["photos", "trips_read", "imports"] };
+  const fetchMock = renderPage([
+    { path: "/api/v1/upload-tokens", body: [withImports] },
+    {
+      method: "POST",
+      path: "/api/v1/upload-tokens",
+      status: 201,
+      body: {
+        device: withImports,
+        token: SECRET,
+        server: "https://x.test",
+        pair_link: LINK,
+        pair_qr: QR,
+      },
+    },
+  ]);
+  expect(await screen.findByText(/can upload Timeline exports/)).toBeInTheDocument();
+  const box = screen.getByRole("checkbox", { name: /Also allow Timeline uploads/ });
+  expect(box).not.toBeChecked();
+  await user.type(screen.getByLabelText("Name"), "Synthetic phone");
+  await user.click(box);
+  await user.click(screen.getByRole("button", { name: "Create token" }));
+  await screen.findByLabelText("Token");
+  const post = fetchMock.mock.calls.find(([, init]) => init?.method === "POST");
+  expect(JSON.parse(String(post?.[1]?.body))).toEqual({ name: "Synthetic phone", imports: true });
 });
 
 test("revoking asks first, then calls the API", async () => {

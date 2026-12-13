@@ -21,6 +21,7 @@ from tests.permissions.test_trips_api import ACTORS, API, as_actor, call
 from travel.accounts.models import Role, UploadToken, User
 from travel.core import policy
 from travel.core.rls import set_context
+from travel.history.models import ImportBatch, UploadSession
 from travel.media.models import Media, PhotoUpload
 from travel.trips.models import Trip, TripNote, TripParticipant
 
@@ -183,18 +184,27 @@ def _rls_tables() -> list[str]:
     return sorted(name for name, rls in _tables().items() if rls)
 
 
-@pytest.mark.parametrize("scopes", [["photos"], ["photos", "trips_read"]])
+@pytest.mark.parametrize(
+    "scopes", [["photos"], ["photos", "trips_read"], ["photos", "trips_read", "imports"]]
+)
 def test_every_other_table_is_empty_to_a_token(scenario, scopes):
     """Alice can read rows in nearly every table; her token reads none outside its own, with or
-    without the trip picker's scope (which opens only the view `trips_companiontrip`, D-390)."""
+    without the trip picker's scope (which opens only the view `trips_companiontrip`, D-390) or
+    the imports scope (its own import uploads and their batches, D-430: none here)."""
     f = scenario
     token, _ = upload_token(f.alice, scopes=scopes)
+    with as_owner():
+        _import(f.alice)  # a browser upload and its batch, to prove the token can't see them
     set_context(f.alice.pk)
     as_herself = {table: _count(table) for table in _rls_tables()}
     _as_token(f.alice, token)
     as_token = {table: _count(table) for table in _rls_tables()}
     closed = {t: n for t, n in as_token.items() if t not in UPLOAD_TOKEN_OPEN}
     assert set(closed.values()) == {0}
+    assert as_token["history_uploadsession"] == as_token["history_importbatch"] == 0
+    assert as_herself["history_uploadsession"] > 0 and as_herself["history_importbatch"] > 0
+    for table in ("history_rawfile", "history_locationpoint", "history_timelinesegment"):
+        assert as_herself[table] > 0 and as_token[table] == 0, table
     # The probe means something: most of those tables do have rows Alice reads herself.
     assert sum(1 for t in closed if as_herself[t] > 0) >= 25
     assert _count("accounts_userdirectory") == 0
@@ -409,3 +419,142 @@ def test_an_inactive_or_viewer_accounts_token_sees_nothing(scenario):
     _as_token(f.bob, bobs)
     assert _count("trips_trip") == 0  # Viewers add no photos
     assert not inserts(lambda: _upload(f, f.bob, f.trips["family"], bobs))
+
+
+# --- 3. Import uploads with the `imports` scope (history migration 0017, D-430) ----------------
+
+IMPORTS = ["photos", "trips_read", "imports"]
+
+
+def _import(owner, token=None, status="open"):
+    """An import upload and the batch its completion made, as the browser or a token made them."""
+    batch = ImportBatch.objects.create(owner=owner, kind="google_timeline", upload_token=token)
+    return UploadSession.objects.create(
+        owner=owner,
+        filename="Timeline.json",
+        kind="google_timeline",
+        total_size=10,
+        chunk_size=1024,
+        status=status,
+        uploaded_via="companion" if token else "web",
+        upload_token=token,
+        import_batch=batch,
+    )
+
+
+def _import_bytes():
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT app.upload_token_import_bytes()")
+        return cursor.fetchone()[0]
+
+
+def test_a_token_with_imports_sees_and_changes_only_its_own_import_uploads(scenario):
+    f = scenario
+    token, _ = upload_token(f.bob, scopes=IMPORTS)
+    other, _ = upload_token(f.bob, "tablet", scopes=IMPORTS)
+    alices, _ = upload_token(f.alice, scopes=IMPORTS)
+    with as_owner():
+        mine = _import(f.bob, token)
+        tablets = _import(f.bob, other)
+        browsers = _import(f.bob)
+        alice_s = _import(f.alice, alices)
+    _as_token(f.bob, token)
+    assert list(UploadSession.objects.values_list("pk", flat=True)) == [mine.pk]
+    assert list(ImportBatch.objects.values_list("pk", flat=True)) == [mine.import_batch_id]
+    assert updates(UploadSession, mine.pk, received_bytes=5)
+    assert updates(UploadSession, mine.pk, status="aborted")
+    for upload in (tablets, browsers, alice_s):
+        assert not sees(UploadSession, upload.pk)
+        assert not sees(ImportBatch, upload.import_batch_id)
+        assert not updates(UploadSession, upload.pk, status="aborted")
+        assert not deletes(UploadSession, upload.pk)
+    # The batch is the worker's to change, as the owner without the token.
+    assert not updates(ImportBatch, mine.import_batch_id, status="done")
+    assert not deletes(ImportBatch, mine.import_batch_id)
+    # The browser session sees all of Bob's.
+    set_context(f.bob.pk)
+    assert UploadSession.objects.count() == 3
+    assert updates(ImportBatch, mine.import_batch_id, status="done")
+
+
+def test_a_token_without_imports_sees_and_starts_no_import_upload(scenario):
+    f = scenario
+    token, _ = upload_token(f.bob)  # photos and trips_read
+    with as_owner():
+        own = _import(f.bob, token)
+    _as_token(f.bob, token)
+    assert UploadSession.objects.count() == ImportBatch.objects.count() == 0
+    assert not updates(UploadSession, own.pk, status="aborted")
+    assert not inserts(lambda: _import(f.bob, token))
+    assert _import_bytes() is None
+
+
+def test_import_uploads_start_only_in_their_own_name(scenario):
+    f = scenario
+    token, _ = upload_token(f.bob, scopes=IMPORTS)
+    other, _ = upload_token(f.bob, "tablet", scopes=IMPORTS)
+    _as_token(f.bob, token)
+    assert inserts(lambda: _import(f.bob, token))
+    assert not inserts(lambda: _import(f.bob))  # as if from the browser
+    assert not inserts(lambda: _import(f.bob, other))
+    assert not inserts(lambda: _import(f.alice, token))  # another account
+    # A browser session can't start one in a token's name, nor the session as a browser one
+    # claiming a phone (the check constraint).
+    set_context(f.bob.pk)
+    assert not inserts(lambda: _import(f.bob, token))
+    assert inserts(lambda: _import(f.bob))
+    assert not inserts(
+        lambda: UploadSession.objects.create(
+            owner=f.bob, filename="x", kind="gpx", total_size=1, chunk_size=1,
+            uploaded_via="web", upload_token=token,
+        )
+    )  # fmt: skip
+
+
+def test_a_revoked_tokens_import_upload_can_stop_but_never_complete(scenario):
+    f = scenario
+    token, _ = upload_token(f.bob, scopes=IMPORTS)
+    with as_owner():
+        upload = _import(f.bob, token)
+    set_context(f.bob.pk)
+    assert updates(UploadSession, upload.pk, status="complete")  # live
+    with as_owner():
+        UploadToken.objects.filter(pk=token.pk).update(revoked_at=timezone.now())
+    set_context(f.bob.pk)
+    assert not updates(UploadSession, upload.pk, status="complete")
+    assert not updates(UploadSession, upload.pk, received_bytes=5)
+    assert updates(UploadSession, upload.pk, status="aborted")
+    _as_token(f.bob, token)
+    assert UploadSession.objects.count() == ImportBatch.objects.count() == 0
+    assert not inserts(lambda: _import(f.bob, token))
+    assert _import_bytes() is None
+
+
+def test_the_import_bytes_lookup_answers_only_a_live_token_with_the_scope(scenario):
+    f = scenario
+    token, _ = upload_token(f.alice, scopes=IMPORTS)
+    with as_owner():
+        _import(f.alice)  # 10 bytes open
+        _import(f.alice, status="complete")  # not counted
+        _import(f.bob)  # someone else's
+    set_context(f.alice.pk)
+    expected = sum(f.alice.raw_files.values_list("compressed_size", flat=True)) + 10
+    assert _import_bytes() is None  # the browser counts with its own reads
+    _as_token(f.alice, token)
+    assert _import_bytes() == expected
+
+
+def test_an_inactive_or_viewer_accounts_import_token_sees_nothing(scenario):
+    f = scenario
+    bobs, _ = upload_token(f.bob, scopes=IMPORTS)
+    with as_owner():
+        _import(f.bob, bobs)
+        User.objects.filter(pk=f.bob.pk).update(role=Role.VIEWER)
+    _as_token(f.bob, bobs)
+    assert UploadSession.objects.count() == 1  # reads stay (is_family), as for photos
+    assert not inserts(lambda: _import(f.bob, bobs))  # writes need can_create
+    ivans, _ = upload_token(f.ivan, scopes=IMPORTS)
+    with as_owner():
+        _import(f.ivan, ivans)
+    _as_token(f.ivan, ivans)
+    assert UploadSession.objects.count() == ImportBatch.objects.count() == 0

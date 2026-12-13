@@ -10,9 +10,11 @@ from pathlib import Path
 from typing import BinaryIO
 
 from django.conf import settings
+from django.db import connection
 from django.db.models import Sum
 from django.utils import timezone
 
+from travel.accounts.models import UploadToken
 from travel.core.rls import rls_context
 
 from . import importers, rawstore
@@ -22,6 +24,11 @@ STALE_AFTER = dt.timedelta(days=7)
 # Kinds with a tighter limit than TRAVEL_UPLOAD_MAX_BYTES. A trip spreadsheet is hand-typed;
 # anything bigger is a mistake or a zip bomb (§28.1).
 KIND_MAX_BYTES = {ImportBatch.Kind.TRIP_SHEET: 10 * 1024 * 1024}
+# What the companion's upload token may import (item 44c, D-430): location history, which needs
+# no review step in the browser. Trip spreadsheets stop at a preview, and flight files are
+# imported from the browser.
+TOKEN_KINDS = importers.POINT_KINDS
+REVOKED = "the upload device was revoked before the import started"
 
 
 class UploadError(Exception):
@@ -36,11 +43,21 @@ def part_path(session: UploadSession) -> Path:
 
 
 def _bytes_in_use(owner_id: int) -> int:
+    """The owner's archived raw files plus their uploads still open, against the quota."""
     stored = RawFile.objects.filter(owner_id=owner_id).aggregate(n=Sum("compressed_size"))["n"]
     pending = UploadSession.objects.filter(
         owner_id=owner_id, status=UploadSession.Status.OPEN
     ).aggregate(n=Sum("total_size"))["n"]
     return (stored or 0) + (pending or 0)
+
+
+def _token_bytes_in_use() -> int | None:
+    """`_bytes_in_use` for the companion's upload token, which reads no raw file and only its own
+    uploads (history 0017): one number from `app.upload_token_import_bytes()`, NULL unless the
+    token is live and has the `imports` scope."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT app.upload_token_import_bytes()")
+        return cursor.fetchone()[0]
 
 
 def drop_stale_sessions(owner_id: int) -> int:
@@ -66,16 +83,26 @@ def create_session(
     kind: str,
     content_type: str = "",
     uploaded_via: str = RawFile.UploadedVia.WEB,
+    upload_token: UploadToken | None = None,
 ) -> UploadSession:
+    """With the companion's upload token (D-430) the session records it, and the stale sweep
+    below sees only that token's uploads (the nightly job sweeps the rest)."""
     if kind not in ImportBatch.Kind.values:
         raise UploadError(422, "unknown import kind")
+    if upload_token is not None and kind not in TOKEN_KINDS:
+        raise UploadError(422, "the companion uploads only Timeline and GPX files")
     if size <= 0:
         raise UploadError(422, "empty file")
     if size > min(settings.TRAVEL_UPLOAD_MAX_BYTES, KIND_MAX_BYTES.get(kind, size)):
         raise UploadError(413, "file is larger than the upload limit")
     drop_stale_sessions(owner_id)
-    if _bytes_in_use(owner_id) + size > settings.TRAVEL_USER_QUOTA_BYTES:
+    in_use = _bytes_in_use(owner_id) if upload_token is None else _token_bytes_in_use()
+    if in_use is None:
+        raise UploadError(403, "this device can't upload location history")
+    if in_use + size > settings.TRAVEL_USER_QUOTA_BYTES:
         raise UploadError(413, "storage quota exceeded")
+    if upload_token is not None:
+        uploaded_via = RawFile.UploadedVia.COMPANION
     session = UploadSession.objects.create(
         owner_id=owner_id,
         filename=Path(filename).name[:255] or "upload",
@@ -84,6 +111,7 @@ def create_session(
         total_size=size,
         chunk_size=settings.TRAVEL_UPLOAD_CHUNK_BYTES,
         uploaded_via=uploaded_via,
+        upload_token=upload_token,
     )
     path = part_path(session)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -140,7 +168,9 @@ def complete(session: UploadSession) -> ImportBatch:
         raise UploadError(409, "upload is not open")
     if session.received_bytes != session.total_size:
         raise UploadError(409, "upload is incomplete")
-    batch = ImportBatch.objects.create(owner_id=session.owner_id, kind=session.kind)
+    batch = ImportBatch.objects.create(
+        owner_id=session.owner_id, kind=session.kind, upload_token_id=session.upload_token_id
+    )
     session.status = UploadSession.Status.COMPLETE
     session.import_batch = batch
     session.save(update_fields=["status", "import_batch", "updated_at"])
@@ -154,6 +184,41 @@ def abort(session: UploadSession) -> None:
     session.status = UploadSession.Status.ABORTED
     session.save(update_fields=["status", "updated_at"])
     part_path(session).unlink(missing_ok=True)
+
+
+def stop_token_imports(token: UploadToken) -> int:
+    """A revoked token's import uploads end (D-430, as its photos', D-290): those still
+    receiving chunks are aborted, and batches not yet started fail (the worker job then finds
+    nothing to do). An import already running finishes: its bytes all arrived while the token
+    was live. Runs as the token's owner; row-level security refuses to complete a revoked
+    token's upload anyway."""
+    stopped = 0
+    for session in UploadSession.objects.filter(
+        upload_token=token, status=UploadSession.Status.OPEN
+    ):
+        abort(session)
+        stopped += 1
+    stopped += ImportBatch.objects.filter(
+        upload_token=token, status=ImportBatch.Status.QUEUED
+    ).update(status=ImportBatch.Status.FAILED, error=REVOKED, finished_at=timezone.now())
+    return stopped
+
+
+def _revoked_before_start(batch: ImportBatch) -> bool:
+    """A token's batch that hadn't started when the token was revoked: failed, never run. One
+    already running (a retried job) goes on."""
+    if batch.upload_token_id is None:
+        return False
+    if batch.status == ImportBatch.Status.FAILED:
+        return batch.error == REVOKED
+    if batch.status != ImportBatch.Status.QUEUED:
+        return False
+    if not UploadToken.objects.filter(pk=batch.upload_token_id, revoked_at__isnull=False).exists():
+        return False
+    batch.status, batch.error = ImportBatch.Status.FAILED, REVOKED
+    batch.finished_at = timezone.now()
+    batch.save(update_fields=["status", "error", "finished_at"])
+    return True
 
 
 def reparse_identical(batch: ImportBatch, raw: RawFile) -> bool:
@@ -177,6 +242,10 @@ def process_upload(upload_id: str, owner_id: int) -> ImportBatch:
     with rls_context(owner_id):
         session = UploadSession.objects.get(pk=upload_id)
         batch = session.import_batch
+        if _revoked_before_start(batch):
+            # Never archived: the part file goes (rule 12 covers raw files, not these bytes).
+            part_path(session).unlink(missing_ok=True)
+            return batch
         batch.status, batch.started_at = ImportBatch.Status.PROCESSING, timezone.now()
         batch.save(update_fields=["status", "started_at"])
     if batch.raw_file_id is None:  # not yet archived (a retried job skips straight to import)

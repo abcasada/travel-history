@@ -160,9 +160,16 @@ UPLOAD_ENDPOINTS = re.compile(
 )
 
 
-def test_the_token_opens_nothing_but_the_upload_endpoints(family):
+# The import uploads and the batches they make (D-430): 403 for a token without `imports`;
+# tests/test_companion_imports.py covers them with it.
+IMPORT_ENDPOINTS = re.compile(r"/api/v1/(uploads(/[^/]+(/complete|/chunks/[^/]+)?)?|imports/[^/]+)")
+
+
+@pytest.mark.parametrize("imports", [False, True], ids=["photos", "with_imports"])
+def test_the_token_opens_nothing_but_the_upload_endpoints(family, imports):
     alice, _bob, _carol, _trip = family
-    _token, secret = upload_token(alice)
+    scopes = ["photos", "trips_read"] + (["imports"] if imports else [])
+    _token, secret = upload_token(alice, scopes=scopes)
     phone = companion(secret)
     paths = sorted(
         {
@@ -179,8 +186,14 @@ def test_the_token_opens_nothing_but_the_upload_endpoints(family):
     for path in paths:
         if UPLOAD_ENDPOINTS.fullmatch(path):
             continue
+        import_endpoint = IMPORT_ENDPOINTS.fullmatch(path) is not None
+        if import_endpoint and imports:
+            continue
         for method in ("GET", "POST", "PUT", "PATCH", "DELETE"):
             response = phone.generic(method, path, "{}", content_type="application/json")
+            if import_endpoint and response.status_code == 403:
+                assert b"no imports scope" in response.content, (method, path)
+                continue
             # 405: no such method on that path (decided before anyone is asked who they are);
             # 403 only from Django's CSRF check on the non-API docs view.
             refused = response.status_code in (401, 405) or (

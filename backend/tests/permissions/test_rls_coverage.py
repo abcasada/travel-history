@@ -115,6 +115,9 @@ UPLOAD_TOKEN_OPEN = {
     "accounts_uploadtoken",
     "media_photoupload",
     "media_media",
+    # Its own import uploads and their batches, with the `imports` scope (history 0017, D-430).
+    "history_uploadsession",
+    "history_importbatch",
 }
 
 

@@ -1,7 +1,8 @@
 """The companion app's upload tokens (work-order item 32b, D-290; matrix §6.3 "Upload tokens").
 
     GET  /api/v1/upload-tokens               own tokens (never the token itself)
-    POST /api/v1/upload-tokens               new token: shown once, with a pairing link and QR
+    POST /api/v1/upload-tokens               new token: shown once, with a pairing link and QR;
+                                             `imports: true` adds Timeline uploads (D-430)
     POST /api/v1/upload-tokens/{id}/revoke   final; the companion gets 401 from then on, and its
                                              uploads still on their way stop
 
@@ -24,11 +25,12 @@ from ninja.errors import HttpError
 from pydantic import StringConstraints
 
 from travel.core import policy
+from travel.history import uploads as history_uploads
 from travel.media import uploads
 from travel.tracking.setup import qr_data_uri
 
 from . import upload_tokens
-from .models import UploadToken
+from .models import UploadToken, default_upload_scopes
 
 router = Router(tags=["upload-tokens"])
 
@@ -40,7 +42,8 @@ PAIR_LINK = "com.adamcasada.travel:/pair"
 class UploadTokenOut(Schema):
     id: int
     name: str
-    scopes: list[str]  # photos; trips_read (the companion's trip picker, D-390)
+    # photos; trips_read (the companion's trip picker, D-390); imports (Timeline uploads, D-430)
+    scopes: list[str]
     token_prefix: str
     created_at: dt.datetime
     last_used_at: dt.datetime | None
@@ -49,6 +52,9 @@ class UploadTokenOut(Schema):
 
 class UploadTokenIn(Schema):
     name: Name
+    # Also Timeline and GPX uploads (scope `imports`, D-430): the account's whole location
+    # history, so never by default.
+    imports: bool = False
 
 
 class UploadTokenCreatedOut(Schema):
@@ -82,9 +88,15 @@ def create_upload_token(request, payload: UploadTokenIn):
     if live >= settings.UPLOAD_TOKEN_MAX_PER_USER:
         raise HttpError(409, "too many active upload tokens; revoke one you no longer use")
     new = upload_tokens.generate()
+    scopes = default_upload_scopes()
+    if payload.imports:
+        if not policy.can_import(user):
+            raise HttpError(403, "your role cannot import data")
+        scopes.append(UploadToken.Scope.IMPORTS)
     device = UploadToken.objects.create(
         user=user,
         name=payload.name,
+        scopes=scopes,
         token_prefix=new.display_prefix,
         token_hash=new.token_hash,
     )
@@ -117,4 +129,5 @@ def revoke_upload_token(request, token_id: int):
         device.revoked_at = timezone.now()
         device.save(update_fields=["revoked_at"])
     uploads.stop_token_uploads(device)
+    history_uploads.stop_token_imports(device)
     return device

@@ -394,10 +394,12 @@ def _revoke_devices(account_id: int, upload_ids: list[int], execute: bool) -> No
     if execute and upload_ids:
 
         def stop_uploads():
+            from travel.history.uploads import stop_token_imports
             from travel.media.uploads import stop_token_uploads
 
             for token in UploadToken.objects.filter(pk__in=upload_ids):
                 stop_token_uploads(token)
+                stop_token_imports(token)
 
         transaction.on_commit(stop_uploads)
 

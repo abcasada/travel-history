@@ -181,11 +181,15 @@ class UploadToken(models.Model):
         # The companion's trip picker: id, title and dates of the trips the account may add
         # photos to (item 44b, D-390; trips migration 0016's `trips_companiontrip` view).
         TRIPS_READ = "trips_read", "Trip list for the picker"
+        # Timeline and GPX uploads from the phone (item 44c, D-430): the account's whole location
+        # history, so only when asked for at pairing (history migration 0017).
+        IMPORTS = "imports", "Location history uploads"
 
     user = models.ForeignKey(User, on_delete=models.DB_CASCADE, related_name="upload_tokens")
     name = models.CharField(max_length=100)
     # What the token may do, fixed when it is made (a widening is a new pairing, D-390). Every
-    # token can upload photos; new ones also read the trip list.
+    # token can upload photos; new ones also read the trip list; `imports` only when the
+    # account holder ticks it at pairing (D-430).
     scopes = ArrayField(
         models.CharField(max_length=16, choices=Scope.choices), default=default_upload_scopes
     )
@@ -203,13 +207,16 @@ class UploadToken(models.Model):
             ),
             models.CheckConstraint(
                 condition=models.Q(scopes__contains=["photos"])
-                & models.Q(scopes__contained_by=["photos", "trips_read"]),
+                & models.Q(scopes__contained_by=["photos", "trips_read", "imports"]),
                 name="uploadtoken_scopes_known",
             ),
         ]
 
     def __str__(self) -> str:
         return f"{self.name} ({self.token_prefix}…)"
+
+    def has_scope(self, scope: str) -> bool:
+        return scope in self.scopes
 
 
 class AccessRequest(models.Model):

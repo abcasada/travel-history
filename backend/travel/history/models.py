@@ -77,6 +77,15 @@ class ImportBatch(models.Model):
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.QUEUED)
     summary = models.JSONField(default=dict, blank=True)
     error = models.TextField(blank=True)
+    # The companion's upload token whose upload made it (item 44c, D-430), else empty. The
+    # token's own context reads only these batches (history migration 0017).
+    upload_token = models.ForeignKey(
+        "accounts.UploadToken",
+        null=True,
+        blank=True,
+        on_delete=models.DO_NOTHING,
+        related_name="+",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     started_at = models.DateTimeField(null=True, blank=True)
     finished_at = models.DateTimeField(null=True, blank=True)
@@ -112,8 +121,25 @@ class UploadSession(models.Model):
     import_batch = models.ForeignKey(
         ImportBatch, null=True, blank=True, on_delete=models.DB_SET_NULL, related_name="+"
     )
+    # The companion's upload token that started it (item 44c, D-430; `uploaded_via` is then
+    # `companion`); tokens are never deleted (revoked instead).
+    upload_token = models.ForeignKey(
+        "accounts.UploadToken",
+        null=True,
+        blank=True,
+        on_delete=models.DO_NOTHING,
+        related_name="+",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(upload_token__isnull=True) | Q(uploaded_via="companion"),
+                name="uploadsession_token_is_companion",
+            )
+        ]
 
     def __str__(self) -> str:
         return f"upload {self.filename} ({self.received_bytes}/{self.total_size})"

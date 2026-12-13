@@ -15,9 +15,9 @@ function when(value: string | null) {
   return value ? new Date(value).toLocaleString() : "never";
 }
 
-/** Upload devices (D-290, D-390): the companion app on a phone sends photos to trips with a
- * token of its own, shown once, that also lists those trips for its picker
- * (docs/companion-upload.md). */
+/** Upload devices (D-290, D-390, D-430): the companion app on a phone sends photos to trips with
+ * a token of its own, shown once, that also lists those trips for its picker, and, only if asked
+ * for at pairing, uploads Google Timeline exports (docs/companion-upload.md). */
 export function UploadDevicesPage() {
   const me = useMe();
   const queryClient = useQueryClient();
@@ -34,9 +34,10 @@ export function UploadDevicesPage() {
         <p className="text-sm text-slate-600">
           The companion app on your phone sends photos to your trips with a token of its own. The
           token can upload photos to trips you can add photos to, check on those uploads, and list
-          those trips by name and dates for the app's trip picker. It can't read anything else about
-          your trips, nor your photos or history. Revoking it stops the device at once, uploads in
-          progress included.
+          those trips by name and dates for the app's trip picker. If you allow it when adding the
+          device, it can also upload Timeline exports into your location history and see how those
+          imports went. It can't read anything else about your trips, nor your photos or history.
+          Revoking it stops the device at once, uploads in progress included.
         </p>
       </div>
 
@@ -79,11 +80,12 @@ export function UploadDevicesPage() {
 
 function CreateForm({ onCreated }: { onCreated: (result: UploadTokenCreatedOut) => void }) {
   const [name, setName] = useState("");
+  const [imports, setImports] = useState(false);
   useUnsavedInput(name.trim() !== "");
   const create = useCreateUploadToken({ mutation: { onSuccess: onCreated } });
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    create.mutate({ data: { name: name.trim() } });
+    create.mutate({ data: { name: name.trim(), imports } });
   };
   return (
     <form onSubmit={submit} className="space-y-2 rounded border p-3">
@@ -98,6 +100,18 @@ function CreateForm({ onCreated }: { onCreated: (result: UploadTokenCreatedOut) 
           placeholder="e.g. My phone"
           onChange={(e) => setName(e.target.value)}
         />
+      </label>
+      <label className="flex items-start gap-2 text-sm">
+        <input
+          type="checkbox"
+          className="mt-1"
+          checked={imports}
+          onChange={(e) => setImports(e.target.checked)}
+        />
+        <span>
+          Also allow Timeline uploads from this device. It adds whole Google Timeline exports to
+          your location history, so leave it off unless you export Timeline on this phone.
+        </span>
       </label>
       {create.isError && <p className="text-sm text-red-700">Couldn't create the token.</p>}
       <button
@@ -194,10 +208,11 @@ function DeviceRow({
   );
 }
 
-/** What the device may do (D-390). A pairing made before the trip list keeps photos only: the
- * scope is widened by adding the device again, never in place. */
+/** What the device may do (D-390, D-430). A pairing made before the trip list keeps photos
+ * only: a scope is widened by adding the device again, never in place. */
 export function scopeSentence(scopes: string[]): string {
-  return scopes.includes("trips_read")
+  const base = scopes.includes("trips_read")
     ? "Can upload photos and list the trips you can add photos to"
     : "Can upload photos only; add the device again for the trip list in the app";
+  return scopes.includes("imports") ? `${base}; can upload Timeline exports` : base;
 }

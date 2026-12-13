@@ -1,5 +1,10 @@
 """Upload and import endpoints (PLAN.md §17). The same API serves the browser (session + CSRF)
-and the Android companion (bearer token)."""
+and the Android companion (bearer token).
+
+The upload endpoints and `GET /imports/{id}` also take the companion's upload token when it was
+given the `imports` scope at pairing (item 44c, D-430; docs/companion-upload.md): Timeline and
+GPX files only, its own uploads and their batches only. Every other endpoint refuses the token.
+"""
 
 import datetime as dt
 import gzip
@@ -12,6 +17,7 @@ from ninja import Field, Query, Router, Schema, Status
 from ninja.errors import HttpError
 
 from travel.core import policy
+from travel.core.api_auth import IMPORT_AUTH
 
 from . import coverage, home_api, tiles, trip_comparison, uploads
 from .models import CoverageReport, ImportBatch, PointSource, RawFile, UploadSession
@@ -50,30 +56,53 @@ class ImportBatchOut(Schema):
     created_at: dt.datetime
     finished_at: dt.datetime | None
 
+    # The upload token reads no raw file (history 0017): select_related then finds none.
     @staticmethod
     def resolve_original_name(obj: ImportBatch) -> str | None:
-        return obj.raw_file.original_name if obj.raw_file_id else None
+        raw = obj.raw_file if obj.raw_file_id else None
+        return raw.original_name if raw else None
 
     @staticmethod
     def resolve_size_bytes(obj: ImportBatch) -> int | None:
-        return obj.raw_file.size_bytes if obj.raw_file_id else None
+        raw = obj.raw_file if obj.raw_file_id else None
+        return raw.size_bytes if raw else None
+
+
+def _token(request):
+    return getattr(request, "upload_token", None)
 
 
 def _session(request, upload_id: uuid.UUID) -> UploadSession:
-    return get_object_or_404(UploadSession, pk=upload_id, owner=request.user)
+    sessions = UploadSession.objects.filter(owner=request.user)
+    if _token(request) is not None:
+        sessions = sessions.filter(upload_token=_token(request))  # its own only (RLS agrees)
+    return get_object_or_404(sessions, pk=upload_id)
+
+
+def _sender_session(request, upload_id: uuid.UUID) -> UploadSession:
+    """An upload that only whoever started it sends to and completes: the companion's token its
+    own, the browser (or an OIDC bearer) the rest. Row-level security refuses anyone else's
+    completion (history 0017); this says so with a 409 first."""
+    session = _session(request, upload_id)
+    token = _token(request)
+    if session.upload_token_id != (token.pk if token is not None else None):
+        raise HttpError(409, "this upload is sent by the companion device that started it")
+    return session
 
 
 def _raise(error: uploads.UploadError):
     raise HttpError(error.status, error.message)
 
 
-@router.post("/uploads", response={201: UploadOut}, operation_id="createUpload")
+@router.post("/uploads", response={201: UploadOut}, operation_id="createUpload", auth=IMPORT_AUTH)
 def create_upload(request, payload: UploadIn):
+    """Start an import upload. The companion's upload token (scope `imports`) may send only
+    `google_timeline` and `gpx` (422 otherwise)."""
     if not policy.can_import(request.user):
         raise HttpError(403, "your role cannot import data")
     via = (
         RawFile.UploadedVia.COMPANION
-        if getattr(request, "via_bearer", False)
+        if getattr(request, "via_bearer", False) or _token(request) is not None
         else RawFile.UploadedVia.WEB
     )
     try:
@@ -84,21 +113,27 @@ def create_upload(request, payload: UploadIn):
             kind=payload.kind,
             content_type=payload.content_type,
             uploaded_via=via,
+            upload_token=_token(request),
         )
     except uploads.UploadError as error:
         _raise(error)
     return Status(201, session)
 
 
-@router.get("/uploads/{upload_id}", response=UploadOut, operation_id="getUpload")
+@router.get("/uploads/{upload_id}", response=UploadOut, operation_id="getUpload", auth=IMPORT_AUTH)
 def get_upload(request, upload_id: uuid.UUID):
     return _session(request, upload_id)
 
 
-@router.put("/uploads/{upload_id}/chunks/{index}", response=UploadOut, operation_id="putChunk")
+@router.put(
+    "/uploads/{upload_id}/chunks/{index}",
+    response=UploadOut,
+    operation_id="putChunk",
+    auth=IMPORT_AUTH,
+)
 def put_chunk(request, upload_id: uuid.UUID, index: int):
     """Body: the raw chunk bytes (application/octet-stream); header X-Chunk-SHA256."""
-    session = _session(request, upload_id)
+    session = _sender_session(request, upload_id)
     sha256 = request.headers.get("X-Chunk-SHA256", "")
     if len(sha256) != 64:
         raise HttpError(422, "X-Chunk-SHA256 header required")
@@ -113,17 +148,22 @@ def put_chunk(request, upload_id: uuid.UUID, index: int):
 
 
 @router.post(
-    "/uploads/{upload_id}/complete", response={202: ImportBatchOut}, operation_id="completeUpload"
+    "/uploads/{upload_id}/complete",
+    response={202: ImportBatchOut},
+    operation_id="completeUpload",
+    auth=IMPORT_AUTH,
 )
 def complete_upload(request, upload_id: uuid.UUID):
     try:
-        batch = uploads.complete(_session(request, upload_id))
+        batch = uploads.complete(_sender_session(request, upload_id))
     except uploads.UploadError as error:
         _raise(error)
     return Status(202, batch)
 
 
-@router.delete("/uploads/{upload_id}", response={204: None}, operation_id="abortUpload")
+@router.delete(
+    "/uploads/{upload_id}", response={204: None}, operation_id="abortUpload", auth=IMPORT_AUTH
+)
 def abort_upload(request, upload_id: uuid.UUID):
     session = _session(request, upload_id)
     if session.status == UploadSession.Status.OPEN:
@@ -140,11 +180,16 @@ def list_imports(request):
     )
 
 
-@router.get("/imports/{batch_id}", response=ImportBatchOut, operation_id="getImport")
+@router.get(
+    "/imports/{batch_id}", response=ImportBatchOut, operation_id="getImport", auth=IMPORT_AUTH
+)
 def get_import(request, batch_id: int):
-    return get_object_or_404(
-        ImportBatch.objects.select_related("raw_file"), pk=batch_id, owner=request.user
-    )
+    """One import. The companion's upload token reads only the batches its own uploads made,
+    without the raw file's name and size (it sent the file itself)."""
+    batches = ImportBatch.objects.select_related("raw_file").filter(owner=request.user)
+    if _token(request) is not None:
+        batches = batches.filter(upload_token=_token(request))
+    return get_object_or_404(batches, pk=batch_id)
 
 
 # --- Raw-history map (milestone 2.3, PLAN.md §14) -------------------------------------------
