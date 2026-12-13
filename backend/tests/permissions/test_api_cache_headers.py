@@ -13,7 +13,8 @@ NO_STORE = "private, no-store"
 
 
 def test_a_new_upload_token_is_not_stored(scenario, client):
-    response = call(as_actor(client, scenario, "bob"), "POST", f"{API}/upload-tokens", {"name": "P"})
+    bob = as_actor(client, scenario, "bob")
+    response = call(bob, "POST", f"{API}/upload-tokens", {"name": "P"})
     assert response.status_code == 201
     assert response["Cache-Control"] == NO_STORE
 

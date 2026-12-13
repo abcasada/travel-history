@@ -1,6 +1,7 @@
 """Fake routing providers for tests (work-order item 25). `fake(answers)` replaces
-`requests.get/post` (and Valhalla's session) in travel.routing.providers with a recorder that answers with synthetic
-payloads and remembers exactly what would have left the server (rule 13)."""
+`requests.get/post` (and Valhalla's session) in travel.routing.providers with a recorder that
+answers with synthetic payloads and remembers exactly what would have left the server (rule
+13)."""
 
 import json
 

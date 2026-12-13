@@ -85,8 +85,8 @@ export function MapMatchButton({
       )}
       {can_request && !queued && !matched && gps_line_from_other && (
         <span className="text-slate-600">
-          This line came from someone else's location history, so it isn't matched
-          to roads automatically; Match to roads uses yours.
+          This line came from someone else's location history, so it isn't matched to roads
+          automatically; Match to roads uses yours.
         </span>
       )}
       {can_request && !queued && !matched && (

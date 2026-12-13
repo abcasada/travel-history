@@ -38,7 +38,9 @@ function trip(legOver = {}) {
   };
 }
 
-const state = (body: Omit<MapMatchStateOut, "gps_line_from_other"> & Partial<MapMatchStateOut>) => ({
+const state = (
+  body: Omit<MapMatchStateOut, "gps_line_from_other"> & Partial<MapMatchStateOut>,
+) => ({
   path: MATCH,
   body: { gps_line_from_other: false, ...body },
 });
@@ -107,9 +109,7 @@ test("a GPS line from someone else's history says why it isn't matched automatic
     trip(),
     state({ can_request: true, latest: null, gps_line_from_other: true }),
   ]);
-  expect(
-    await screen.findByText(/came from someone else's location history/),
-  ).toBeInTheDocument();
+  expect(await screen.findByText(/came from someone else's location history/)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: /to roads/ })).toBeInTheDocument();
 });
 
