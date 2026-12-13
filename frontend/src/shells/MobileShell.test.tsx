@@ -93,6 +93,7 @@ test("the Me page holds the account menu: pages, layout, install and sign-out", 
     "People",
     "Flights",
     "Homes",
+    "Transfers",
     "Location trackers",
     "Upload devices",
     "About and data sources",
@@ -125,7 +126,13 @@ test("viewers' Me page lists only the read-only pages", async () => {
     within(account)
       .getAllByRole("link")
       .map((l) => l.textContent),
-  ).toEqual(["Statistics", "Location trackers", "Upload devices", "About and data sources"]);
+  ).toEqual([
+    "Statistics",
+    "Transfers",
+    "Location trackers",
+    "Upload devices",
+    "About and data sources",
+  ]);
 });
 
 test("the map is large on the map home, smaller on a trip, hidden on account pages", async () => {

@@ -192,9 +192,8 @@ test("a vehicle you can't see, and a merged one, which opens the vehicle it beca
   );
 });
 
-test("changing owners: checks the history, warns about a handover, saves it whole", async () => {
+test("changing owners: checks the history and refuses a handover to an account (D-360)", async () => {
   const user = userEvent.setup();
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
   const { fetchMock } = renderAt(
     "/vehicles/5",
     [
@@ -212,36 +211,12 @@ test("changing owners: checks the history, warns about a handover, saves it whol
   await user.click(within(editor).getByRole("button", { name: "Save owners" }));
   expect(within(editor).getByText("Choose who owned it.")).toBeInTheDocument();
   await user.selectOptions(await within(editor).findByLabelText("Owner 3"), "Synthetic Spouse");
-  expect(within(editor).getByText(/Synthetic Spouse has an account/)).toBeInTheDocument();
-  await user.click(within(editor).getByRole("button", { name: "Save owners" }));
-  expect(confirm).toHaveBeenCalled();
-  await waitFor(() =>
-    expect(lastBody(fetchMock, "PUT", "/api/v1/vehicles/5/ownership")).toEqual({
-      periods: [
-        {
-          owner_person_id: null,
-          outside_owner_name: "Synthetic Motors",
-          outside_owner_kind: "dealer",
-          valid_from: null,
-          valid_to: "2020-01-01",
-        },
-        {
-          owner_person_id: 3,
-          outside_owner_name: "",
-          outside_owner_kind: null,
-          valid_from: "2020-01-01",
-          valid_to: "2022-06-01",
-        },
-        {
-          owner_person_id: 8,
-          outside_owner_name: "",
-          outside_owner_kind: null,
-          valid_from: "2022-06-01",
-          valid_to: null,
-        },
-      ],
-    }),
+  expect(within(editor).getByText(/Synthetic Spouse has an account/)).toHaveTextContent(
+    "accepting an offer",
   );
+  await user.click(within(editor).getByRole("button", { name: "Save owners" }));
+  // Nothing is sent: they become today's owner by accepting an offer (Offer… on the page).
+  expect(lastBody(fetchMock, "PUT", "/api/v1/vehicles/5/ownership")).toBeUndefined();
 });
 
 test("merging a duplicate into this vehicle", async () => {
