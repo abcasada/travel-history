@@ -323,3 +323,43 @@ def test_e2e_cleanup_removes_the_request_access_steps_requests(tmp_path, setting
     assert list(AccessRequest.objects.values_list("pk", flat=True)) == [real.pk]
     assert list(AuditLog.objects.values_list("object_id", flat=True)) == [str(real.pk)]
     assert "accounts_accessrequest 1" in out.getvalue()
+
+
+def test_e2e_cleanup_removes_the_transfer_steps_answered_offers(tmp_path, settings):
+    """The smoke test's transfer step (item 35) deletes its accepted "E2E transfer …" trip; the
+    answered offer and its audit row go too. A real offer, or one whose trip still exists, stays."""
+    from django.utils import timezone
+
+    from tests.factories import TripFactory
+    from travel.accounts.models import AuditLog
+    from travel.trips.models import TransferOffer
+
+    settings.BULK_DIR = tmp_path
+    member, admin = _user("dev-member@example.test"), _user("dev-admin@example.test")
+    kept_trip = TripFactory(owner=admin, title="E2E transfer kept")
+
+    def offer(title, object_id):
+        made = TransferOffer.objects.create(
+            from_user=member,
+            to_user=admin,
+            kind="trip",
+            object_id=object_id,
+            status="accepted",
+            batch="00000000-0000-0000-0000-000000000005",
+            summary={"title": title},
+            expires_at=timezone.now(),
+        )
+        AuditLog.objects.create(
+            actor=admin, action="transfer_accept", object_type="transfer_offer",
+            object_id=str(made.pk),
+        )  # fmt: skip
+        return made
+
+    gone = offer("E2E transfer 1", 999_999_001)
+    real = offer("Synthetic real trip", 999_999_002)
+    alive = offer("E2E transfer kept", kept_trip.pk)
+    out = io.StringIO()
+    call_command("e2e_cleanup", "0" * 64, stdout=out)
+    assert set(TransferOffer.objects.values_list("pk", flat=True)) == {real.pk, alive.pk}
+    assert str(gone.pk) not in set(AuditLog.objects.values_list("object_id", flat=True))
+    assert "trips_transferoffer 1" in out.getvalue()

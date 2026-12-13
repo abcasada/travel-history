@@ -830,6 +830,7 @@ const shared = await adminApi("POST", "/api/v1/trips", {
 const absent = async (locator, what) => {
   if (await locator.count()) throw new Error(`${what} was offered to a participant`);
 };
+let transferred = null;
 try {
   await adminApi("POST", `/api/v1/trips/${shared.id}/participants`, { person_id: memberMe.person_id });
   await adminApi("POST", `/api/v1/trips/${shared.id}/legs`, {
@@ -871,8 +872,40 @@ try {
   await absent(a.getByRole("button", { name: /^Edit note by Dev Member/ }), "Edit on dev-member's note (to the owner)");
   await absent(a.getByRole("button", { name: /^(Edit|Delete) Drive E2E Member Start/ }), "dev-member's leg (to the owner)");
   await a.screenshot({ path: "out/owner-sees-contributions.png" });
+  // Transfers (item 35, D-360): dev-member offers a SYNTHETIC trip of their own to dev-admin on
+  // its page; dev-admin accepts it on Transfers and owns it (the trip is deleted below).
+  transferred = await api("POST", "/api/v1/trips", {
+    title: `E2E transfer ${Date.now()}`,
+    start_date: "1998-03-01",
+    end_date: "1998-03-02",
+    visibility: "private",
+  });
+  const adminMe = await adminApi("GET", "/api/v1/me");
+  await page.goto(`${base}/app/trips/${transferred.id}`);
+  await page.getByRole("heading", { name: transferred.title }).waitFor({ timeout: 20000 });
+  await page.getByRole("button", { name: "Offer…" }).click();
+  const offerForm = page.getByRole("form", { name: "Offer to someone" });
+  await offerForm.getByLabel("Who").selectOption({ label: adminMe.display_name || `Account ${adminMe.id}` });
+  await offerForm.getByRole("button", { name: "Offer", exact: true }).click();
+  await page.getByText(/Nothing changes until they/).waitFor();
+  await a.goto(`${base}/app/transfers`);
+  const incoming = a.getByRole("region", { name: "Offer" }).filter({ hasText: transferred.title });
+  await incoming.waitFor({ timeout: 20000 });
+  await a.screenshot({ path: "out/transfer-offer.png" });
+  await incoming.getByRole("button", { name: "Accept", exact: true }).click();
+  await a.getByRole("link", { name: transferred.title }).waitFor({ timeout: 20000 });
+  const moved = await adminApi("GET", `/api/v1/trips/${transferred.id}`);
+  if (moved.owner.id !== adminMe.id || !moved.is_owner) throw new Error("the transfer didn't change the owner");
+  const before = await page.request.fetch(`${base}/api/v1/trips/${transferred.id}`);
+  if (before.status() !== 404) throw new Error(`the old owner still sees the private trip (${before.status()})`);
 } finally {
   await adminApi("DELETE", `/api/v1/trips/${shared.id}`).catch((e) => log.push(String(e)));
+  if (transferred) {
+    // Whoever owns it now deletes it (dev-admin after the accept; dev-member if it failed).
+    await adminApi("DELETE", `/api/v1/trips/${transferred.id}`).catch(() =>
+      api("DELETE", `/api/v1/trips/${transferred.id}`).catch((e) => log.push(String(e))),
+    );
+  }
   await adminContext.close();
 }
 // Duplicates (item 34, D-320): two overlapping SYNTHETIC trips of dev-member's. The later one's

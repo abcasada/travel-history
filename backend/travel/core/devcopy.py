@@ -454,7 +454,8 @@ def _is_referenced(cursor, fks: list[ForeignKey], table: str, pk: int) -> bool:
 def remove_e2e_leftovers(raw_dir: Path) -> E2eCleanupReport:
     """What `./dev e2e` leaves in a live database (F-11): persons named "E2E …", its tags, its
     unused places, its revoked tracker tokens with their points, the SYNTHETIC trip-sheet
-    batches with their parsed tabs and key links, and the request-access step's requests
+    batches with their parsed tabs and key links, the transfer step's answered offers of its
+    deleted "E2E transfer …" trips (with their audit rows), and the request-access step's requests
     (`e2e-request-…@example.test`) with their audit rows. By name and marker
     only, in every account (the e2e signs in as dev-member). Raw files stay (rule 12): a later
     run reuses the archived one (D-100), and the dev copy prunes it."""
@@ -496,6 +497,25 @@ def remove_e2e_leftovers(raw_dir: Path) -> E2eCleanupReport:
             if ids:
                 count = delete_rows(cursor, fks, table, "id", ids, report.nulled)
                 report.removed[table] = report.removed.get(table, 0) + count
+        # The transfer step (item 35) offers an "E2E transfer …" trip and deletes it once
+        # accepted; the answered offer and its audit row stay unless removed here. Offers of
+        # trips that still exist (a crashed run's) stay with their trip.
+        cursor.execute(
+            "SELECT id FROM trips_transferoffer WHERE kind = 'trip' AND status <> 'pending' "
+            "AND summary->>'title' ILIKE 'E2E %%' "
+            "AND NOT EXISTS (SELECT 1 FROM trips_trip t WHERE t.id = object_id)"
+        )
+        offers = [row[0] for row in cursor.fetchall()]
+        if offers:
+            cursor.execute(
+                "DELETE FROM accounts_auditlog WHERE action = 'transfer_accept' "
+                "AND object_type = 'transfer_offer' AND object_id = ANY(%s)",
+                [[str(o) for o in offers]],
+            )
+            if cursor.rowcount:
+                report.removed["accounts_auditlog (transfers)"] = cursor.rowcount
+            cursor.execute("DELETE FROM trips_transferoffer WHERE id = ANY(%s)", [offers])
+            report.removed["trips_transferoffer"] = cursor.rowcount
         cursor.execute(
             "SELECT id FROM accounts_accessrequest WHERE email ILIKE %s",
             [E2E_ACCESS_REQUEST_EMAIL],
