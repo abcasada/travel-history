@@ -12,8 +12,9 @@ production's, then runs these functions there through `manage.py dev_copy` (owne
   spreadsheet, a title starting with it; such raw files no batch uses; the e2e smoke test's
   leftovers: trips, places, tokens and persons named "E2E …", its tags) too, the credentials
   and addresses made in development (`DEV_MADE`: upload tokens, push subscriptions, open
-  invites, the allowlist, access requests; delta review M-3), and the operational tables (sessions, the job queue, rate-limit counters, the routing cache) are
-  emptied. One transaction; a dry run rolls back.
+  invites, the allowlist, access requests; delta review M-3), and the operational tables
+  (sessions, the job queue, rate-limit counters, the routing cache) are emptied. One
+  transaction; a dry run rolls back.
 - `remove_e2e_leftovers` (`e2e_cleanup`, the live dev and lane databases): the same e2e rows and
   SYNTHETIC trip-sheet batches, by name and marker only, never a raw file.
 
@@ -399,9 +400,7 @@ def prune(keep_email: str, raw_dir: Path, *, execute: bool) -> PruneReport:
                     + (f" WHERE {condition}" if condition else "")
                 )
                 ids = [row[0] for row in cursor.fetchall()]
-                report.dev_made[table] = delete_rows(
-                    cursor, fks, table, "id", ids, report.nulled
-                )
+                report.dev_made[table] = delete_rows(cursor, fks, table, "id", ids, report.nulled)
             # 4. Operational tables.
             for table in OPERATIONAL_TABLES:
                 cursor.execute(f"SELECT count(*) FROM {_q(table)}")  # noqa: S608

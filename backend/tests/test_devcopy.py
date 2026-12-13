@@ -125,7 +125,11 @@ def test_prune_drops_credentials_and_addresses_made_in_dev(world):
     )
     trip = Trip.objects.get(title="Synthetic real trip")
     upload = PhotoUpload.objects.create(
-        owner=keep, trip=trip, total_size=10, chunk_size=10, origin="upload_token",
+        owner=keep,
+        trip=trip,
+        total_size=10,
+        chunk_size=10,
+        origin="upload_token",
         upload_token=token,
     )
     PushSubscription.objects.create(
@@ -136,7 +140,9 @@ def test_prune_drops_credentials_and_addresses_made_in_dev(world):
         token_hash="d" * 64, name="Synthetic Used", created_by=keep, expires_at=soon,
         used_at=timezone.now(),
     )  # fmt: skip
-    Invite.objects.create(token_hash="e" * 64, name="Synthetic Open", created_by=keep, expires_at=soon)
+    Invite.objects.create(
+        token_hash="e" * 64, name="Synthetic Open", created_by=keep, expires_at=soon
+    )
     AllowlistEntry.objects.create(email="synthetic-cousin@example.test", created_by=keep)
     AccessRequest.objects.create(name="Synthetic", email="req@example.test", relationship="x")
     dry = devcopy.prune("dev-admin@example.test", world["raw_dir"], execute=False)

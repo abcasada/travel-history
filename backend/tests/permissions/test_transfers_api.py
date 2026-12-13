@@ -732,7 +732,10 @@ def test_a_direct_future_period_write_cant_hand_a_vehicle_over(scenario):
     ]
 
     def replace():
-        _sql("SELECT app.replace_vehicle_ownership(%s, %s::jsonb)", [f.vehicle.pk, json.dumps(periods)])
+        _sql(
+            "SELECT app.replace_vehicle_ownership(%s, %s::jsonb)",
+            [f.vehicle.pk, json.dumps(periods)],
+        )
         return True
 
     assert _rolled_back(replace) is False
