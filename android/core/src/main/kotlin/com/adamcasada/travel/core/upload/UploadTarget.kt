@@ -90,7 +90,7 @@ class ImportTarget(private val api: UploadApi, private val kind: String) : Uploa
                 // Complete but no batch named: the server still has to make it.
                 else -> UploadState.PROCESSING
             },
-            error = batch?.let(::errorOf).orEmpty(),
+            error = batch?.let { errorOf(it) }.orEmpty(),
             mediaId = batch?.id ?: importBatchId,
         )
 

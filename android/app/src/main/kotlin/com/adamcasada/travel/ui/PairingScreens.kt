@@ -80,7 +80,7 @@ fun PairingApp(
         when {
             state.loading -> CircularProgressIndicator()
             paired != null -> {
-                PairedContent(paired.server, paired.host, paired.tokenPrefix, state.check, actions, uploads, uploadActions)
+                PairedContent(paired.host, paired.tokenPrefix, state.check, actions, uploads, uploadActions)
                 TimelineSection(timeline, timelineActions)
                 PairedFooter(paired.server, actions)
             }
@@ -168,7 +168,6 @@ private fun NotPairedContent(error: Reason?, actions: PairingActions) {
 
 @Composable
 private fun PairedContent(
-    server: String,
     host: String,
     tokenPrefix: String,
     check: PairingCheck,

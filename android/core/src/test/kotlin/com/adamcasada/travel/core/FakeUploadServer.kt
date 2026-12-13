@@ -220,11 +220,14 @@ class FakeUploadServer(
         return state(200, upload)
     }
 
+    /** A chunk's answer: the photo upload's or the import upload's record. */
+    private fun answer(upload: Upload) = if (upload.importKind != null) importState(200, upload) else state(200, upload)
+
     private fun chunk(upload: Upload, index: Int, request: RecordedRequest): MockResponse {
         val bytes = request.body?.toByteArray() ?: ByteArray(0)
         val sha = request.headers["X-Chunk-SHA256"] ?: return json(422, """{"detail":"missing X-Chunk-SHA256"}""")
         if (upload.status != "open") return json(409, """{"detail":"upload is not open"}""")
-        if (index == upload.nextIndex - 1 && sha == upload.lastSha) return state(200, upload)
+        if (index == upload.nextIndex - 1 && sha == upload.lastSha) return answer(upload)
         if (index != upload.nextIndex) return json(409, """{"detail":"expected chunk ${upload.nextIndex}"}""")
         if (sha != sha256(bytes)) return json(422, """{"detail":"checksum mismatch"}""")
         val remaining = upload.total - upload.data.size()
@@ -233,7 +236,7 @@ class FakeUploadServer(
         upload.data.write(bytes)
         upload.nextIndex++
         upload.lastSha = sha
-        return state(200, upload)
+        return answer(upload)
     }
 
     private fun complete(upload: Upload): MockResponse {
