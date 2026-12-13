@@ -11,7 +11,9 @@ role through `./dev prod manage` (or `./dev manage`). Never reachable from the a
 - `deactivate_account` (F-3, D-108): ends someone's access now, not at the next provider check:
   the account is deactivated (it then reads nothing, D-53, and its tracker tokens stop working)
   and every session it has is deleted. `--reactivate` undoes it; `--sign-out` only deletes the
-  sessions (a lost phone of someone who keeps their access).
+  sessions (a lost phone of someone who keeps their access). It lists the account's live device
+  credentials (tracker tokens, companion upload tokens, push subscriptions), and
+  `--revoke-devices` revokes the tokens (final) and deletes the subscriptions (M-4, D-410).
 
 Both pick accounts and persons by id only, check everything first, refuse anything outside
 their one case (`Refused`, nothing changed), run in one transaction, append to the audit log
@@ -29,12 +31,13 @@ from django.conf import settings
 from django.contrib.auth import SESSION_KEY
 from django.contrib.sessions.models import Session
 from django.db import connection, transaction
+from django.utils import timezone
 
 from travel.core.devcopy import foreign_keys
 from travel.trips.models import Purpose
 
 from . import oidc, provisioning
-from .models import AuditLog, DeviceToken, Person, Role, User
+from .models import AuditLog, DeviceToken, Person, PushSubscription, Role, UploadToken, User
 
 log = logging.getLogger(__name__)
 
@@ -372,18 +375,44 @@ class DeactivateReport:
     change: str
     sessions: int = 0
     live_tokens: int = 0
+    # The companion's live upload tokens: id, name, prefix (never the hash).
+    upload_tokens: list[dict] = field(default_factory=list)
+    push_subscriptions: int = 0
+    devices_revoked: bool = False
     already: bool = False
     executed: bool = False
 
 
+def _revoke_devices(account_id: int, upload_ids: list[int], execute: bool) -> None:
+    """Revoke the account's live tracker and upload tokens (a revocation is final) and delete
+    its push subscriptions. The revoked tokens' open uploads end after the commit (a dry run
+    rolls back, and must leave the part files alone)."""
+    now = timezone.now()
+    DeviceToken.objects.filter(user_id=account_id, revoked_at__isnull=True).update(revoked_at=now)
+    UploadToken.objects.filter(pk__in=upload_ids, revoked_at__isnull=True).update(revoked_at=now)
+    PushSubscription.objects.filter(user_id=account_id).delete()
+    if execute and upload_ids:
+
+        def stop_uploads():
+            from travel.media.uploads import stop_token_uploads
+
+            for token in UploadToken.objects.filter(pk__in=upload_ids):
+                stop_token_uploads(token)
+
+        transaction.on_commit(stop_uploads)
+
+
 def deactivate_account(
-    account_id: int, *, execute: bool, change: str = DEACTIVATE
+    account_id: int, *, execute: bool, change: str = DEACTIVATE, revoke_devices: bool = False
 ) -> DeactivateReport:
     """Deactivate account `account_id` and delete its sessions (`change` = DEACTIVATE),
-    activate it again (REACTIVATE) or only delete its sessions (SIGN_OUT)."""
+    activate it again (REACTIVATE) or only delete its sessions (SIGN_OUT). `revoke_devices`
+    also revokes its device credentials (not with REACTIVATE)."""
     require_owner_role()
     if change not in ACCOUNT_ACTIONS:
         raise Refused(f"unknown change {change!r}")
+    if revoke_devices and change == REACTIVATE:
+        raise Refused("--revoke-devices goes with deactivating or signing out, not --reactivate")
     with transaction.atomic():
         account = User.objects.select_for_update().filter(pk=account_id).first()
         if account is None:
@@ -399,6 +428,12 @@ def deactivate_account(
             live_tokens=DeviceToken.objects.filter(
                 user_id=account.pk, revoked_at__isnull=True
             ).count(),
+            upload_tokens=list(
+                UploadToken.objects.filter(user_id=account.pk, revoked_at__isnull=True)
+                .order_by("pk")
+                .values("id", "name", "token_prefix")
+            ),
+            push_subscriptions=PushSubscription.objects.filter(user_id=account.pk).count(),
         )
         if (change == DEACTIVATE and not account.is_active) or (
             change == REACTIVATE and account.is_active
@@ -422,6 +457,9 @@ def deactivate_account(
                     f"UPDATE {_q(USER_TABLE)} SET is_active = %s WHERE id = %s",  # noqa: S608 - fixed name
                     [change == REACTIVATE, account.pk],
                 )
+        if revoke_devices:
+            _revoke_devices(account.pk, [t["id"] for t in report.upload_tokens], execute)
+            report.devices_revoked = True
         _audit(
             ACCOUNT_ACTIONS[change],
             account.pk,
@@ -430,6 +468,9 @@ def deactivate_account(
                 "role": account.role,
                 "sessions_deleted": report.sessions,
                 "live_tokens": report.live_tokens,
+                "upload_tokens": len(report.upload_tokens),
+                "push_subscriptions": report.push_subscriptions,
+                "devices_revoked": report.devices_revoked,
             },
         )
         report.executed = execute

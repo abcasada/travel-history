@@ -28,7 +28,7 @@ from tests.factories import (
 )
 from tests.helpers import as_owner, current_role
 from travel.accounts import handover
-from travel.accounts.models import AuditLog, Person, Role, User
+from travel.accounts.models import AuditLog, Person, Role, UploadToken, User
 from travel.accounts.provisioning import seed_defaults, user_for_claims
 from travel.core.rls import rls_context
 from travel.history.models import LocationPoint
@@ -519,6 +519,9 @@ def test_deactivating_ends_access_at_once_and_keeps_the_data(members):
         "role": "member",
         "sessions_deleted": 2,
         "live_tokens": 1,
+        "upload_tokens": 0,
+        "push_subscriptions": 0,
+        "devices_revoked": False,
     }
     remaining = set(Session.objects.values_list("session_key", flat=True))
     assert remaining == {sessions["adam"], sessions["lee"]}
@@ -596,3 +599,73 @@ def test_as_travel_app_deactivating_is_refused(members):
     with rls_context(members["lee"].pk):
         assert User.objects.filter(pk=kim.pk).update(is_active=False) == 0  # can't see the row
     assert api_me(members["sessions"]["kim"]) == 200
+
+
+# --- deactivate_account and the companion's credentials (delta review M-4, D-410) -------------
+
+
+@pytest.fixture
+def phone(members):
+    """Kim's phone: a live companion upload token (and a revoked one) and a push subscription."""
+    from tests.factories import upload_token
+    from travel.accounts.models import PushSubscription
+
+    kim = members["kim"]
+    token, _secret = upload_token(kim, "Synthetic phone")
+    old, _ = upload_token(kim, "Synthetic old phone", revoked=True)
+    with as_owner():
+        PushSubscription.objects.create(
+            user=kim, endpoint="https://fcm.googleapis.com/fcm/send/synthetic", p256dh="k", auth="a"
+        )
+    return {**members, "token": token, "old": old}
+
+
+def test_the_dry_run_lists_live_upload_tokens_and_push_subscriptions(phone):
+    before = database_state()
+    output = run("deactivate_account", phone["kim"].pk, "--sign-out")
+    token = phone["token"]
+    assert "1 live upload token(s)" in output
+    assert f"#{token.pk} Synthetic phone ({token.token_prefix}…)" in output
+    assert "Synthetic old phone" not in output  # revoked already
+    assert "1 push subscription(s)" in output
+    assert "--revoke-devices" in output  # how to revoke them from here
+    assert database_state() == before
+
+
+def test_revoke_devices_revokes_every_device_credential(phone):
+    from travel.accounts.models import DeviceToken, PushSubscription
+
+    kim = phone["kim"]
+    assert "Dry run" in run("deactivate_account", kim.pk, "--sign-out", "--revoke-devices")
+    with as_owner():
+        assert UploadToken.objects.get(pk=phone["token"].pk).revoked_at is None
+    output = run("deactivate_account", kim.pk, "--sign-out", "--revoke-devices", "--execute")
+    assert "revoked" in output
+    with as_owner():
+        assert UploadToken.objects.filter(user=kim, revoked_at__isnull=True).count() == 0
+        assert DeviceToken.objects.filter(user=kim, revoked_at__isnull=True).count() == 0
+        assert PushSubscription.objects.filter(user=kim).count() == 0
+        assert User.objects.get(pk=kim.pk).is_active is True  # sign-out keeps the access
+        (entry,) = AuditLog.objects.filter(action="sign_out_account")
+    assert entry.details["devices_revoked"] is True
+    assert entry.details["upload_tokens"] == 1 and entry.details["push_subscriptions"] == 1
+
+
+def test_revoke_devices_never_touches_other_accounts(phone):
+    from tests.factories import upload_token
+
+    lee_token, _ = upload_token(phone["lee"], "Synthetic Lee phone")
+    run("deactivate_account", phone["kim"].pk, "--revoke-devices", "--execute")
+    with as_owner():
+        assert UploadToken.objects.get(pk=lee_token.pk).revoked_at is None
+
+
+def test_revoke_devices_isnt_for_reactivating(phone):
+    refuse(
+        "deactivate_account",
+        phone["kim"].pk,
+        "--reactivate",
+        "--revoke-devices",
+        "--execute",
+        match="revoke-devices",
+    )
