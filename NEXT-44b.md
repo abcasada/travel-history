@@ -38,9 +38,13 @@ Flags: api, migrations (accounts 0009, trips 0016: apply in dev at merge).
 
 ## Test results (2026-12-13, lane 2)
 
-- `./dev test-quick`: backend 4803 passed, 1 failed: `test_coverage_api.py::test_api_trip_comparison_reads_only_own_history[alice]`
-  (got `no_overlap`; history/coverage, not touched here); that file alone: 37 passed. Flaky:
-  likely order or date dependent; worth a look in a flaky-tests item.
+- Sent back once: `test_coverage_api.py::test_api_trip_comparison_reads_only_own_history[alice]`
+  failed (`no_overlap`) in the full order. Root cause: `build_family` made Alice's point with
+  `LocationPointFactory`, whose `ts` is `now - n minutes` (n = every point made so far in the
+  session); this item's new tests pushed n past 180, so her point fell before her timeline
+  segment (now-3h .. now-1h). Fixed in tests/permissions/conftest.py (points at now-2h).
+  Reproduced with the permissions files up to coverage (failed), green after the fix.
+- Backend quick suite after the fix, twice in the lane: 4804 passed both runs.
 - `./dev test-frontend` (Vitest + type-check): 487 passed.
 - New/changed targeted tests: `tests/permissions/test_companion_api.py` (29), upload tokens,
   account privacy (views allowlist), companion upload (token opens only its endpoints), RLS
