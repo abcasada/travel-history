@@ -9,8 +9,9 @@ Handoff note for the next session or subagent. Keep it short; overwrite, don't a
 - For Adam (34): an Admin can't merge two owners' trips (narrower than the matrix said); try the duplicate offer and merge on two of his own overlapping trips.
 - For item 35 (transfers): a pending transfer blocks a merge or join of that trip. For T37 (38): drop public snapshots of deleted trips (a merge already does).
 - Merged: 36 (D-330; request access at /request-access, admin decisions at /app/admin with a fresh sign-in, first-login welcome; `TRAVEL_REQUEST_ACCESS` on in dev, off in production; accounts 0007 applied in dev). Item 37 seams (webpush channel, invites/QR): `git log --all -- NEXT-36.md`. The dev→prod copy still carries dev's access requests and allowlist rows (none in real dev).
-- In flight: 43h [M, Sonnet high] lane 1 (verifying), 45 [M, Sonnet high] lane 2.
-- Next: 35, 44b, 44c, 37. D-301: [S]/[M] items run on Sonnet.
+- Merged: 43h (D-340; round trips and revisits in trip sheets no longer warn "arrives after leaving"; e2e leaves nothing behind).
+- In flight: 35 [H] lane 1 (transfers), 45 [M, Sonnet high] lane 2 (Android app).
+- Next: 44b, 44c, 37, 38. D-301: [S]/[M] items run on Sonnet.
 - Adam's to-do page: https://claude.ai/artifact/4N9BpVQnBHexNz9Cojniw5 (read its answers only when he asks).
 
 ## Autonomous run ended (22:00 Tue 2026-12-08; summary for Adam)
