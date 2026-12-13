@@ -526,24 +526,36 @@ def group_flights(user) -> dict:
     return Grouper(user).run().as_dict()
 
 
-def flag_changed(owner_id: int, record_ids: list[int], batch_id: int | None) -> int:
+def flag_changed(owner_id: int, record_ids: list[int], batch_id: int | None) -> tuple[int, int]:
     """Re-imported records that changed after they were linked: their trips get a review flag
-    (rule 7); the legs stay as they are."""
+    (rule 7); the legs stay as they are. Returns (trips flagged, changed records
+    on trips that aren't the importer's).
+
+    Only the importer's own trips are flagged. After a transfer or a join, a record's link can
+    point at a leg on someone else's trip: that trip is left alone and only counted ("no longer
+    your trip", as the trip-sheet import says), and the link stays (D-400)."""
     if not record_ids:
-        return 0
+        return 0, 0
     trips: dict[int, list[int]] = defaultdict(list)
-    for link in FlightLink.objects.filter(
-        owner_id=owner_id, record_id__in=record_ids, leg__isnull=False
-    ).select_related("leg"):
-        trips[link.leg.trip_id].append(link.record_id)
+    for trip_id, record_id in FlightLink.objects.filter(
+        owner_id=owner_id, record_id__in=record_ids, leg__trip__owner_id=owner_id
+    ).values_list("leg__trip_id", "record_id"):
+        trips[trip_id].append(record_id)
+    elsewhere = (
+        FlightLink.objects.filter(owner_id=owner_id, record_id__in=record_ids, leg__isnull=False)
+        .exclude(leg__trip__owner_id=owner_id)
+        .values("record_id")
+        .distinct()
+        .count()
+    )
     for trip_id, ids in trips.items():
         ReviewFlag.objects.create(
             trip_id=trip_id,
             reason=ReviewFlag.Reason.SOURCE_CHANGED,
             details={"flight_records": sorted(ids), "import_batch": batch_id},
         )
-    Trip.objects.filter(pk__in=list(trips)).update(needs_review=True)
-    return len(trips)
+    Trip.objects.filter(pk__in=list(trips), owner_id=owner_id).update(needs_review=True)
+    return len(trips), elsewhere
 
 
 def refresh_fingerprint(owner_id: int, trip: Trip) -> None:

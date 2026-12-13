@@ -146,11 +146,14 @@ def import_rows(
     """Store the rows, group them and build the batch summary: the part every flight format
     shares, whatever file the rows came from."""
     changed: list[int] = []
-    counts = store(batch.owner_id, batch.pk, rows, changed)
-    # Milestone 3.3: the new records become legs of trips and candidates right away, so the
-    # flights show on the map; changed ones flag their trips (rule 7).
+    # One transaction for the records and their flags: if flagging or grouping fails, nothing is
+    # stored, so the job's retry (or the next import) still sees the changed rows and raises the
+    # rule-7 flags instead of finding them identical (delta review D-2).
     with rls_context(batch.owner_id):
-        flagged = grouping.flag_changed(batch.owner_id, changed, batch.pk)
+        counts = store(batch.owner_id, batch.pk, rows, changed)
+        # Milestone 3.3: the new records become legs of trips and candidates right away, so the
+        # flights show on the map; changed ones flag their trips (rule 7).
+        flagged, not_yours = grouping.flag_changed(batch.owner_id, changed, batch.pk)
         owner = User.objects.get(pk=batch.owner_id)
         grouped = grouping.group_flights(owner)
         # New flight candidates join the trips detected around them (D-200).
@@ -169,7 +172,7 @@ def import_rows(
             "changed": counts["changed"],
             "identical": counts["identical"],
         },
-        "grouping": {**grouped, "trips_flagged": flagged},
+        "grouping": {**grouped, "trips_flagged": flagged, "not_your_trip": not_yours},
         "imported_at": timezone.now().isoformat(),
     }
     if skipped is not None:

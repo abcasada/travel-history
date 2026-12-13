@@ -79,6 +79,17 @@ const FLIGHT_IMPORTS = {
       summary: { rows: 13, unmatched: 0, records: { new: 0, changed: 0, identical: 13 } },
     }),
     makeBatch({
+      id: 6,
+      kind: "myflightradar24",
+      status: "done",
+      original_name: "synthetic-again.csv",
+      summary: {
+        rows: 3,
+        records: { new: 0, changed: 3, identical: 0 },
+        grouping: { trips_flagged: 1, not_your_trip: 2 },
+      },
+    }),
+    makeBatch({
       id: 7,
       kind: "flighty",
       status: "failed",
@@ -96,6 +107,9 @@ test("lists flight imports with their outcome, apart from other kinds", async ()
   expect(flighty).toHaveTextContent("10 flights read, 2 need attention, 1 skipped (cancelled)");
   expect(flighty).toHaveTextContent("10 new, 0 updated");
   expect(screen.getByText("synthetic-mfr24.csv").closest("li")).toHaveTextContent("nothing new");
+  expect(screen.getByText("synthetic-again.csv").closest("li")).toHaveTextContent(
+    "0 new, 3 updated, 1 trip(s) sent to review, 2 on trips no longer yours, left as they are",
+  );
   expect(screen.getByText("wrong.csv").closest("li")).toHaveTextContent("not a Flighty export");
   expect(screen.queryByText("Timeline.json")).toBeNull();
 });

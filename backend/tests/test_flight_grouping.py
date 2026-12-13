@@ -347,7 +347,7 @@ def test_changed_record_flags_its_trip(alice):
     with rls_context(alice.pk):
         grouping.group_flights(alice)
         trip = Trip.objects.get()
-        assert grouping.flag_changed(alice.pk, [rec.pk], None) == 1
+        assert grouping.flag_changed(alice.pk, [rec.pk], None) == (1, 0)
         trip.refresh_from_db()
         assert trip.needs_review
         flag = ReviewFlag.objects.get(trip=trip)

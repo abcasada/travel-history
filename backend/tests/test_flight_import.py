@@ -2,6 +2,7 @@
 data under row-level security; re-imports skip identical rows, update changed ones and never
 delete absent ones (CLAUDE.md rule 6); the command-line import runs as the runtime role."""
 
+import datetime as dt
 import shutil
 
 import pytest
@@ -12,10 +13,12 @@ from tests.flight_data import SPREADSHEET, load_reference
 from tests.helpers import as_owner
 from travel.accounts.models import Role
 from travel.core.rls import rls_context
-from travel.flights import convert
+from travel.flights import convert, grouping
 from travel.flights.models import FlightRecord
 from travel.history import importers, rawstore
 from travel.history.models import ImportBatch
+from travel.trips import services, transfers
+from travel.trips.models import Leg, ReviewFlag, Trip
 
 pytestmark = pytest.mark.django_db
 
@@ -147,3 +150,107 @@ def test_command_refuses_viewers(tmp_path):
     path.write_text(HEADER + row(), encoding="utf-8")
     with as_owner(), pytest.raises(CommandError):
         call_command("flights_import", viewer.email, str(path))
+
+
+# --- Re-import after a transfer or a join (delta review D-2, D-400) ----------------------------
+
+
+def _trip_of(user, year):
+    """The trip holding the user's flight leg of that year (read as the owner role)."""
+    with as_owner():
+        from travel.flights.models import FlightLink
+
+        link = FlightLink.objects.get(owner=user, record__date__year=year)
+        return Trip.objects.get(pk=link.leg.trip_id)
+
+
+def _two_confirmed_trips(alice, tmp_path):
+    run(alice, HEADER + row() + row("1999-01-01", number="9"), tmp_path)
+    mine, moved = _trip_of(alice, 1999), _trip_of(alice, 1998)
+    assert mine.pk != moved.pk
+    with as_owner():
+        Trip.objects.filter(pk__in=[mine.pk, moved.pk]).update(status=Trip.Status.CONFIRMED)
+    return mine, moved
+
+
+def _flags(trip):
+    with as_owner():
+        return list(ReviewFlag.objects.filter(trip=trip))
+
+
+def _reimport_changed(alice, tmp_path):
+    """Both flights changed: the 1998 one is on a trip Alice no longer owns."""
+    return run(
+        alice, HEADER + row(notes="aisle") + row("1999-01-01", number="9", notes="aisle"), tmp_path
+    )
+
+
+def test_reimport_after_a_transfer_flags_only_the_importers_trips(alice, bob, tmp_path):
+    mine, moved = _two_confirmed_trips(alice, tmp_path)
+    with rls_context(alice.pk):
+        _, offers = transfers.offer(alice, transfers.OfferRequest(bob.pk, [moved.pk], []))
+    with rls_context(bob.pk):
+        transfers.accept(bob, [o.pk for o in offers])
+    with as_owner():
+        # Alice still sees the trip (family visibility): the flag insert used to be refused.
+        Trip.objects.filter(pk=moved.pk).update(visibility="family")
+    batch = _reimport_changed(alice, tmp_path)
+    assert batch.status == ImportBatch.Status.DONE
+    assert batch.summary["records"]["changed"] == 2
+    assert batch.summary["grouping"]["trips_flagged"] == 1
+    assert batch.summary["grouping"]["not_your_trip"] == 1
+    assert [f.details["flight_records"] for f in _flags(mine)] == [
+        [r.pk for r in records(alice) if r.date.year == 1999]
+    ]
+    assert _flags(moved) == []  # never touch another owner's trip
+    with as_owner():
+        assert not Trip.objects.get(pk=moved.pk).needs_review
+
+
+def test_reimport_after_a_transfer_out_of_sight(alice, bob, tmp_path):
+    mine, moved = _two_confirmed_trips(alice, tmp_path)
+    with rls_context(alice.pk):
+        _, offers = transfers.offer(alice, transfers.OfferRequest(bob.pk, [moved.pk], []))
+    with rls_context(bob.pk):
+        transfers.accept(bob, [o.pk for o in offers])
+    batch = _reimport_changed(alice, tmp_path)
+    assert batch.status == ImportBatch.Status.DONE
+    assert batch.summary["grouping"]["trips_flagged"] == 1
+    assert len(_flags(mine)) == 1 and _flags(moved) == []
+
+
+def test_reimport_after_a_join_flags_only_the_importers_trips(alice, bob, tmp_path):
+    mine, joined = _two_confirmed_trips(alice, tmp_path)
+    with rls_context(bob.pk):
+        bobs = services.create_trip(
+            bob,
+            {"title": "Bob's", "start_date": dt.date(1998, 3, 1), "end_date": dt.date(1998, 3, 30)},
+        )
+    with as_owner():
+        # What `app.join_trip` leaves: Alice's legs become her contributions on Bob's trip.
+        Leg.objects.filter(trip=joined).update(
+            trip=bobs, is_contribution=True, author=alice, participant_scope="author"
+        )
+        Trip.objects.filter(pk=bobs.pk).update(visibility="family")
+        Trip.objects.filter(pk=joined.pk).delete()
+    batch = _reimport_changed(alice, tmp_path)
+    assert batch.status == ImportBatch.Status.DONE
+    assert batch.summary["grouping"]["trips_flagged"] == 1
+    assert batch.summary["grouping"]["not_your_trip"] == 1
+    assert len(_flags(mine)) == 1 and _flags(bobs) == []
+
+
+def test_records_and_their_flags_commit_together(alice, tmp_path, monkeypatch):
+    run(alice, HEADER + row(), tmp_path)
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("flagging failed")
+
+    monkeypatch.setattr(grouping, "flag_changed", broken)
+    with pytest.raises(RuntimeError):
+        run(alice, HEADER + row(notes="aisle"), tmp_path)
+    # Nothing was stored, so a retry still sees the change and raises the flags (rule 7).
+    assert [r.notes for r in records(alice)] == [""]
+    monkeypatch.undo()
+    retry = run(alice, HEADER + row(notes="aisle"), tmp_path)
+    assert retry.summary["records"]["changed"] == 1

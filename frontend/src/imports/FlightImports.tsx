@@ -31,6 +31,7 @@ type Summary = {
   unmatched?: number;
   skipped?: number;
   records?: { new?: number; changed?: number; identical?: number };
+  grouping?: { trips_flagged?: number; not_your_trip?: number };
 };
 
 /** Flight histories exported from MyFlightRadar24 or Flighty (D-380) and the converted flight
@@ -144,6 +145,11 @@ function outcome(batch: ImportBatchOut): string {
   const r = s.records;
   if (r && (r.identical ?? 0) > 0 && !r.new && !r.changed) parts.push("nothing new");
   else if (r) parts.push(`${r.new ?? 0} new, ${r.changed ?? 0} updated`);
+  const g = s.grouping;
+  if (g?.trips_flagged) parts.push(`${g.trips_flagged} trip(s) sent to review`);
+  // Rule 7 never touches another owner's trip: a flight on a trip that was transferred or
+  // joined is updated in the flight list only (D-400).
+  if (g?.not_your_trip) parts.push(`${g.not_your_trip} on trips no longer yours, left as they are`);
   return parts.join(", ");
 }
 
