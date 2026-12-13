@@ -10,8 +10,12 @@ import { AdminPage, sortRequests } from "./AdminPage";
 import { REAUTH_DETAIL, reauthUrl } from "./reauth";
 
 const ADMIN = { ...ME, id: 9, role: "admin", display_name: "Synthetic Admin" };
-const FRESH = { fresh_until: new Date(Date.now() + 240_000).toISOString(), reauth_max_age: 300 };
-const STALE = { fresh_until: null, reauth_max_age: 300 };
+const FRESH = {
+  fresh_until: new Date(Date.now() + 240_000).toISOString(),
+  reauth_max_age: 300,
+  request_access: true,
+};
+const STALE = { fresh_until: null, reauth_max_age: 300, request_access: true };
 
 const PENDING = {
   id: 5,
@@ -54,9 +58,31 @@ const posts = (fetchMock: ReturnType<typeof stubFetch>) =>
     .filter(([, init]) => init?.method && init.method !== "GET")
     .map(([url, init]) => `${init?.method} ${new URL(String(url), "http://localhost").pathname}`);
 
+const INVITE = {
+  id: 7,
+  name: "Synthetic Aunt",
+  email: "aunt@example.test",
+  relationship: "aunt",
+  status: "open",
+  created_at: "2026-12-01T10:00:00Z",
+  created_by: "Synthetic Admin",
+  expires_at: "2026-12-15T10:00:00Z",
+  used_at: null,
+  request_id: null,
+};
+const USED_INVITE = {
+  ...INVITE,
+  id: 6,
+  name: "Synthetic Uncle",
+  status: "used",
+  used_at: "2026-12-02T10:00:00Z",
+  request_id: 5,
+};
+
 const ADMIN_LISTS: FetchRoute[] = [
   { path: "/api/v1/admin/access-requests", body: [REJECTED, PENDING] },
   { path: "/api/v1/admin/allowlist", body: [] },
+  { path: "/api/v1/admin/invites", body: [INVITE, USED_INVITE] },
   {
     path: "/api/v1/admin/users",
     body: [
@@ -237,4 +263,80 @@ test("the stub's record shows on an approved request in development", async () =
   expect(await screen.findByText(/stub recorded the call \(stub-5\)/)).toBeInTheDocument();
   expect(screen.getByText(/allowlisted address/)).toBeInTheDocument();
   expect(screen.queryByRole("link", { name: "Sign in again" })).not.toBeInTheDocument();
+});
+
+test("invite links: the list, revoking an unused one, and the used one kept", async () => {
+  const fetchMock = renderAt("/admin", [
+    ...ADMIN_LISTS,
+    { path: "/api/v1/admin/session", body: FRESH },
+    { method: "DELETE", path: "/api/v1/admin/invites/7", status: 204 },
+  ]);
+  const section = await screen.findByRole("region", { name: "Invite links" });
+  expect(await within(section).findByText("Synthetic Aunt")).toBeInTheDocument();
+  expect(within(section).getByText("Not used yet")).toBeInTheDocument();
+  expect(within(section).getByText("Used")).toBeInTheDocument();
+  expect(within(section).getByRole("link", { name: "the request" })).toHaveAttribute(
+    "href",
+    "/admin/requests/5",
+  );
+  // A used invite stays for the record: nothing to revoke.
+  expect(
+    within(section).queryByRole("button", { name: "Revoke the invite for Synthetic Uncle" }),
+  ).not.toBeInTheDocument();
+  await userEvent.click(
+    within(section).getByRole("button", { name: "Revoke the invite for Synthetic Aunt" }),
+  );
+  await waitFor(() => expect(posts(fetchMock)).toEqual(["DELETE /api/v1/admin/invites/7"]));
+});
+
+test("making an invite link shows the link and its QR code once", async () => {
+  const fetchMock = renderAt("/admin", [
+    ...ADMIN_LISTS,
+    { path: "/api/v1/admin/session", body: FRESH },
+    {
+      method: "POST",
+      path: "/api/v1/admin/invites",
+      status: 201,
+      body: {
+        invite: { ...INVITE, id: 8, name: "Synthetic Niece", email: "" },
+        url: "https://travel.example.org/invite/inv_SYNTHETIC",
+        qr: "data:image/svg+xml;base64,PHN2Zy8+",
+      },
+    },
+  ]);
+  const form = await screen.findByRole("form", { name: "New invite link" });
+  await userEvent.type(within(form).getByLabelText("Their name"), "Synthetic Niece");
+  await userEvent.selectOptions(within(form).getByLabelText("Works for"), "30");
+  await userEvent.click(within(form).getByRole("button", { name: "Make a link" }));
+  await waitFor(() => expect(posts(fetchMock)).toEqual(["POST /api/v1/admin/invites"]));
+  const post = fetchMock.mock.calls.find(([, init]) => init?.method === "POST");
+  // No address: null, not "" (the server would refuse an empty address).
+  expect(JSON.parse(String(post?.[1]?.body))).toEqual({
+    name: "Synthetic Niece",
+    email: null,
+    relationship: "",
+    days: 30,
+  });
+  const shown = await screen.findByRole("region", { name: "The new invite link" });
+  expect(within(shown).getByLabelText("Invite link")).toHaveValue(
+    "https://travel.example.org/invite/inv_SYNTHETIC",
+  );
+  expect(within(shown).getByAltText("Invite QR code")).toHaveAttribute(
+    "src",
+    "data:image/svg+xml;base64,PHN2Zy8+",
+  );
+  await userEvent.click(within(shown).getByRole("button", { name: "Done" }));
+  expect(screen.queryByRole("region", { name: "The new invite link" })).not.toBeInTheDocument();
+  expect(screen.getByRole("form", { name: "New invite link" })).toBeInTheDocument();
+});
+
+test("invite links say when request access is off", async () => {
+  renderAt("/admin", [
+    ...ADMIN_LISTS,
+    { path: "/api/v1/admin/session", body: { ...STALE, request_access: false } },
+  ]);
+  const section = await screen.findByRole("region", { name: "Invite links" });
+  expect(await within(section).findByText(/Request access is off/)).toBeInTheDocument();
+  // Making one needs a fresh sign-in, like every decision.
+  expect(within(section).queryByRole("button", { name: "Make a link" })).not.toBeInTheDocument();
 });
