@@ -1,6 +1,6 @@
 # NEXT-44b (item 44b, NEXT-44 B1 + B2; lane 2, branch item/44b)
 
-Status: see "Test results". D-390 (renumber at merge if taken).
+Status: done. D-390 (renumber at merge if taken).
 Footprint: `accounts` (scopes, `companion_api.py`, migration 0009), `trips` (`companion.py`,
 migration 0016, read only), `core.policy` (`can_list_trips_with_token`), `core.db_privileges`
 (`APP_READABLE_VIEWS` + `trips_companiontrip`), `config/api.py`, fe:devices (scopes shown),
@@ -38,6 +38,16 @@ Flags: api, migrations (accounts 0009, trips 0016: apply in dev at merge).
 
 ## Test results (2026-12-13, lane 2)
 
-- Targeted backend: companion API, upload tokens, account privacy, companion upload, RLS
-  coverage, openapi names: green (see report).
+- `./dev test-quick`: backend 4803 passed, 1 failed: `test_coverage_api.py::test_api_trip_comparison_reads_only_own_history[alice]`
+  (got `no_overlap`; history/coverage, not touched here); that file alone: 37 passed. Flaky:
+  likely order or date dependent; worth a look in a flaky-tests item.
+- `./dev test-frontend` (Vitest + type-check): 487 passed.
+- New/changed targeted tests: `tests/permissions/test_companion_api.py` (29), upload tokens,
+  account privacy (views allowlist), companion upload (token opens only its endpoints), RLS
+  coverage, openapi names: green.
+- `./dev lint`: clean.
+- `./dev e2e`: exit 0 on the second run (the first couldn't reach Chrome's debug port, 9224).
 - `./dev android test`: 129 passed (9 new `CompanionApiTest`, 6 new `ShareViewModelTest`).
+- `./dev android build`: exit 0 (41 s warm, peak 730 MiB); the run before failed once in
+  `:app:packageDebug` right after the test run (no message; peak 1,943 MiB, under the cap), and
+  passed unchanged on the retry. No new dependency, verification metadata untouched.
