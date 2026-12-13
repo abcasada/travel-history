@@ -143,7 +143,7 @@ names the row and the block's range ("row 31 is not a stop; stops are rows 12–
 defences: labels (recommended for anything that may be re-imported), the `=ROW()` formula, and a
 preview that shows every leg as *stop name → stop name* with these warnings: a leg that doesn't
 start where the previous one ended; a leg that departs before its origin stop's arrival or
-arrives after its destination stop's departure (only for a stop the tab visits once: a stop the legs
+arrives after its destination stop's departure (only for a stop the tab visits once (D-340): a stop the legs
 reach or leave twice, such as the first stop of a round trip, has one Arrive and one Depart that can't
 bind both visits, so those two checks skip it; legs out of order still show); legs out of time order; a flight between stops
 less than 50 km apart.

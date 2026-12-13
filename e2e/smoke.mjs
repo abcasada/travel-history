@@ -112,9 +112,11 @@ await page.getByRole("button", { name: "Add stop" }).click();
 await page.getByLabel("City for the new stop").fill("Salina, KS");
 await page.getByRole("button", { name: /^Salina, Kansas, United States/ }).click();
 if ((await page.getByLabel("Place name").inputValue()) !== "Salina, KS") throw new Error("city did not name the stop");
+// Renamed so ./dev e2e's cleanup recognises the place it leaves behind (names starting "E2E ").
+await page.getByLabel("Place name").fill("E2E Salina, KS");
 await page.getByTestId("place-point").filter({ hasText: /^38\.8\d+, -97\.6\d+$/ }).waitFor();
 await page.getByRole("form", { name: "New stop" }).getByRole("button", { name: "Add stop" }).click();
-await page.getByText("Salina, KS", { exact: true }).waitFor();
+await page.getByText("E2E Salina, KS", { exact: true }).waitFor();
 // A fourth stop by typed coordinates and no name: the server names it offline from its own
 // boundaries and gazetteer (item 14a-2, D-170; needs `./dev load-reference`).
 await page.getByRole("button", { name: "Add stop" }).click();
@@ -124,13 +126,14 @@ const suggested = page.getByLabel("Place name");
 await page.waitForFunction((el) => el.value.startsWith("near "), await suggested.elementHandle());
 const nearName = await suggested.inputValue();
 if (!/^near Salina, Kansas, United States$/.test(nearName)) throw new Error(`unexpected suggested name: ${nearName}`);
+await suggested.fill("E2E near Salina"); // as above: the cleanup finds it by name
 await page.getByRole("form", { name: "New stop" }).getByRole("button", { name: "Add stop" }).click();
-await page.getByText(nearName, { exact: true }).waitFor();
+await page.getByText("E2E near Salina", { exact: true }).waitFor();
 await page.getByRole("button", { name: "Add leg" }).click();
 await page.getByLabel("From stop").selectOption({ label: "E2E Start" });
-await page.getByLabel("To stop").selectOption({ label: "Salina, KS" });
+await page.getByLabel("To stop").selectOption({ label: "E2E Salina, KS" });
 await page.getByRole("form", { name: "New leg" }).getByRole("button", { name: "Add leg" }).click();
-await page.getByText(/Drive\s+E2E Start\s+→\s+Salina, KS/).first().waitFor();
+await page.getByText(/Drive\s+E2E Start\s+→\s+E2E Salina, KS/).first().waitFor();
 // Who was on the first leg: the editor's per-leg people (Dev Member stays on it).
 await page.getByRole("button", { name: /^People on Drive E2E Start/ }).click();
 await page.getByRole("group", { name: "People on this leg" }).getByLabel("Dev Member").waitFor();
@@ -138,7 +141,7 @@ await page.getByRole("link", { name: "Done" }).click();
 await page.waitForURL(new RegExp(`/app/trips/${tripId}$`));
 await page.getByRole("heading", { name: title }).waitFor();
 await page.getByRole("region", { name: "Who went" }).getByText("Dev Member").waitFor();
-await page.getByRole("region", { name: "Itinerary" }).getByText(/E2E Start → Salina, KS/).waitFor();
+await page.getByRole("region", { name: "Itinerary" }).getByText(/E2E Start → E2E Salina, KS/).waitFor();
 // The rest of the trip page (item 21b): a tag added by a new name, a note
 // written and edited, the owner's own leg switch and public-consent switch.
 const itinerary = page.getByRole("region", { name: "Itinerary" });
