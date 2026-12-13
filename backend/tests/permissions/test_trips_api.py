@@ -116,12 +116,13 @@ CASES = {
         lambda f: {"title": "edited", "visibility": "family"},
         (200, 200, 403, 403, 403, 401, 401),
     ),
-    # F-10 (D-109): no trip becomes public before T37, whoever asks.
+    # A plain edit never makes a trip public, whoever asks: the sharing settings do (D-420;
+    # those who may not edit the trip are refused first).
     "make_trip_public:family": (
         "PATCH",
         lambda f: trip_path(f, "family"),
         lambda f: {"title": "edited", "visibility": "public"},
-        (422, 422, 422, 422, 422, 401, 401),
+        (422, 422, 403, 403, 403, 401, 401),
     ),
     # The Admin can't make a trip invisible to themselves (RLS checks the updated row).
     "make_trip_private:family": (
@@ -518,13 +519,14 @@ def test_create_trip_defaults(client, scenario):
         "manual",
     )
     assert plain["owner"]["id"] == f.alice.pk
-    assert plain["sharing"]["public_mode"] == ""
+    assert plain["sharing"]["mode"] == "off"
+    assert plain["access"]["share"] is True
     assert plain["edited_in_app_at"] is not None
     worktrip = call(client, "POST", f"{API}/trips", {**NEW_TRIP, "purpose_id": work.pk}).json()
     assert worktrip["visibility"] == "private"
     assert worktrip["purpose"] == {"id": work.pk, "name": "Work"}
     public = call(client, "POST", f"{API}/trips", {**NEW_TRIP, "visibility": "public"})
-    assert public.status_code == 422  # F-10: not before T37
+    assert public.status_code == 422  # shared afterwards, from its sharing settings (D-420)
 
 
 @pytest.mark.parametrize(
@@ -532,7 +534,6 @@ def test_create_trip_defaults(client, scenario):
     [
         ({**NEW_TRIP, "end_date": "2023-02-01"}, 422),
         ({**NEW_TRIP, "title": ""}, 422),
-        ({**NEW_TRIP, "public_mode": "listed"}, 422),
         ({**NEW_TRIP, "visibility": "secret"}, 422),
         ({**NEW_TRIP, "visibility": "public"}, 422),
         ({**NEW_TRIP, "visibility": "public", "public_mode": "unlisted"}, 422),
@@ -589,22 +590,22 @@ def test_owner_edits_visibility_and_records_the_in_app_edit(client, scenario):
 
 
 @pytest.mark.parametrize(
-    "body",
+    ("body", "status"),
     [
-        {"visibility": "public"},
-        {"visibility": "public", "public_mode": "listed"},
-        {"public_mode": "listed"},
-        {"title": "x", "visibility": "public"},
+        ({"visibility": "public"}, 422),
+        ({"visibility": "public", "public_mode": "listed"}, 422),
+        ({"public_mode": "listed"}, 200),  # not a field of the edit any more: ignored
+        ({"title": "x", "visibility": "public"}, 422),
     ],
 )
-def test_no_trip_becomes_public_before_t37(client, scenario, body):
-    """F-10 (D-109): the UI hides "public", and the API refuses it too, so T37's snapshot
-    builder can't find rows marked public without its consent flow."""
+def test_a_plain_edit_never_makes_a_trip_public(client, scenario, body, status):
+    """Only the sharing settings publish a trip (PUT /trips/{id}/sharing, D-420; D-109 kept
+    for every other path): the owner sees who agreed and the preview first."""
     f = scenario
     login(client, f.alice)
     before = _trip_state(f.trips["family"].pk)
     response = call(client, "PATCH", trip_path(f, "family"), body)
-    assert response.status_code == 422, response.content
+    assert response.status_code == status, response.content
     assert _trip_state(f.trips["family"].pk) == before
 
 
@@ -613,16 +614,18 @@ def _trip_state(pk: int) -> tuple:
         return Trip.objects.filter(pk=pk).values_list("title", "visibility", "public_mode").get()
 
 
-def test_a_trip_stored_as_public_keeps_its_visibility(client, scenario):
-    """Rows from before the rule stay as they are: editing other fields doesn't touch them, and
-    they can be made non-public (but not public again)."""
+def test_a_public_trip_keeps_its_sharing_through_plain_edits(client, scenario):
+    """Editing other fields (or sending its visibility unchanged) doesn't touch a public trip's
+    sharing; another visibility stops it, and only the sharing settings start it again."""
     f = scenario
     login(client, f.alice)
     response = call(client, "PATCH", trip_path(f, "public"), {"title": "edited"})
     assert response.status_code == 200
     assert _trip_state(f.trips["public"].pk) == ("edited", "public", "unlisted")
+    response = call(client, "PATCH", trip_path(f, "public"), {"visibility": "public"})
+    assert response.status_code == 200
     response = call(client, "PATCH", trip_path(f, "public"), {"public_mode": "listed"})
-    assert response.status_code == 422
+    assert _trip_state(f.trips["public"].pk) == ("edited", "public", "unlisted")
     response = call(client, "PATCH", trip_path(f, "public"), {"visibility": "family"})
     assert response.status_code == 200
     assert _trip_state(f.trips["public"].pk) == ("edited", "family", "")
@@ -638,7 +641,7 @@ def test_a_purpose_defaulting_to_public_makes_no_public_trip(client, scenario):
     login(client, f.alice)
     response = call(client, "POST", f"{API}/trips", {**NEW_TRIP, "purpose_id": f.alice_purpose.pk})
     assert response.status_code == 422
-    assert "can't be made public" in response.json()["detail"]
+    assert "Sharing settings" in response.json()["detail"]
 
 
 def test_owner_delete_removes_legs_and_participants(client, scenario):

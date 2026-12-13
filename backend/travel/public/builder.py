@@ -7,6 +7,7 @@ privilege on them.
 
 from __future__ import annotations
 
+import json
 import logging
 from typing import Any
 
@@ -46,14 +47,19 @@ def queue_stale(using: str = "default") -> int:
     return _scalar("SELECT app.public_queue_stale()", [], using)
 
 
+def _json(value: Any) -> Any:
+    # Django reads jsonb as text (its JSONField decodes it); a raw cursor gets the text.
+    return json.loads(value) if isinstance(value, str) else value
+
+
 def preview(trip_id: int, using: str = "default") -> dict | None:
     """What the trip's public page would show; only for those who may read its sharing
     settings (the function refuses anyone else). None for a trip that can't be shared."""
-    return _scalar("SELECT app.public_preview(%s)", [trip_id], using)
+    return _json(_scalar("SELECT app.public_preview(%s)", [trip_id], using))
 
 
 def status(trip_id: int, using: str = "default") -> dict | None:
-    return _scalar("SELECT app.public_status(%s)", [trip_id], using)
+    return _json(_scalar("SELECT app.public_status(%s)", [trip_id], using))
 
 
 def set_public_photos(trip_id: int, media_ids: list[int], using: str = "default") -> int:

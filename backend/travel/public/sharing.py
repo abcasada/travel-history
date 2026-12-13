@@ -164,7 +164,7 @@ def profile_out(user) -> dict[str, Any]:
 
 def set_profile(user, *, enabled: bool, slug: str, display_name: str) -> dict[str, Any]:
     if not policy.can_manage_public_profile(user):
-        raise TripError(403, "only Admins and Members have a public profile")
+        raise TripError(403, "not allowed")
     slug = slug.strip().lower()
     display_name = display_name.strip()
     if enabled or slug:

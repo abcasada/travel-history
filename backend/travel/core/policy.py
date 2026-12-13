@@ -166,9 +166,9 @@ def can_share_trip(user, trip: Trip) -> bool:
 
 
 def can_manage_public_profile(user) -> bool:
-    """One's own public profile (the page listing one's listed trips): Admins and Members, who
-    may share trips; the row is own-only under RLS (core 0002)."""
-    return can_create(user)
+    """One's own public profile (the page listing one's listed trips): every active account,
+    Viewers too (§6.3 "Public profile": own); the row is own-only under RLS (core 0002)."""
+    return is_family(user)
 
 
 def can_set_trip_purpose(user, trip: Trip, purpose: Purpose) -> bool:

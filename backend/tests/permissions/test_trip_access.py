@@ -39,6 +39,7 @@ FLAGS = (
     "merge",
     "join",
     "transfer",
+    "share",
     "read_only",
 )
 
@@ -50,11 +51,11 @@ def block(*values):
 # Alice's family trip: alice owns it; bob (Member) and victor (Viewer) are on it; carol (Member)
 # and the Admin are not.
 FAMILY_TRIP = {
-    "alice": block(T, T, T, "core", T, T, T, T, T, T, T, F, T, None),
-    "bob": block(F, F, T, "contribution", F, F, F, F, T, F, F, T, F, None),
-    "admin": block(T, F, F, "core", T, T, T, T, T, F, T, F, F, "not_on_trip"),
-    "carol": block(F, F, F, None, F, F, F, F, F, F, F, F, F, "not_on_trip"),
-    "victor": block(F, F, F, None, F, F, F, F, F, F, F, F, F, "viewer"),
+    "alice": block(T, T, T, "core", T, T, T, T, T, T, T, F, T, T, None),
+    "bob": block(F, F, T, "contribution", F, F, F, F, T, F, F, T, F, F, None),
+    "admin": block(T, F, F, "core", T, T, T, T, T, F, T, F, F, F, "not_on_trip"),
+    "carol": block(F, F, F, None, F, F, F, F, F, F, F, F, F, F, "not_on_trip"),
+    "victor": block(F, F, F, None, F, F, F, F, F, F, F, F, F, F, "viewer"),
 }
 
 
@@ -96,6 +97,7 @@ def _policy_flags(user, trip) -> dict:
         "merge": policy.can_merge_trip(user, trip),
         "join": policy.can_join_into(user, trip),
         "transfer": policy.can_offer_trip(user, trip),
+        "share": policy.can_share_trip(user, trip),
     }
 
 
@@ -213,8 +215,8 @@ def test_viewer_owned_trip_access_block(client, scenario, victors_trip):
     trip = victors_trip[0]
     body = call(as_actor(client, f, "victor"), "GET", f"{API}/trips/{trip.pk}").json()
     assert body["is_owner"] is True
-    # Frozen, but still the Viewer's to hand on (item 35, D-360).
-    assert body["access"] == block(F, F, F, None, F, F, F, F, F, F, F, F, T, "viewer")
+    # Frozen, but still the Viewer's to hand on (item 35, D-360); not to share (D-420).
+    assert body["access"] == block(F, F, F, None, F, F, F, F, F, F, F, F, T, F, "viewer")
 
 
 def test_anonymous_gets_no_access(scenario):

@@ -1114,6 +1114,12 @@ MATRIX = {
     "offer_alice_family_trip":                  (F, T, F, F, F, F, F),
     "accept_trip_offer_to_self":                (T, T, T, T, F, F, F),
     "read_alices_offer_to_carol":               (F, T, F, T, F, F, F),
+    # Public sharing (item 38, D-420): the owner alone shares and picks photos; core editors
+    # see the preview; every active account keeps its own public profile.
+    "share_alice_family_trip":                  (F, T, F, F, F, F, F),
+    "preview_alice_family_trip":                (T, T, F, F, F, F, F),
+    "pick_alice_family_public_photos":          (F, T, F, F, F, F, F),
+    "edit_own_public_profile":                  (T, T, T, T, T, F, F),
 }  # fmt: skip
 
 CASES = [
@@ -1121,6 +1127,50 @@ CASES = [
     for action, row in MATRIX.items()
     for actor, expected in zip(ACTORS, row, strict=True)
 ]
+
+
+def _public_sharing_actions():
+    """Item 38 (D-420): sharing alice's family trip publicly, its preview, picking its public
+    photos (all as SQL as travel_app and as policy), and one's own public profile."""
+    family = lambda f: f.trips["family"]  # noqa: E731
+
+    def own_profile(f, a):
+        from travel.accounts.models import PublicProfile
+
+        return inserts(
+            lambda: PublicProfile.objects.create(
+                user_id=uid(f, a), slug=f"profile-{uid(f, a)}", display_name="Synthetic"
+            )
+        )
+
+    return {
+        "share_alice_family_trip": (
+            lambda f, a: updates(Trip, family(f).pk, visibility="public", public_mode="unlisted"),
+            lambda f, u: policy.can_share_trip(u, family(f)),
+        ),
+        "preview_alice_family_trip": (
+            lambda f, a: _rolled_back(
+                lambda: _merge_call("SELECT app.public_preview(%s)", [family(f).pk])
+            ),
+            lambda f, u: policy.can_view_trip_sharing(u, family(f)),
+        ),
+        "pick_alice_family_public_photos": (
+            lambda f, a: _rolled_back(
+                lambda: _merge_call(
+                    "SELECT app.set_public_photos(%s, %s::bigint[])",
+                    [family(f).pk, [f.bob_photo.pk]],
+                )
+            ),
+            lambda f, u: policy.can_share_trip(u, family(f)),
+        ),
+        "edit_own_public_profile": (
+            own_profile,
+            lambda f, u: policy.can_manage_public_profile(u),
+        ),
+    }
+
+
+ACTIONS.update(_public_sharing_actions())
 
 
 def test_every_action_has_a_matrix_row():

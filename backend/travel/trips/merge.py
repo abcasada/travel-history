@@ -89,7 +89,8 @@ STOP_REFERENCES = {
 }
 # Trip ids held without a foreign key.
 UNLINKED_TRIP_IDS = {
-    "public_publictripsnapshot.trip_id": "deleted (none exist before T37)",
+    "public_publictripsnapshot.trip_id": "deleted; the survivor's is rebuilt (D-420)",
+    "public_publictripstate.trip_id": "deleted with the other trip (trigger); survivor queued",
     "trips_transferoffer.object_id": "a pending offer for either trip refuses the merge",
     "accounts_auditlog.object_id": "history, kept",
 }
