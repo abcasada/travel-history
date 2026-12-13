@@ -40,6 +40,9 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.adamcasada.travel.R
 import com.adamcasada.travel.core.pairing.PairLinkException.Reason
+import com.adamcasada.travel.imports.TimelineAccess
+import com.adamcasada.travel.imports.TimelineMessage
+import com.adamcasada.travel.imports.TimelineUiState
 import com.adamcasada.travel.pairing.PairingCheck
 import com.adamcasada.travel.pairing.PairingUiState
 import com.adamcasada.travel.upload.UploadListState
@@ -53,12 +56,17 @@ data class PairingActions(
     val unpair: () -> Unit,
 )
 
+/** "Upload a Timeline export" (D-430): open the system file picker; hide the last message. */
+data class TimelineActions(val pick: () -> Unit, val dismiss: () -> Unit)
+
 @Composable
 fun PairingApp(
     state: PairingUiState,
     actions: PairingActions,
     uploads: UploadListState,
     uploadActions: UploadActions,
+    timeline: TimelineUiState,
+    timelineActions: TimelineActions,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -71,7 +79,11 @@ fun PairingApp(
         val paired = state.paired
         when {
             state.loading -> CircularProgressIndicator()
-            paired != null -> PairedContent(paired.server, paired.host, paired.tokenPrefix, state.check, actions, uploads, uploadActions)
+            paired != null -> {
+                PairedContent(paired.server, paired.host, paired.tokenPrefix, state.check, actions, uploads, uploadActions)
+                TimelineSection(timeline, timelineActions)
+                PairedFooter(paired.server, actions)
+            }
             else -> NotPairedContent(state.linkError, actions)
         }
     }
@@ -164,7 +176,6 @@ private fun PairedContent(
     uploads: UploadListState,
     uploadActions: UploadActions,
 ) {
-    val context = LocalContext.current
     Text(
         stringResource(R.string.paired_title),
         style = MaterialTheme.typography.headlineSmall,
@@ -184,10 +195,58 @@ private fun PairedContent(
         OutlinedButton(onClick = actions.recheck) { Text(stringResource(R.string.check_again)) }
     }
     UploadList(uploads, uploadActions)
+}
+
+@Composable
+private fun PairedFooter(server: String, actions: PairingActions) {
+    val context = LocalContext.current
     OutlinedButton(onClick = {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("$server/app/")))
     }) { Text(stringResource(R.string.open_app)) }
     OutlinedButton(onClick = actions.unpair) { Text(stringResource(R.string.unpair)) }
+}
+
+/**
+ * Timeline exports (D-430): offered only when the server says this pairing may upload them;
+ * a pairing without them gets one sentence on how to add them.
+ */
+@Composable
+private fun TimelineSection(state: TimelineUiState, actions: TimelineActions) {
+    when (state.access) {
+        TimelineAccess.UNKNOWN -> return
+        TimelineAccess.NOT_ALLOWED -> {
+            Text(stringResource(R.string.timeline_not_allowed))
+            return
+        }
+        TimelineAccess.ALLOWED -> Unit
+    }
+    Text(
+        stringResource(R.string.timeline_title),
+        style = MaterialTheme.typography.titleLarge,
+        modifier = Modifier.semantics { heading() },
+    )
+    Text(stringResource(R.string.timeline_intro))
+    if (state.copying) {
+        CircularProgressIndicator()
+        Text(stringResource(R.string.timeline_copying), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+    } else {
+        Button(onClick = actions.pick, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.timeline_pick)) }
+    }
+    state.message?.let { message ->
+        Text(
+            stringResource(timelineText(message)),
+            color = if (message == TimelineMessage.QUEUED) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        TextButton(onClick = actions.dismiss) { Text(stringResource(R.string.close)) }
+    }
+}
+
+private fun timelineText(message: TimelineMessage) = when (message) {
+    TimelineMessage.QUEUED -> R.string.timeline_queued
+    TimelineMessage.NOT_JSON -> R.string.timeline_not_json
+    TimelineMessage.TOO_LARGE -> R.string.timeline_too_large
+    TimelineMessage.UNREADABLE -> R.string.timeline_unreadable
 }
 
 private fun errorText(reason: Reason) = when (reason) {

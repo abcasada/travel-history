@@ -33,6 +33,9 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.adamcasada.travel.core.api.UploadApi
 import com.adamcasada.travel.core.pairing.PairLink
+import com.adamcasada.travel.imports.ImportAccess
+import com.adamcasada.travel.imports.TimelineImportViewModel
+import com.adamcasada.travel.pairing.PairingCheck
 import com.adamcasada.travel.pairing.PairingViewModel
 import com.adamcasada.travel.share.ContentSharedFiles
 import com.adamcasada.travel.share.SharePhase
@@ -43,10 +46,13 @@ import com.adamcasada.travel.ui.PairingApp
 import com.adamcasada.travel.ui.ShareActions
 import com.adamcasada.travel.ui.SharePairFirst
 import com.adamcasada.travel.ui.ShareScreen
+import com.adamcasada.travel.ui.TimelineActions
 import com.adamcasada.travel.ui.TravelTheme
 import com.adamcasada.travel.ui.UploadActions
 import com.adamcasada.travel.upload.UploadListViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -105,7 +111,31 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val timeline: TimelineImportViewModel by viewModels {
+        viewModelFactory {
+            initializer {
+                val app = application as TravelApp
+                val access = ImportAccess {
+                    val session = app.pairingStore.load()?.let { UploadApi(it, app.httpClient).session() }
+                    session?.importLimits?.takeIf { session.canImportTimeline }
+                }
+                TimelineImportViewModel(
+                    app.uploads,
+                    ContentSharedFiles(app.contentResolver),
+                    access,
+                    Dispatchers.IO,
+                    start = app.scheduler::start,
+                )
+            }
+        }
+    }
+
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    // The system file picker: the app reads only the file the person picks (D-430).
+    private val pickTimeline = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) timeline.picked(uri.toString())
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -119,6 +149,10 @@ class MainActivity : ComponentActivity() {
             unpair = pairing::unpair,
         )
         val uploadActions = UploadActions(retry = uploads::retry, remove = uploads::remove, clear = uploads::clearDone)
+        val timelineActions = TimelineActions(
+            pick = { pickTimeline.launch(TIMELINE_TYPES) },
+            dismiss = timeline::dismissMessage,
+        )
         val shareActions = ShareActions(
             setTrip = share::setTrip,
             choose = share::choose,
@@ -130,15 +164,30 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { share.queued.collect { askForNotifications() } }
         }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) { timeline.queued.collect { askForNotifications() } }
+        }
+        // What the pairing may import, asked again whenever the server accepts it anew.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                pairing.state.map { it.paired to it.check }.distinctUntilChanged().collect { (paired, check) ->
+                    when {
+                        paired == null -> timeline.reset()
+                        check == PairingCheck.OK -> timeline.refresh()
+                    }
+                }
+            }
+        }
         setContent {
             TravelTheme {
                 Surface {
                     val pairingState by pairing.state.collectAsStateWithLifecycle()
                     val uploadState by uploads.state.collectAsStateWithLifecycle()
                     val shareState by share.state.collectAsStateWithLifecycle()
+                    val timelineState by timeline.state.collectAsStateWithLifecycle()
                     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                         if (shareState.phase == SharePhase.NONE) {
-                            PairingApp(pairingState, pairingActions, uploadState, uploadActions)
+                            PairingApp(pairingState, pairingActions, uploadState, uploadActions, timelineState, timelineActions)
                         } else {
                             Column(
                                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 24.dp),
@@ -178,6 +227,11 @@ class MainActivity : ComponentActivity() {
             return
         }
         ContentSharedFiles(contentResolver).parse(intent)?.let(share::offer)
+    }
+
+    private companion object {
+        /** Timeline exports are `.json`; some file managers label them as text or bytes. */
+        val TIMELINE_TYPES = arrayOf("application/json", "text/plain", "application/octet-stream")
     }
 
     private fun askForNotifications() {

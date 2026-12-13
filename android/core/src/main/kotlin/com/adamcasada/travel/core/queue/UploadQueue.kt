@@ -6,12 +6,15 @@ import kotlinx.serialization.json.Json
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
- * One file waiting to go to a trip. Kept on the device only: [displayName] (the shared file's
- * name, for notifications) is never sent; the server learns the trip id, the size and the bytes.
+ * One file waiting to go to a trip, or a Timeline export waiting to go to the account's history
+ * ([Kind.TIMELINE], D-430). Kept on the device only: [displayName] (the file's name, for the
+ * list and notifications) is never sent; the server learns the trip id (or the import kind), the
+ * size and the bytes.
  */
 @Serializable
 data class QueuedUpload(
     val localId: String,
+    /** 0 for a Timeline export. */
     val tripId: Long,
     /** The trip's title when it was picked from the list (D-390); "" when typed as a number. */
     val tripTitle: String = "",
@@ -36,7 +39,23 @@ data class QueuedUpload(
     val createdAt: Long = 0,
     /** A finished item's result was already put in a notification (one per batch, never twice). */
     val reported: Boolean = false,
+    /** Absent in queue files written before D-430: a photo. */
+    val kind: Kind = Kind.PHOTO,
+    /** A Timeline export's import on the server, once its upload completed. */
+    val batchId: Long? = null,
+    /** The server already had this exact file (D-100): nothing new was imported. */
+    val duplicate: Boolean = false,
 ) {
+    @Serializable
+    enum class Kind {
+        PHOTO,
+
+        /** A Google Timeline export (`google_timeline`) for the account's location history. */
+        TIMELINE,
+    }
+
+    val isTimeline: Boolean get() = kind == Kind.TIMELINE
+
     @Serializable
     enum class State {
         /** Waiting for its first run. */
@@ -148,6 +167,8 @@ class UploadQueue(private val store: QueueStore) {
                     failure = "",
                     detail = "",
                     reported = false,
+                    batchId = null,
+                    duplicate = false,
                 )
             }
         }

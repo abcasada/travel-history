@@ -10,12 +10,20 @@ data class CompanionSession(
     val name: String,
     val scopes: List<String>,
     @SerialName("photo_limits") val photoLimits: PhotoLimits,
+    /** Only with the `imports` scope, asked for when the device was added (D-430). */
+    @SerialName("import_limits") val importLimits: ImportLimits? = null,
 ) {
     /** Paired after the trip list existed: the share screen offers trips by name. */
     val canListTrips: Boolean get() = TRIPS_READ in scopes
 
+    /** Allowed to upload Timeline exports: the paired screen offers it. */
+    val canImportTimeline: Boolean
+        get() = IMPORTS in scopes && importLimits?.kinds?.contains(GOOGLE_TIMELINE) == true
+
     companion object {
         const val TRIPS_READ = "trips_read"
+        const val IMPORTS = "imports"
+        const val GOOGLE_TIMELINE = "google_timeline"
     }
 }
 

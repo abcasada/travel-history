@@ -22,5 +22,8 @@ data class UploadState(
         const val DONE = "done"
         const val FAILED = "failed"
         const val ABORTED = "aborted"
+
+        /** Only for imports ([com.adamcasada.travel.core.upload.ImportTarget]): the server already had these bytes. */
+        const val DUPLICATE = "duplicate"
     }
 }

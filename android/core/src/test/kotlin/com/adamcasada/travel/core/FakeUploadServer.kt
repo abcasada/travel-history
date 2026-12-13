@@ -12,7 +12,8 @@ const val TOKEN = "upl_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 /**
  * The companion API as docs/companion-upload.md describes it, in memory: per-token uploads,
  * chunk order and checksums, repeat of the last chunk, complete, processing, abort; the token's
- * session and the trip list (D-390). Tests add
+ * session and the trip list (D-390); with the `imports` scope the import uploads and their
+ * batches (D-430). Tests add
  * [faults] (answers given once, before the normal handling) to drive the retry paths.
  */
 class FakeUploadServer(
@@ -27,7 +28,24 @@ class FakeUploadServer(
         var mediaId: Long? = null
         var error = ""
         var polls = 0
+
+        /** An import upload (`/uploads`): its kind, the file name sent, and its batch once complete. */
+        var importKind: String? = null
+        var filename = ""
+        var batchId: Long? = null
     }
+
+    class Batch(val id: Long, val kind: String) {
+        var status = "queued"
+        var error = ""
+        var polls = 0
+    }
+
+    val batches = LinkedHashMap<Long, Batch>()
+
+    /** What an import's processing ends in: "done", "duplicate", "failed" or "unsupported". */
+    var importResult = "done"
+    private var nextBatchId = 900L
 
     class Fault(val method: String, val pathSuffix: String, val response: MockResponse)
 
@@ -85,8 +103,24 @@ class FakeUploadServer(
             method == "GET" && path == "companion/session" -> json(
                 200,
                 """{"token_prefix":"upl_AAAA","name":"Synthetic phone","scopes":[${scopes.joinToString(",") { "\"$it\"" }}],""" +
-                    """"photo_limits":{"max_bytes":41943040,"chunk_bytes":$chunkSize,"max_pixels":64000000,"formats":["jpeg","png","webp","heif"]}}""",
+                    """"photo_limits":{"max_bytes":41943040,"chunk_bytes":$chunkSize,"max_pixels":64000000,"formats":["jpeg","png","webp","heif"]},""" +
+                    """"import_limits":${if ("imports" in scopes) importLimits else "null"}}""",
             )
+            (parts[0] == "uploads" || parts[0] == "imports") && "imports" !in scopes ->
+                json(403, """{"detail":"this device's pairing can't do that (no imports scope)"}""")
+            method == "POST" && path == "uploads" -> startImport(request)
+            method == "GET" && parts.size == 2 && parts[0] == "uploads" -> withImport(parts[1]) { importState(200, it) }
+            method == "PUT" && parts.size == 4 && parts[0] == "uploads" && parts[2] == "chunks" ->
+                withImport(parts[1]) { chunk(it, parts[3].toInt(), request) }
+            method == "POST" && parts.size == 3 && parts[0] == "uploads" && parts[2] == "complete" -> withImport(parts[1]) { completeImport(it) }
+            method == "DELETE" && parts.size == 2 && parts[0] == "uploads" -> withImport(parts[1]) {
+                if (it.status == "open") it.status = "aborted"
+                MockResponse.Builder().code(204).build()
+            }
+            method == "GET" && parts.size == 2 && parts[0] == "imports" -> {
+                val batch = parts[1].toLongOrNull()?.let { batches[it] } ?: return json(404, """{"detail":"Not Found"}""")
+                batchState(200, progress(batch))
+            }
             method == "GET" && path == "companion/trips" ->
                 if ("trips_read" in scopes) {
                     json(200, tripList.joinToString(",", "[", "]"))
@@ -116,6 +150,61 @@ class FakeUploadServer(
         uploads[upload.id] = upload
         return state(201, upload)
     }
+
+    /** Import limits as the session reports them with the `imports` scope. */
+    var importLimits = """{"max_bytes":2147483648,"chunk_bytes":$chunkSize,"kinds":["google_timeline","gpx"]}"""
+
+    private fun startImport(request: RecordedRequest): MockResponse {
+        val body = request.body?.utf8() ?: ""
+        val size = Regex(""""size":(\d+)""").find(body)?.groupValues?.get(1)?.toLong()
+            ?: return json(422, """{"detail":"bad body"}""")
+        val kind = Regex(""""kind":"([a-z_]+)"""").find(body)?.groupValues?.get(1) ?: return json(422, """{"detail":"bad body"}""")
+        if (kind !in setOf("google_timeline", "gpx")) return json(422, """{"detail":"the companion uploads only Timeline and GPX files"}""")
+        if (size == 0L) return json(422, """{"detail":"empty file"}""")
+        val upload = Upload(UUID.randomUUID().toString(), 0, size)
+        upload.importKind = kind
+        upload.filename = Regex(""""filename":"([^"]*)"""").find(body)?.groupValues?.get(1).orEmpty()
+        uploads[upload.id] = upload
+        return importState(201, upload)
+    }
+
+    private fun completeImport(upload: Upload): MockResponse {
+        if (upload.status != "open") return json(409, """{"detail":"upload is not open"}""")
+        if (upload.data.size().toLong() != upload.total) return json(409, """{"detail":"upload is incomplete"}""")
+        upload.status = "complete"
+        val batch = Batch(nextBatchId++, upload.importKind!!)
+        batches[batch.id] = batch
+        upload.batchId = batch.id
+        return batchState(202, batch)
+    }
+
+    private fun progress(batch: Batch): Batch {
+        if (batch.status == "queued" && ++batch.polls > processingPolls) {
+            batch.status = importResult
+            if (importResult == "failed") batch.error = "ParseError: not a Timeline export"
+        }
+        return batch
+    }
+
+    private fun withImport(id: String, handle: (Upload) -> MockResponse): MockResponse {
+        val upload = uploads[id]?.takeIf { it.importKind != null } ?: return json(404, """{"detail":"Not Found"}""")
+        return handle(upload)
+    }
+
+    private fun importState(code: Int, u: Upload): MockResponse =
+        json(
+            code,
+            """{"id":"${u.id}","filename":"${u.filename}","kind":"${u.importKind}","total_size":${u.total},""" +
+                """"chunk_size":$chunkSize,"received_bytes":${u.data.size()},"next_index":${u.nextIndex},""" +
+                """"status":"${u.status}","import_batch_id":${u.batchId ?: "null"}}""",
+        )
+
+    private fun batchState(code: Int, b: Batch): MockResponse =
+        json(
+            code,
+            """{"id":${b.id},"kind":"${b.kind}","status":"${b.status}","original_name":null,"size_bytes":null,""" +
+                """"summary":{},"error":"${b.error}","created_at":"2026-01-01T00:00:00Z","finished_at":null}""",
+        )
 
     private fun get(upload: Upload): MockResponse {
         if (upload.status == "processing" && ++upload.polls > processingPolls) {

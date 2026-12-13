@@ -21,6 +21,7 @@ object Sentences {
 
     /** What a failed item says, ending with what to do. */
     fun failure(item: QueuedUpload): String {
+        if (item.isTimeline) return timelineFailure(item)
         val trip = trip(item)
         val detail = item.detail.trim().trimEnd('.').takeIf { it.isNotEmpty() }
         return when (reasonOf(item)) {
@@ -48,17 +49,42 @@ object Sentences {
         }
     }
 
+    /** A Timeline export's failure (D-430); the trip reasons don't occur for it. */
+    private fun timelineFailure(item: QueuedUpload): String {
+        val detail = item.detail.trim().trimEnd('.').takeIf { it.isNotEmpty() }
+        return when (reasonOf(item)) {
+            FailureReason.REJECTED ->
+                "The server refused this file" + (detail?.let { ": $it" } ?: "") + ". Retrying won't change that."
+            FailureReason.PROCESSING_FAILED ->
+                "The server couldn't import this file" + (detail?.let { ": $it" } ?: "") +
+                    ". Check that it is the Timeline export, then remove this and pick it again."
+            FailureReason.TOO_MANY_RESTARTS -> "The server kept losing this upload. Retry it later."
+            FailureReason.FILE_MISSING ->
+                "The copy of this file on the phone is gone. Remove this and pick the export again."
+            else -> "This file couldn't be imported" + (detail?.let { ": $it" } ?: "") + ". Retry it, or remove it."
+        }
+    }
+
     /** One line saying where an item stands. */
     fun status(item: QueuedUpload): String = when (item.state) {
         State.QUEUED -> "Waiting to start."
         State.SENDING -> "Sending, ${percent(item)}%."
         State.WAITING -> "Couldn't finish just now; it will try again soon." +
             (item.detail.trim().takeIf { it.isNotEmpty() }?.let { " ($it)" } ?: "")
-        State.PROCESSING -> "Sent. The server is preparing the photo."
+        State.PROCESSING ->
+            if (item.isTimeline) "Sent. The server is importing it into your history." else "Sent. The server is preparing the photo."
         State.NEEDS_PAIRING -> "Paused. Pair this phone again to continue."
-        State.DONE -> "Added to ${trip(item)}."
+        State.DONE -> when {
+            !item.isTimeline -> "Added to ${trip(item)}."
+            item.duplicate -> "Already imported: the server had this exact file, so nothing changed."
+            else -> "Imported into your location history. The Imports page in Travel shows what it added."
+        }
         State.FAILED -> failure(item)
     }
+
+    /** What the list calls an item: the photo and its trip, or the Timeline export. */
+    fun title(item: QueuedUpload): String =
+        if (item.isTimeline) "Timeline export (${item.displayName})" else "${item.displayName} to ${trip(item)}"
 
     fun percent(item: QueuedUpload): Int =
         if (item.size <= 0) 0 else (item.sentBytes * 100 / item.size).toInt().coerceIn(0, 100)
@@ -84,7 +110,7 @@ data class UploadRow(
             val failed = item.state == State.FAILED
             return UploadRow(
                 localId = item.localId,
-                title = "${item.displayName} to ${Sentences.trip(item)}",
+                title = Sentences.title(item),
                 status = Sentences.status(item),
                 progress = if (item.state == State.SENDING) Sentences.percent(item) else null,
                 canRetry = failed && Sentences.reasonOf(item) != FailureReason.FILE_MISSING,

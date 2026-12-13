@@ -2,6 +2,8 @@ package com.adamcasada.travel.core.api
 
 import com.adamcasada.travel.core.pairing.Pairing
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -20,11 +22,12 @@ import java.util.concurrent.TimeUnit
 
 /**
  * The endpoints an upload token may call (docs/companion-upload.md): the photo uploads, the
- * token's own session and the trip picker. One blocking call per method; run them off the main
- * thread. Every failure is an [ApiException].
+ * token's own session, the trip picker and, with the `imports` scope, the Timeline uploads. One
+ * blocking call per method; run them off the main thread. Every failure is an [ApiException].
  *
  * What goes over the wire: the token (header), the trip id, the file's size, each chunk's bytes
- * and its SHA-256. No file name, no device details, nothing else (D-310).
+ * and its SHA-256; for an import, its kind and a file name fixed by kind. No picked file's name,
+ * no device details, nothing else (D-310, D-430).
  */
 class UploadApi(private val pairing: Pairing, private val client: OkHttpClient) {
     private val base: HttpUrl = pairing.apiBase.toHttpUrl()
@@ -62,6 +65,43 @@ class UploadApi(private val pairing: Pairing, private val client: OkHttpClient) 
      */
     fun trips(): List<CompanionTrip> =
         call(200, request("companion/trips").get().build(), ListSerializer(CompanionTrip.serializer()))
+
+    // --- Location history imports, with the `imports` scope (D-430) ---------------------------
+    // The file name sent is fixed by kind ([ImportTarget]), never the picked file's own name.
+
+    fun startImport(kind: String, filename: String, size: Long): ImportUploadState {
+        val body = JSON.encodeToString(ImportStart.serializer(), ImportStart(filename, size, kind, "application/json"))
+        return call(201, post("uploads", body.toRequestBody(JSON_TYPE)), ImportUploadState.serializer())
+    }
+
+    fun getImport(uploadId: String): ImportUploadState =
+        call(200, request("uploads/$uploadId").get().build(), ImportUploadState.serializer())
+
+    fun putImportChunk(uploadId: String, index: Int, body: RequestBody, sha256Hex: String): ImportUploadState =
+        call(
+            200,
+            request("uploads/$uploadId/chunks/$index").header("X-Chunk-SHA256", sha256Hex).put(body).build(),
+            ImportUploadState.serializer(),
+        )
+
+    fun completeImport(uploadId: String): ImportBatchState =
+        call(202, post("uploads/$uploadId/complete", EMPTY), ImportBatchState.serializer())
+
+    fun abortImport(uploadId: String) {
+        execute(request("uploads/$uploadId").delete().build(), 204) { }
+    }
+
+    /** The batch an import upload made (only this token's own: 404 for any other). */
+    fun importBatch(batchId: Long): ImportBatchState =
+        call(200, request("imports/$batchId").get().build(), ImportBatchState.serializer())
+
+    @Serializable
+    private data class ImportStart(
+        val filename: String,
+        val size: Long,
+        val kind: String,
+        @SerialName("content_type") val contentType: String,
+    )
 
     private fun request(path: String): Request.Builder =
         Request.Builder()

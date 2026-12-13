@@ -4,6 +4,7 @@ import com.adamcasada.travel.core.queue.QueuedUpload.State
 import com.adamcasada.travel.core.upload.ChunkSource
 import com.adamcasada.travel.core.upload.ChunkedUploader
 import com.adamcasada.travel.core.upload.FailureReason
+import com.adamcasada.travel.core.upload.ImportTarget
 import com.adamcasada.travel.core.upload.UploadOutcome
 
 /**
@@ -48,11 +49,23 @@ class QueueRunner(
                 continue
             }
             if (start.state != State.PROCESSING) queue.update(start.localId) { it.copy(state = State.SENDING) }
-            val outcome = uploader.upload(start.tripId, source, start.uploadId, start.completed, listenerFor(start.localId))
+            val target = if (start.isTimeline) {
+                uploader.importTarget(ImportTarget.GOOGLE_TIMELINE)
+            } else {
+                uploader.photoTarget(start.tripId)
+            }
+            val outcome = uploader.upload(target, source, start.uploadId, start.completed, listenerFor(start.localId))
             val now = clock()
             when (outcome) {
                 is UploadOutcome.Done -> {
-                    finish(start.localId) { it.copy(state = State.DONE, mediaId = outcome.mediaId, failure = "", detail = "") }
+                    finish(start.localId) {
+                        val result = it.copy(state = State.DONE, failure = "", detail = "")
+                        if (it.isTimeline) {
+                            result.copy(batchId = outcome.mediaId, duplicate = outcome.duplicate)
+                        } else {
+                            result.copy(mediaId = outcome.mediaId)
+                        }
+                    }
                     done++
                 }
                 is UploadOutcome.Failed -> {
@@ -116,7 +129,7 @@ class QueueRunner(
         copy(state = State.FAILED, failure = reason.name, detail = detail)
 
     private companion object {
-        /** A photo still processing after the uploader's polling: look again in a minute. */
+        /** A photo or import still processing after the uploader's polling: look again in a minute. */
         const val PROCESSING_RECHECK_MS = 60_000L
     }
 }

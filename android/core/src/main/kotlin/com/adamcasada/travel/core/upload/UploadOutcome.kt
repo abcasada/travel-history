@@ -2,8 +2,11 @@ package com.adamcasada.travel.core.upload
 
 /** How one upload attempt ended; the queue decides from this what happens next. */
 sealed interface UploadOutcome {
-    /** The server made the photo ([mediaId]). */
-    data class Done(val mediaId: Long?) : UploadOutcome
+    /**
+     * The server made the photo ([mediaId]), or imported the file (the batch's id; [duplicate]:
+     * it already had these bytes, D-100).
+     */
+    data class Done(val mediaId: Long?, val duplicate: Boolean = false) : UploadOutcome
 
     /** It will never succeed as it is; tell the person why ([reason], [detail]) and stop. */
     data class Failed(val reason: FailureReason, val detail: String) : UploadOutcome

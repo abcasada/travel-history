@@ -34,7 +34,7 @@
 
     <string name="close">Close</string>
 
-    <string name="uploads_title">Photos</string>
+    <string name="uploads_title">Uploads</string>
     <string name="uploads_empty">Nothing waiting. Share photos from your gallery to Travel to add them to a trip.</string>
     <string name="uploads_clear">Clear the ones added</string>
     <string name="upload_retry">Retry</string>
@@ -60,6 +60,16 @@
     <string name="share_trips_unavailable">Your trips couldn\'t be loaded just now. Type the trip\'s number instead.</string>
     <string name="share_add">Add to the trip</string>
     <string name="share_pair_first">Pair this phone with your Travel server first, then share the photos again.</string>
+
+    <string name="timeline_title">Timeline export</string>
+    <string name="timeline_intro">Add your Google Timeline to your location history in Travel. First export it on this phone: Settings, Location, Location services, Timeline, Export Timeline data. Then pick the exported file here. Travel reads only the file you pick.</string>
+    <string name="timeline_pick">Upload a Timeline export</string>
+    <string name="timeline_copying">Getting the file ready…</string>
+    <string name="timeline_queued">The export is queued. Its progress is in the list above, and a notification says when it\'s imported.</string>
+    <string name="timeline_not_json">That file isn\'t a Timeline export. Pick the .json file the export made.</string>
+    <string name="timeline_too_large">That file is larger than the server takes. Ask the person who runs Travel to raise the upload limit.</string>
+    <string name="timeline_unreadable">That file couldn\'t be read. Pick it again, or export the Timeline again.</string>
+    <string name="timeline_not_allowed">To upload Timeline exports from this phone, add it again on Upload devices with Timeline uploads allowed, then pair with the new code.</string>
 
     <string name="channel_progress">Photo upload progress</string>
     <string name="channel_results">Photo upload results</string>

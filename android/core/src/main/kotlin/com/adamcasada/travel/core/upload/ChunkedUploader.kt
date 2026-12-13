@@ -6,9 +6,10 @@ import com.adamcasada.travel.core.api.UploadState
 import java.io.IOException
 
 /**
- * Sends one photo to a trip through the resumable chunked upload API
- * (docs/companion-upload.md "The flow" and "Retries"), and resumes where the server says it
- * stopped. Blocking: the Android job runs it on a background thread.
+ * Sends one file through the resumable chunked upload API (docs/companion-upload.md "The flow"
+ * and "Retries"): a photo to a trip, or a Timeline export to the account's history
+ * ([UploadTarget], D-430). Resumes where the server says it stopped. Blocking: the Android job
+ * runs it on a background thread.
  *
  * The server's record is the truth: after anything unexpected the uploader asks for the upload
  * (`GET`) and continues at its `next_index`. Chunks and complete are safe to repeat. It never
@@ -38,8 +39,8 @@ class ChunkedUploader(
     }
 
     /**
-     * Uploads [source] to [tripId], resuming [resumeId] if given ([completed]: its complete was
-     * already accepted).
+     * Uploads [source] as a photo to [tripId], resuming [resumeId] if given ([completed]: its
+     * complete was already accepted).
      */
     fun upload(
         tripId: Long,
@@ -47,12 +48,25 @@ class ChunkedUploader(
         resumeId: String?,
         completed: Boolean,
         listener: Listener,
-    ): UploadOutcome = Run(tripId, source, resumeId, completed, listener).go()
+    ): UploadOutcome = upload(photoTarget(tripId), source, resumeId, completed, listener)
+
+    /** Uploads [source] to [target], as above. */
+    fun upload(
+        target: UploadTarget,
+        source: ChunkSource,
+        resumeId: String?,
+        completed: Boolean,
+        listener: Listener,
+    ): UploadOutcome = Run(target, source, resumeId, completed, listener).go()
+
+    fun photoTarget(tripId: Long): UploadTarget = PhotoTarget(api, tripId)
+
+    fun importTarget(kind: String): UploadTarget = ImportTarget(api, kind)
 
     private enum class Phase { START, GET, CHUNK, COMPLETE, POLL }
 
     private inner class Run(
-        val tripId: Long,
+        val target: UploadTarget,
         val source: ChunkSource,
         var uploadId: String?,
         var completed: Boolean,
@@ -85,13 +99,13 @@ class ChunkedUploader(
             val id = uploadId
             val state = if (id == null) {
                 phase = Phase.START
-                api.start(tripId, source.size).also {
+                target.start(source.size).also {
                     uploadId = it.id
                     listener.onStarted(it.id)
                 }
             } else {
                 phase = Phase.GET
-                api.get(id)
+                target.get(id)
             }
             return when (state.status) {
                 UploadState.OPEN -> {
@@ -102,7 +116,7 @@ class ChunkedUploader(
                     }
                     val sent = sendRemaining(state) ?: return UploadOutcome.Cancelled
                     phase = Phase.COMPLETE
-                    val processing = api.complete(sent.id)
+                    val processing = target.complete(sent.id)
                     markCompleted(sent.id)
                     poll(processing)
                 }
@@ -127,7 +141,7 @@ class ChunkedUploader(
                 val length = minOf(chunk, total - offset)
                 val sha = source.sha256(offset, length)
                 phase = Phase.CHUNK
-                state = api.putChunk(state.id, index, ChunkBody(source, offset, length), sha)
+                state = target.putChunk(state.id, index, ChunkBody(source, offset, length), sha)
                 if (state.nextIndex <= index) throw ApiException.BadResponse("chunk $index wasn't counted")
                 failures = 0
                 conflicts = 0
@@ -148,7 +162,7 @@ class ChunkedUploader(
                 waited += delay
                 delay = minOf(delay * 2, policy.pollMaxMillis)
                 phase = Phase.POLL
-                state = api.get(state.id)
+                state = target.get(state.id)
             }
             return finished(state)
         }
@@ -156,6 +170,7 @@ class ChunkedUploader(
         private fun finished(state: UploadState): UploadOutcome? =
             when (state.status) {
                 UploadState.DONE -> UploadOutcome.Done(state.mediaId)
+                UploadState.DUPLICATE -> UploadOutcome.Done(state.mediaId, duplicate = true)
                 UploadState.FAILED, UploadState.ABORTED ->
                     if (completed) {
                         UploadOutcome.Failed(FailureReason.PROCESSING_FAILED, state.error.ifEmpty { state.status })
@@ -229,7 +244,7 @@ class ChunkedUploader(
 
         private fun abortQuietly(id: String) {
             try {
-                api.abort(id)
+                target.abort(id)
             } catch (_: ApiException) {
                 // It expires on its own after a day.
             }

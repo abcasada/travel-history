@@ -58,7 +58,10 @@ class UploadNotifications(private val context: Context) {
         if (canPost()) manager.notify(PROGRESS_ID, progress(text))
     }
 
-    /** One notification per trip; tapping it opens the trip's page in the browser. */
+    /**
+     * One notification per trip, and one for Timeline exports; tapping it opens the trip's page
+     * (or the Imports page) in the browser.
+     */
     fun showResult(result: TripResult, server: String?) {
         if (!canPost()) return
         createChannels()
@@ -71,12 +74,15 @@ class UploadNotifications(private val context: Context) {
             .setAutoCancel(true)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
         if (server != null && result.added > 0) {
-            val view = Intent(Intent.ACTION_VIEW, Uri.parse("$server/app/trips/${result.tripId}"))
+            // A Timeline export's result is on the Imports page (D-430), a photo's on its trip.
+            val page = if (result.timeline) "$server/app/imports" else "$server/app/trips/${result.tripId}"
+            val view = Intent(Intent.ACTION_VIEW, Uri.parse(page))
             builder.setContentIntent(PendingIntent.getActivity(context, 0, view, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         } else {
             builder.setContentIntent(openApp())
         }
-        manager.notify(RESULT_BASE_ID + (result.tripId % 100_000).toInt(), builder.build())
+        val id = if (result.timeline) TIMELINE_RESULT_ID else RESULT_BASE_ID + (result.tripId % 100_000).toInt()
+        manager.notify(id, builder.build())
     }
 
     fun showPaused() {
@@ -110,6 +116,7 @@ class UploadNotifications(private val context: Context) {
         const val RESULT_CHANNEL = "upload_results"
         const val PROGRESS_ID = 1
         const val PAUSED_ID = 2
+        const val TIMELINE_RESULT_ID = 3
         const val RESULT_BASE_ID = 1000
     }
 }

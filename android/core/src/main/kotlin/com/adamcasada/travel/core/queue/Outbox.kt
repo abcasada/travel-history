@@ -6,6 +6,9 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 
+/** A file larger than the copy's limit; nothing of it is kept. */
+class TooLargeException(val maxBytes: Long) : IOException("the file is larger than ${maxBytes / (1024 * 1024)} MiB")
+
 /**
  * The app's private copies of shared files (`filesDir/outbox/`). A shared file's read grant ends
  * with the share, so each photo is copied here first and uploaded from the copy (D-310). Names are
@@ -32,7 +35,7 @@ class FileOutbox(private val dir: File) {
                     val n = input.read(buffer)
                     if (n < 0) break
                     total += n
-                    if (total > maxBytes) throw IOException("the file is larger than ${maxBytes / (1024 * 1024)} MiB")
+                    if (total > maxBytes) throw TooLargeException(maxBytes)
                     out.write(buffer, 0, n)
                 }
             }
