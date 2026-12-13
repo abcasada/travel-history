@@ -98,23 +98,26 @@ class ParsedFile:
     skipped: list[Skipped]
 
 
-def _records(handle, required: tuple[str, ...], kind: str) -> tuple[list[str], list[tuple[int, dict]]]:
+def _records(
+    handle, required: tuple[str, ...], kind: str
+) -> tuple[list[str], list[tuple[int, dict]]]:
     reader = csv.reader(handle)
     try:
         header = [normalize_header(name) for name in next(reader)]
     except StopIteration:
         raise FormatError("the file is empty") from None
     missing = [column for column in required if column not in header]
-    if missing:
-        other = detect_kind(header)
+    other = detect_kind(header)
+    # The two exports share column names, so a Flighty file read as MyFlightRadar24 (or the
+    # reverse) would parse into nonsense; the template's own header is no marker of either.
+    if missing or (other and other not in (kind, TEMPLATE)):
         hint = (
             f"; it looks like a {LABELS[other]} file, so choose that format"
             if other and other != kind
             else ""
         )
-        raise FormatError(
-            f"not a {LABELS[kind]} export: missing column(s) {', '.join(missing)}{hint}"
-        )
+        what = f"missing column(s) {', '.join(missing)}" if missing else "wrong columns"
+        raise FormatError(f"not a {LABELS[kind]} export: {what}{hint}")
     records = []
     for number, cells in enumerate(reader, start=2):  # row 1 is the header
         if number - 1 > MAX_ROWS:
@@ -197,7 +200,10 @@ def mfr24_sources(handle) -> tuple[list[Source], list[Skipped]]:
         flight = _pick(rec, "flight_number", "flight")
         dep, arr = _time(_pick(rec, "dep_time")), _time(_pick(rec, "arr_time"))
         warnings = []
-        for name, cell in (("dep_time", _pick(rec, "dep_time")), ("arr_time", _pick(rec, "arr_time"))):
+        for name, cell in (
+            ("dep_time", _pick(rec, "dep_time")),
+            ("arr_time", _pick(rec, "arr_time")),
+        ):
             if cell and _time(cell) is None and not _is_unknown_time(cell):
                 warnings.append(Issue(name, "bad_time", f"unrecognised time {cell!r}"))
         # 00:00:00 means "not known" in this export, so a real midnight departure is lost; the
@@ -219,7 +225,9 @@ def mfr24_sources(handle) -> tuple[list[Source], list[Skipped]]:
             "notes": _pick(rec, "note", "notes"),
         }
         if arr and not dep:
-            warnings.append(Issue("arr_time", "check", "arrival time ignored: there is no departure time"))
+            warnings.append(
+                Issue("arr_time", "check", "arrival time ignored: there is no departure time")
+            )
         sources.append(
             Source(
                 number,
@@ -320,17 +328,23 @@ def flighty_sources(handle) -> tuple[list[Source], list[Skipped]]:
             "date": date,
             "dep_time": dep_time,
             "arr_time": arr_time,
-            "arr_date": arr_date if arr_time and arr_date and arr_date != (date or dep_date) else "",
+            "arr_date": arr_date
+            if arr_time and arr_date and arr_date != (date or dep_date)
+            else "",
             "from": origin,
             "to": diverted or destination,
             "airline": _pick(rec, "airline"),
             "flight_number": flight,
-            "aircraft": _aircraft_code(_pick(rec, "aircraft_type_name", "aircraft_type", "aircraft")),
+            "aircraft": _aircraft_code(
+                _pick(rec, "aircraft_type_name", "aircraft_type", "aircraft")
+            ),
             "registration": _pick(rec, "tail_number", "registration"),
             "seat": _pick(rec, "seat"),
             "cabin_class": _pick(rec, "cabin_class"),
             "seat_type": _pick(rec, "seat_type"),
-            "purpose": "" if _pick(rec, "flight_reason").lower() == "other" else _pick(rec, "flight_reason"),
+            "purpose": ""
+            if _pick(rec, "flight_reason").lower() == "other"
+            else _pick(rec, "flight_reason"),
             "notes": notes,
         }
         sources.append(
@@ -367,13 +381,15 @@ def build(source: Source) -> ProcessedRow:
                 raw[name] = options[choice[name]]
         return process_row(raw, source.row_number)
 
+    def failed(row: ProcessedRow, name: str) -> bool:
+        return any(p.field == name for p in row.problems)
+
     row = attempt()
     for name, options in source.alternatives.items():
-        failed = lambda: any(p.field == name for p in row.problems)  # noqa: E731
-        while failed() and choice[name] + 1 < len(options):
+        while failed(row, name) and choice[name] + 1 < len(options):
             choice[name] += 1
             row = attempt()
-        if failed() and choice[name]:
+        if failed(row, name) and choice[name]:
             choice[name] = 0
             row = attempt()
     if row.fields["airline"] is None and source.original_airline:

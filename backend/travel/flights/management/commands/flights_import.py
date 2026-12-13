@@ -17,8 +17,8 @@ from django.utils import timezone
 from travel.accounts.models import User
 from travel.core import policy
 from travel.core.rls import rls_context
-from travel.history import importers, rawstore
 from travel.flights import formats
+from travel.history import importers, rawstore
 from travel.history.models import ImportBatch, RawFile
 
 from ._paths import repo_path
