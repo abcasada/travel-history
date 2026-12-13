@@ -5,7 +5,13 @@ import com.adamcasada.travel.core.queue.QueuedUpload.State
 import com.adamcasada.travel.core.queue.UploadQueue
 
 /** One trip's finished photos in a batch: what the result notification tells. */
-data class TripResult(val tripId: Long, val added: Int, val failed: Int, val firstFailure: QueuedUpload?)
+data class TripResult(
+    val tripId: Long,
+    val added: Int,
+    val failed: Int,
+    val firstFailure: QueuedUpload?,
+    val tripTitle: String = "",
+)
 
 data class NotificationText(val title: String, val body: String)
 
@@ -25,6 +31,7 @@ object ResultReporter {
         return items.groupBy { it.tripId }.map { (tripId, group) ->
             TripResult(
                 tripId = tripId,
+                tripTitle = group.firstOrNull { it.tripTitle.isNotBlank() }?.tripTitle.orEmpty(),
                 added = group.count { it.state == State.DONE },
                 failed = group.count { it.state == State.FAILED },
                 firstFailure = group.firstOrNull { it.state == State.FAILED },
@@ -35,7 +42,7 @@ object ResultReporter {
 
 object NotificationTexts {
     fun result(result: TripResult): NotificationText {
-        val trip = Sentences.trip(result.tripId)
+        val trip = Sentences.trip(result.tripId, result.tripTitle)
         val failure = result.firstFailure?.let { Sentences.failure(it) }.orEmpty()
         return when {
             result.failed == 0 -> NotificationText("${Sentences.photos(result.added)} added to $trip", "Tap to open the trip.")
@@ -62,7 +69,7 @@ object NotificationTexts {
         val current = open.firstOrNull { it.state == State.SENDING } ?: open.firstOrNull()
         val title = when {
             open.isEmpty() -> "Sending photos"
-            open.size == 1 -> "Sending a photo to ${Sentences.trip(open[0].tripId)}"
+            open.size == 1 -> "Sending a photo to ${Sentences.trip(open[0])}"
             else -> "Sending ${open.size} photos"
         }
         val body = when {

@@ -13,6 +13,8 @@ import java.util.concurrent.CopyOnWriteArrayList
 data class QueuedUpload(
     val localId: String,
     val tripId: Long,
+    /** The trip's title when it was picked from the list (D-390); "" when typed as a number. */
+    val tripTitle: String = "",
     /** The copy's name in the app's private outbox directory. */
     val file: String,
     val size: Long,

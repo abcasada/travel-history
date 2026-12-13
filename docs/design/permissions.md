@@ -100,6 +100,8 @@ object under §6.2. "Participant" means a Member whose person participates in th
 | Push subscriptions: take over this browser's endpoint from another account (presenting the endpoint, item 37) | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
 | Tracker ingestion (write points) | — | — | — | — | — | device token only: into its owner's history, while the token is live and the owner an active Admin/Member |
 | Photos: upload with an upload token (start, chunks, complete, status, abort) | — | — | — | — | — | upload token only: its own uploads, to trips its owner may add photos to (owner or participant, active Admin/Member), while the token is live; nothing else readable or writable |
+| Companion: the token's own session (prefix, name, scopes, photo limits; item 44b, D-390) | — | — | — | — | — | upload token only, while live (any scope); browser sessions and OIDC bearers 401 |
+| Companion: trip picker list (id, title, dates of confirmed trips its owner may add photos to; ≤ 50) | — | — | — | — | — | upload token with `trips_read` only, while live; through the view `trips_companiontrip` (empty to every other context); a token without the scope 403, revoked or another account's sees nothing of this account |
 | Access requests, allowlist, invites, roles (approve / reject / allowlist add / invite create / account link need a sign-in ≤ 5 min old; a decision is final and the deciding Admin's own; items 36, 37) | ✅ | ❌ | ❌ | ❌ | ❌ | submit request only (`/request-access` while on; a bare pending row); with an open invite link, redeem it once (`/invite/<token>`: marks it used and stores the request naming it) |
 | Transfer offers: offer a trip (one or many as a batch; only confirmed trips; to an active Admin or Member other than oneself), withdraw it while pending (item 35, D-360) | own trips only (never another's: D-17) | ✅ own | ❌ | ❌ | own trips (frozen since D-300: the one change left to them) | ❌ |
 | Transfer offers: offer a vehicle, withdraw it | the vehicles they manage (not as Admin) | managing user | managing user | managing user | managing user | ❌ |
@@ -198,6 +200,14 @@ Notes:
     returns nothing to it. A revoked token, or an inactive or Viewer account's, sees nothing.
   - `media_photoupload`: a browser or bearer request can't start an upload in a token's name;
     a revoked token's upload can be failed or aborted, never marked done.
+  - Scopes (item 44b, D-390): `scopes` is a fixed set, `photos` always, `trips_read` on tokens
+    made since accounts 0009 (older ones re-pair). `trips_read` opens only the view
+    `trips_companiontrip` (trips 0016: id, title, dates; confirmed trips, `app.can_contribute`,
+    `app.upload_token_has_scope`), owner-owned and SELECT-only for the app role; no table
+    policy changes. `GET /companion/session` and `GET /companion/trips` take the upload token
+    only. Tests: `tests/permissions/test_companion_api.py` (every actor; live, photos-only,
+    revoked, another account's and no token; API and the view as `travel_app`; candidates,
+    order, cap, a trip transferred away) and the closure test for both scope sets.
   - Tests: `tests/permissions/test_upload_tokens.py` (matrix rows for viewing, creating,
     revoking and deleting tokens; the API for every actor; every RLS table empty to a token;
     trips, account, photos and uploads it reads; writes refused; revoked, inactive, Viewer and

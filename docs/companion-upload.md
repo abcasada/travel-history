@@ -22,17 +22,26 @@ Send it on every request:
 Authorization: Bearer upl_…
 ```
 
-No cookies, no CSRF token. What the token can do:
+No cookies, no CSRF token. What the token can do depends on its **scopes**, fixed when it is
+made (D-390):
 
-- start an upload to a trip its account may add photos to (the trip's owner, or a participant;
-  Admin or Member accounts);
-- send chunks to, complete, read the status of, and abort **its own** uploads.
+- `photos` (every token): start an upload to a trip its account may add photos to (the trip's
+  owner, or a participant; Admin or Member accounts); send chunks to, complete, read the status
+  of, and abort **its own** uploads; read its own session (below);
+- `trips_read` (tokens made since item 44b): list those trips for the app's picker, by id,
+  title and dates only.
 
 Nothing else. Every other endpoint answers 401 to it, including the photo files themselves, the
-trip list and the uploads another device or the browser started. It can't read trips, photos or
-history: a trip it can't add photos to answers 404, the same as a trip that doesn't exist. The
-database enforces the same (row-level security gives the token's requests their own narrow
-context).
+web app's trip list and the uploads another device or the browser started. It can't read
+anything else about trips, nor photos or history: a trip it can't add photos to answers 404,
+the same as a trip that doesn't exist. The database enforces the same (row-level security gives
+the token's requests their own narrow context, and the picker's list is a view that shows only
+those four columns, only to a token with `trips_read`).
+
+A token made before the trip list existed has `photos` only and gets `403` from the list. The
+Upload devices page says so; add the device again for a token with both scopes (a scope is
+never added to a token in place: what a paired phone may read is widened only by pairing it
+again).
 
 The server stores only the token's SHA-256 and the first 8 characters for the device list. It
 never logs the token. **Revoke** a device on the same page: the token stops working at once
@@ -42,6 +51,36 @@ Revoking is final; add the device again for a new token.
 When the companion signs in through Authentik later (its own OIDC client), its access token will
 work on the same endpoints (as `Authorization: Bearer <JWT>`); the upload token stays for devices
 without that sign-in.
+
+## The token's session and the trip list
+
+```
+GET /api/v1/companion/session
+```
+
+`200` while the token is live (`401` once it is revoked, or its account is deactivated or now a
+Viewer); it changes nothing, so it is the pairing check:
+
+```json
+{"token_prefix": "upl_AbCd", "name": "Phone", "scopes": ["photos", "trips_read"],
+ "photo_limits": {"max_bytes": 41943040, "chunk_bytes": 33554432, "max_pixels": 64000000,
+                  "formats": ["jpeg", "png", "webp", "heif"]}}
+```
+
+```
+GET /api/v1/companion/trips
+```
+
+`200` with the confirmed trips the account may add photos to, trips in progress first (the
+server's date, a day either side, so any time zone counts), then the nearest to today in either
+direction, at most 50; `403` without `trips_read`:
+
+```json
+[{"id": 31, "title": "Lakes", "start_date": "2026-03-08", "end_date": "2026-03-12"}]
+```
+
+Dates are the trip's own local dates. Trips not yet confirmed (detected candidates) aren't
+listed. A trip past the first 50 can still take photos by its number.
 
 ## The flow
 
@@ -139,6 +178,7 @@ Every error is JSON `{"detail": "<sentence>"}`.
 | Status | Meaning |
 |---|---|
 | `401` | No token, a malformed, unknown or revoked one, an account that is deactivated or now a Viewer, or an endpoint the token can't use |
+| `403` | The trip list for a token without `trips_read` (paired before it existed: pair again) |
 | `404` | A trip the token can't add photos to (or that doesn't exist); an upload that isn't this token's |
 | `409` | Wrong chunk index; complete before every byte; the trip's photo limit |
 | `410` | The partial file is gone: start over |
@@ -155,4 +195,5 @@ was removed from the trip meanwhile), "the upload device was revoked".
 
 - **Timeline and GPX uploads** with the token: not in its scope yet (D-290 (4)); the import
   upload API (`/api/v1/uploads`) needs a browser session or the companion's OIDC sign-in.
-- **A trip list for the companion's picker:** the token reads no trips (D-290 (5)). Until it can, the Android app takes the trip as a typed number (or a pasted trip page address) and learns from the first request's 404 whether the account may add photos to it ([android.md](android.md)).
+- The trip list is built (item 44b, D-390, above); the Android app still takes a typed number
+  as the fallback ([android.md](android.md)).

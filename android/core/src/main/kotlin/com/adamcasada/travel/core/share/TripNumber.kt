@@ -1,9 +1,9 @@
 package com.adamcasada.travel.core.share
 
 /**
- * The trip picker until the server can list trips for the companion (`trips_read` scope, D-310
- * (7)): the person types the trip's number, which ends the trip page's address
- * (`https://host/app/trips/12`), or pastes that address.
+ * The trip picker's fallback beside the server's list ([TripPicker], D-390): the person types the
+ * trip's number, which ends the trip page's address (`https://host/app/trips/12`), or pastes that
+ * address.
  */
 object TripNumber {
     private val PLAIN = Regex("#?\\s*(\\d{1,12})\\s*")

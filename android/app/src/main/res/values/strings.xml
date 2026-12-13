@@ -51,6 +51,13 @@
     <string name="share_trip_label">Trip number</string>
     <string name="share_trip_help">The number at the end of the trip page\'s address, like 12 in …/app/trips/12. You can paste the whole address.</string>
     <string name="share_trip_invalid">That isn\'t a trip number or a trip page address.</string>
+    <string name="share_trips_loading">Loading your trips…</string>
+    <string name="share_trips_label">Which trip?</string>
+    <string name="share_trips_choose">Choose a trip first.</string>
+    <string name="share_trips_other">Another trip: type its number</string>
+    <string name="share_trips_paired_before">This phone was paired before the app could list trips. To choose trips by name, add the device again on Upload devices and pair with the new code. Until then, type the trip\'s number.</string>
+    <string name="share_trips_none">This account can\'t add photos to any trip yet. Type a trip\'s number if someone has just added you to one.</string>
+    <string name="share_trips_unavailable">Your trips couldn\'t be loaded just now. Type the trip\'s number instead.</string>
     <string name="share_add">Add to the trip</string>
     <string name="share_pair_first">Pair this phone with your Travel server first, then share the photos again.</string>
 

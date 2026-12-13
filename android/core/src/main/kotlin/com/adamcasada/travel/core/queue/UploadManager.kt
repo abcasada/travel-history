@@ -30,13 +30,14 @@ class UploadManager(
     }
 
     /** The person chose a trip: queue the staged files for it. */
-    fun enqueue(tripId: Long, staged: List<StagedFile>) {
+    fun enqueue(tripId: Long, staged: List<StagedFile>, tripTitle: String = "") {
         val now = clock()
         queue.addAll(
             staged.map {
                 QueuedUpload(
                     localId = it.localId,
                     tripId = tripId,
+                    tripTitle = tripTitle,
                     file = it.localId,
                     size = it.size,
                     displayName = it.displayName,

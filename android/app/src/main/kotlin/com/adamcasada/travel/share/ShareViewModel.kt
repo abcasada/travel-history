@@ -5,8 +5,12 @@ import androidx.lifecycle.viewModelScope
 import com.adamcasada.travel.core.pairing.RecordStore
 import com.adamcasada.travel.core.queue.StagedFile
 import com.adamcasada.travel.core.queue.UploadManager
+import com.adamcasada.travel.core.api.CompanionTrip
 import com.adamcasada.travel.core.share.ShareRequest
+import com.adamcasada.travel.core.share.TripField
 import com.adamcasada.travel.core.share.TripNumber
+import com.adamcasada.travel.core.share.TripPicker
+import com.adamcasada.travel.core.share.TypedReason
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,6 +22,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.io.InputStream
+import java.time.LocalDate
 
 /** Reads the files a share points at (the content resolver on the phone, a map in tests). */
 interface SharedFiles {
@@ -30,6 +35,11 @@ interface SharedFiles {
 
 enum class SharePhase { NONE, COPYING, READY }
 
+/** The trips this phone's pairing may list (`GET /companion/trips`, blocking; throws `ApiException`). */
+fun interface TripLister {
+    fun trips(): List<CompanionTrip>
+}
+
 /** What the "add photos to a trip" screen shows. */
 data class ShareUiState(
     val phase: SharePhase = SharePhase.NONE,
@@ -38,6 +48,8 @@ data class ShareUiState(
     val unreadable: Int = 0,
     /** Items of the share that aren't photos, or came past the limit. */
     val skipped: Int = 0,
+    /** The list of trips, or the typed number when the list isn't available (D-390). */
+    val trip: TripField = TripField.Loading,
     val tripText: String = "",
     val tripInvalid: Boolean = false,
 )
@@ -45,16 +57,19 @@ data class ShareUiState(
 /**
  * "Share to Travel" (D-310): each shared photo is copied into the app's private outbox at once
  * (the share's read grant ends with it), then the person names the trip and the photos are
- * queued. Until the server can list trips for the companion (`trips_read`), the trip is a typed
- * number or a pasted trip page address.
+ * queued. The trip comes from the server's list (`trips_read`, D-390) while the copies are made;
+ * a typed number or pasted trip page address stays as the fallback: for a pairing made before the
+ * list existed, when the list can't be loaded, and for a trip past the list's 50.
  */
 class ShareViewModel(
     private val manager: UploadManager,
     private val files: SharedFiles,
     private val lastTrip: RecordStore,
     private val io: CoroutineDispatcher,
+    private val lister: TripLister,
     /** Starts the runner (the app is on screen); called on [io]. */
     private val start: () -> Unit = {},
+    private val today: () -> LocalDate = { LocalDate.now() },
 ) : ViewModel() {
     private val _state = MutableStateFlow(ShareUiState())
     val state: StateFlow<ShareUiState> = _state.asStateFlow()
@@ -70,6 +85,7 @@ class ShareViewModel(
             withContext(io) { manager.discard(_state.value.staged) }
             val remembered = _state.value.tripText.ifBlank { withContext(io) { lastTrip.read().orEmpty() } }
             _state.value = ShareUiState(phase = SharePhase.COPYING, skipped = request.skipped, tripText = remembered)
+            launch { loadTrips(TripNumber.parse(remembered)) }
             val staged = mutableListOf<StagedFile>()
             var unreadable = 0
             withContext(io) {
@@ -92,20 +108,45 @@ class ShareViewModel(
         }
     }
 
+    private suspend fun loadTrips(lastTrip: Long?) {
+        val result = withContext(io) { runCatching { lister.trips() } }
+        val field = TripPicker.afterLoad(result, lastTrip, today())
+        _state.update { if (it.phase == SharePhase.NONE) it else it.copy(trip = field) }
+    }
+
     fun setTrip(text: String) = _state.update { it.copy(tripText = text, tripInvalid = false) }
+
+    /** A trip picked from the list. */
+    fun choose(tripId: Long) = _state.update { state ->
+        val field = state.trip
+        if (field is TripField.Choose && field.trips.any { it.id == tripId }) {
+            state.copy(trip = field.copy(selected = tripId), tripInvalid = false)
+        } else {
+            state
+        }
+    }
+
+    /** "Another trip": type its number instead (one past the list's 50). */
+    fun typeNumber() = _state.update { it.copy(trip = TripField.Typed(TypedReason.CHOSEN), tripInvalid = false) }
 
     /** The person chose the trip: queue the copies and start sending. */
     fun confirm() {
         val current = _state.value
         if (current.phase != SharePhase.READY || current.staged.isEmpty()) return
-        val tripId = TripNumber.parse(current.tripText)
+        val field = current.trip
+        val picked = (field as? TripField.Choose)?.let { f -> f.trips.firstOrNull { it.id == f.selected } }
+        val tripId = when (field) {
+            is TripField.Choose -> picked?.id
+            is TripField.Typed -> TripNumber.parse(current.tripText)
+            TripField.Loading -> return // the button waits for the list (or its fallback)
+        }
         if (tripId == null) {
             _state.update { it.copy(tripInvalid = true) }
             return
         }
         viewModelScope.launch {
             withContext(io) {
-                manager.enqueue(tripId, current.staged)
+                manager.enqueue(tripId, current.staged, picked?.title.orEmpty())
                 lastTrip.write(tripId.toString())
                 start()
             }

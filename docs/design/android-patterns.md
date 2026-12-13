@@ -58,6 +58,9 @@ and the build in [android.md](../android.md).
 - **HTTPS only in release builds**: the network security config forbids cleartext and trusts
   only system CAs. Debug builds allow plain HTTP, and the app itself allows it only to a private
   address or LAN name (`PairLink.isPrivateHost`), for the dev stack before go-live.
+- **The pairing check is `GET /companion/session`** (200 accepted, 401 refused; D-390); the
+  share screen's trip list is `GET /companion/trips`, asked while the photos are copied, with
+  the typed number as the fallback for every failure (`TripPicker`).
 - **Requests are built from the pairing's `server`**, normalised at pairing time
   (`https://host[:port][/prefix]`, no credentials, query or fragment).
 - **Large bodies are streamed**: a chunk's SHA-256 is computed by reading its range once, then

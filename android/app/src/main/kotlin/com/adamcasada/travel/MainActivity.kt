@@ -31,11 +31,13 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.adamcasada.travel.core.api.UploadApi
 import com.adamcasada.travel.core.pairing.PairLink
 import com.adamcasada.travel.pairing.PairingViewModel
 import com.adamcasada.travel.share.ContentSharedFiles
 import com.adamcasada.travel.share.SharePhase
 import com.adamcasada.travel.share.ShareViewModel
+import com.adamcasada.travel.share.TripLister
 import com.adamcasada.travel.ui.PairingActions
 import com.adamcasada.travel.ui.PairingApp
 import com.adamcasada.travel.ui.ShareActions
@@ -88,7 +90,17 @@ class MainActivity : ComponentActivity() {
         viewModelFactory {
             initializer {
                 val app = application as TravelApp
-                ShareViewModel(app.uploads, ContentSharedFiles(app.contentResolver), app.lastTrip, Dispatchers.IO, start = app.scheduler::start)
+                val lister = TripLister {
+                    app.pairingStore.load()?.let { UploadApi(it, app.httpClient).trips() } ?: emptyList()
+                }
+                ShareViewModel(
+                    app.uploads,
+                    ContentSharedFiles(app.contentResolver),
+                    app.lastTrip,
+                    Dispatchers.IO,
+                    lister,
+                    start = app.scheduler::start,
+                )
             }
         }
     }
@@ -107,7 +119,13 @@ class MainActivity : ComponentActivity() {
             unpair = pairing::unpair,
         )
         val uploadActions = UploadActions(retry = uploads::retry, remove = uploads::remove, clear = uploads::clearDone)
-        val shareActions = ShareActions(setTrip = share::setTrip, confirm = share::confirm, cancel = share::cancel)
+        val shareActions = ShareActions(
+            setTrip = share::setTrip,
+            choose = share::choose,
+            typeNumber = share::typeNumber,
+            confirm = share::confirm,
+            cancel = share::cancel,
+        )
         // Asked when the first photo is queued, not at launch; uploads work without it.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { share.queued.collect { askForNotifications() } }

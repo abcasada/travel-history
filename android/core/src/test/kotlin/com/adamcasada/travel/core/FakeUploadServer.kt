@@ -10,8 +10,9 @@ import java.util.UUID
 const val TOKEN = "upl_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 
 /**
- * The photo-upload API as docs/companion-upload.md describes it, in memory: per-token uploads,
- * chunk order and checksums, repeat of the last chunk, complete, processing, abort. Tests add
+ * The companion API as docs/companion-upload.md describes it, in memory: per-token uploads,
+ * chunk order and checksums, repeat of the last chunk, complete, processing, abort; the token's
+ * session and the trip list (D-390). Tests add
  * [faults] (answers given once, before the normal handling) to drive the retry paths.
  */
 class FakeUploadServer(
@@ -39,6 +40,12 @@ class FakeUploadServer(
 
     var revoked = false
     var limitReached = false
+
+    /** The token's scopes (`GET /companion/session`); without `trips_read` the list answers 403. */
+    var scopes = listOf("photos", "trips_read")
+
+    /** The trip list's rows as JSON objects (`GET /companion/trips`). */
+    var tripList = listOf("""{"id":12,"title":"Synthetic trip","start_date":"2026-03-01","end_date":"2026-03-04"}""")
 
     /** GETs that still answer `processing` after complete. */
     var processingPolls = 1
@@ -75,6 +82,17 @@ class FakeUploadServer(
         }
         val parts = path.split('/')
         return when {
+            method == "GET" && path == "companion/session" -> json(
+                200,
+                """{"token_prefix":"upl_AAAA","name":"Synthetic phone","scopes":[${scopes.joinToString(",") { "\"$it\"" }}],""" +
+                    """"photo_limits":{"max_bytes":41943040,"chunk_bytes":$chunkSize,"max_pixels":64000000,"formats":["jpeg","png","webp","heif"]}}""",
+            )
+            method == "GET" && path == "companion/trips" ->
+                if ("trips_read" in scopes) {
+                    json(200, tripList.joinToString(",", "[", "]"))
+                } else {
+                    json(403, """{"detail":"this device's pairing can't read the trip list; pair it again"}""")
+                }
             method == "POST" && parts.size == 4 && parts[0] == "trips" && parts[3] == "uploads" -> start(parts[1].toLong(), request)
             method == "GET" && parts.size == 3 && parts[1] == "uploads" -> withUpload(parts[2]) { get(it) }
             method == "PUT" && parts.size == 5 && parts[3] == "chunks" -> withUpload(parts[2]) { chunk(it, parts[4].toInt(), request) }

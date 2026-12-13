@@ -1,7 +1,9 @@
 package com.adamcasada.travel.core.api
 
 import com.adamcasada.travel.core.pairing.Pairing
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -17,8 +19,9 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /**
- * The photo-upload endpoints an upload token may call (docs/companion-upload.md), one blocking
- * call per method; run them off the main thread. Every failure is an [ApiException].
+ * The endpoints an upload token may call (docs/companion-upload.md): the photo uploads, the
+ * token's own session and the trip picker. One blocking call per method; run them off the main
+ * thread. Every failure is an [ApiException].
  *
  * What goes over the wire: the token (header), the trip id, the file's size, each chunk's bytes
  * and its SHA-256. No file name, no device details, nothing else (D-310).
@@ -47,18 +50,18 @@ class UploadApi(private val pairing: Pairing, private val client: OkHttpClient) 
     }
 
     /**
-     * Checks the pairing without changing anything: asks for an upload that can't exist. A live
-     * token gets 404 (`{"detail": …}`), a revoked or unknown one 401 ([ApiException.Unauthorized]).
-     * Interim, until the server has an endpoint that says who the token is (NEXT-44.md).
+     * Who this token is (`GET /companion/session`, D-390): 200 while it is live, 401
+     * ([ApiException.Unauthorized]) once revoked or unknown. Changes nothing; the pairing check.
      */
-    fun checkToken() {
-        try {
-            get(NIL_UUID)
-            throw ApiException.BadResponse("the server answered for an upload that can't exist")
-        } catch (e: ApiException.NotFound) {
-            // The expected answer: the token was accepted and the upload isn't its own.
-        }
-    }
+    fun session(): CompanionSession = call(200, request("companion/session").get().build(), CompanionSession.serializer())
+
+    /**
+     * The trips this account may add photos to, in progress and nearest first, at most 50
+     * (`GET /companion/trips`). A token paired before the trip list existed has no `trips_read`
+     * scope: [ApiException.Rejected] with status 403.
+     */
+    fun trips(): List<CompanionTrip> =
+        call(200, request("companion/trips").get().build(), ListSerializer(CompanionTrip.serializer()))
 
     private fun request(path: String): Request.Builder =
         Request.Builder()
@@ -68,11 +71,13 @@ class UploadApi(private val pairing: Pairing, private val client: OkHttpClient) 
 
     private fun post(path: String, body: RequestBody) = request(path).post(body).build()
 
-    private fun call(expected: Int, request: Request): UploadState =
+    private fun call(expected: Int, request: Request): UploadState = call(expected, request, UploadState.serializer())
+
+    private fun <T> call(expected: Int, request: Request, serializer: KSerializer<T>): T =
         execute(request, expected) { response ->
             val text = response.body.string()
             try {
-                JSON.decodeFromString(UploadState.serializer(), text)
+                JSON.decodeFromString(serializer, text)
             } catch (e: SerializationException) {
                 throw ApiException.BadResponse("unexpected answer: ${e.message?.take(120)}")
             } catch (e: IllegalArgumentException) {
@@ -129,7 +134,6 @@ class UploadApi(private val pairing: Pairing, private val client: OkHttpClient) 
         response.header("Retry-After")?.trim()?.toLongOrNull()?.coerceIn(1, MAX_RETRY_AFTER) ?: DEFAULT_RETRY_AFTER
 
     companion object {
-        const val NIL_UUID = "00000000-0000-0000-0000-000000000000"
         private const val MAX_DETAIL_BODY = 4096
         private const val DEFAULT_RETRY_AFTER = 30L
         private const val MAX_RETRY_AFTER = 3600L

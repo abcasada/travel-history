@@ -9,21 +9,29 @@ import com.adamcasada.travel.core.upload.FailureReason
  * and what to do next. They live here rather than in `strings.xml` because they depend on counts
  * and on the server's own sentences, and this is what the JVM tests can check
  * (docs/design/android-patterns.md "Writing"). The server's `detail` is already written for
- * people and is shown as it is. Until the server can list trips, a trip is "trip 12".
+ * people and is shown as it is. A trip picked from the list is named by its title, one typed as
+ * a number is "trip 12".
  */
 object Sentences {
     fun photos(n: Int) = if (n == 1) "1 photo" else "$n photos"
 
-    fun trip(tripId: Long) = "trip $tripId"
+    fun trip(tripId: Long, title: String = "") = if (title.isBlank()) "trip $tripId" else "“${title.trim()}”"
+
+    fun trip(item: QueuedUpload) = trip(item.tripId, item.tripTitle)
 
     /** What a failed item says, ending with what to do. */
     fun failure(item: QueuedUpload): String {
-        val trip = trip(item.tripId)
+        val trip = trip(item)
         val detail = item.detail.trim().trimEnd('.').takeIf { it.isNotEmpty() }
         return when (reasonOf(item)) {
             FailureReason.TRIP_UNAVAILABLE ->
-                "Photos can't be added to $trip: it doesn't exist, or this account can't add photos to it. " +
-                    "Check the number on the trip's page, then remove this and share the photo again."
+                if (item.tripTitle.isBlank()) {
+                    "Photos can't be added to $trip: it doesn't exist, or this account can't add photos to it. " +
+                        "Check the number on the trip's page, then remove this and share the photo again."
+                } else {
+                    "Photos can't be added to $trip any more: it was deleted or handed on, or this account was taken off it. " +
+                        "Remove this and share the photo again to another trip."
+                }
             FailureReason.LIMIT_REACHED ->
                 "This account has reached the photo limit for $trip" + (detail?.let { " ($it)" } ?: "") +
                     ". Remove this photo, or ask the trip's owner to raise the limit."
@@ -48,7 +56,7 @@ object Sentences {
             (item.detail.trim().takeIf { it.isNotEmpty() }?.let { " ($it)" } ?: "")
         State.PROCESSING -> "Sent. The server is preparing the photo."
         State.NEEDS_PAIRING -> "Paused. Pair this phone again to continue."
-        State.DONE -> "Added to ${trip(item.tripId)}."
+        State.DONE -> "Added to ${trip(item)}."
         State.FAILED -> failure(item)
     }
 
@@ -76,7 +84,7 @@ data class UploadRow(
             val failed = item.state == State.FAILED
             return UploadRow(
                 localId = item.localId,
-                title = "${item.displayName} to ${Sentences.trip(item.tripId)}",
+                title = "${item.displayName} to ${Sentences.trip(item)}",
                 status = Sentences.status(item),
                 progress = if (item.state == State.SENDING) Sentences.percent(item) else null,
                 canRetry = failed && Sentences.reasonOf(item) != FailureReason.FILE_MISSING,

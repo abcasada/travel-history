@@ -53,16 +53,19 @@ With the phone paired, open a photo (or select several) in the gallery or any ap
 **Share**, then **Travel**. The app copies the photos into its own private storage at once, so
 you can leave the gallery. Then:
 
-1. Type the trip's number, or paste the trip page's address from the browser. The number is the
-   one at the end of the address (`.../app/trips/12`); the last one you used is filled in.
-   There is no trip list yet (it needs the server's `trips_read` scope, a separate item), so the
-   app calls the trip "trip 12".
+1. Choose the trip from the list: the trips you can add photos to, the ones in progress first,
+   then the nearest to today, with their dates. The last trip you used is chosen for you when
+   it's listed, else a trip in progress. For a trip not in the list, tap **Another trip: type
+   its number** and type the number at the end of the trip page's address (`.../app/trips/12`)
+   or paste the address. A phone paired before the list existed gets the number field with a
+   note: add the device again on Upload devices and pair with the new code to get the list
+   (D-390).
 2. Tap **Add to the trip**. The first time, Android asks whether Travel may send notifications;
    the photos upload either way.
 
 The photos go in the background: you can close the app. The paired screen lists each one (waiting,
 sending, added, or why it failed) with **Retry** and **Remove**. When a batch is finished
-there is one notification per trip ("3 photos added to trip 12"); tapping it opens the trip in
+there is one notification per trip ("3 photos added to “Lakes”", or "trip 12" for a typed number); tapping it opens the trip in
 the browser. If the server stops accepting this phone (the token was revoked on Upload devices),
 uploads pause with a notification; pair again and the waiting photos start over.
 
@@ -80,16 +83,16 @@ over HTTPS after go-live. Write down anything that differs.
 1. **Install and pair.** Install the debug APK. On the web app, open Upload devices, add the phone,
    scan the code (or paste the link). The app should say it was paired and "The server accepts this
    phone".
-2. **One photo.** In the gallery, share one photo to Travel, type a trip number from the web app,
-   tap Add. The notification shows progress; the list shows Added; within a minute the photo is
+2. **One photo.** In the gallery, share one photo to Travel, pick a trip from the list (check it
+   lists your trips with the right dates, a trip in progress first), tap Add. The notification shows progress; the list shows Added; within a minute the photo is
    on the trip's page (`/app/trips/<id>`), without its location. The result notification opens
    that page.
 3. **Several photos, screen off.** Share five photos, add them, turn the screen off for a couple of
    minutes. They should all arrive.
 4. **No connection.** Share a photo with the phone in aeroplane mode. It should wait ("will try again
    soon"); turn aeroplane mode off and it should go on by itself.
-5. **A wrong trip.** Add a photo to a trip number that doesn't exist: the row should say the trip
-   wasn't found, with Retry and Remove. Remove it.
+5. **A wrong trip.** Tap "Another trip: type its number", add a photo to a trip number that
+   doesn't exist: the row should say the trip wasn't found, with Retry and Remove. Remove it.
 6. **Revoke.** On Upload devices, revoke the phone while a photo is waiting (aeroplane mode on),
    then turn the connection back on. Uploads should pause with a "pair again" notification. Pair
    again with a new link: the waiting photo should go through.
