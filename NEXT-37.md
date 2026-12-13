@@ -1,6 +1,6 @@
 # NEXT-37 (item 37: Web Push and invite links/QR; D-370)
 
-Branch `item/37`, lane 2. Status: built; quick suite, lint and e2e results below.
+Branch `item/37`, lane 2. Status: done; ready to merge.
 
 ## What landed
 
@@ -37,6 +37,20 @@ Branch `item/37`, lane 2. Status: built; quick suite, lint and e2e results below
   the scope flip, turn notifications on per device and send a test (docs/pwa.md).
 - The main dev checkout has no VAPID key: `./dev vapid-keys` there turns Web Push on in dev.
 
-## Test results
+## Test results (lane 2, 2026-12-13)
 
-(filled in at the end of the item)
+- `./dev test-quick`: backend 4637 passed (35 slow deselected); frontend 477 of 478, the one
+  failure `TripEditPage.test.tsx` "a point picked without a name gets the offline suggestion"
+  (a timing race under load, not touched by this item) passed twice when rerun alone.
+- `./dev lint` clean; `tsc` clean.
+- `./dev e2e`: exit 0 (smoke ok; access ok with the invite step: invite made, opened, address
+  fixed, accepted, approved by the worker as `invite`; PWA ok with `push-sw.js` and the
+  notifications control). `e2e_cleanup` removed the invite, both requests and their audit rows.
+- New tests: `tests/test_webpush.py` (30), `tests/test_invites.py` (28),
+  `tests/permissions/test_push_and_invites.py` (148), devcopy invite cleanup (1);
+  Vitest `shells/PushEntry.test.tsx` (8) and 3 new cases in `admin/admin.test.tsx`.
+
+## Merge notes
+
+- Regenerate `openapi.json` and the client after rebasing on item 35 if it changed the API.
+- The lane's `.env` has a VAPID key (from `./dev vapid-keys`); main's dev `.env` does not.
