@@ -202,12 +202,22 @@ def test_the_scopes_are_fixed_and_known(family):
     set_context(f.alice.pk)
     assert not updates(UploadToken, token.pk, scopes=["photos", "trips_read"])
     with as_owner():
-        for bad in (["trips_read"], ["photos", "imports"], []):
+        # `imports` is known since accounts 0010 (D-430); `admin` never is.
+        for bad in (["trips_read"], ["imports"], ["photos", "admin"], []):
             assert not _rolled_back(
                 lambda bad=bad: UploadToken.objects.create(
                     user=f.alice, name="x", token_prefix="upl_x", token_hash="c" * 64, scopes=bad
                 )
             )
+        assert _rolled_back(
+            lambda: UploadToken.objects.create(
+                user=f.alice,
+                name="x",
+                token_prefix="upl_x",
+                token_hash="c" * 64,
+                scopes=["photos", "trips_read", "imports"],
+            )
+        )
 
 
 # --- Which trips, in what order ----------------------------------------------------------------
