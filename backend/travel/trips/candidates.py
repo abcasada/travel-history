@@ -85,7 +85,7 @@ def confirm(trip: Trip) -> Trip:
         trip.visibility = (
             trip.purpose.default_visibility if trip.purpose else Visibility.PARTICIPANTS
         )
-        if trip.visibility == Visibility.PUBLIC:  # F-10 (D-109): nothing turns public yet
+        if trip.visibility == Visibility.PUBLIC:  # only the sharing settings publish (D-420)
             trip.visibility = Visibility.PARTICIPANTS
     trip.edited_in_app_at = timezone.now()
     with guarded_write():

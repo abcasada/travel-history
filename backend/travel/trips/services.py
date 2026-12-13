@@ -133,10 +133,6 @@ TRIP_CORE_FIELDS = {
     "date_precision",
     "notes",
     "photo_limit_per_contributor",
-    "public_description",
-    "public_show_times",
-    "privacy_zone_enabled",
-    "privacy_zone_radius_m",
 }
 
 
@@ -147,24 +143,21 @@ def _apply_purpose(user, trip: Trip, purpose_id: int | None) -> None:
     trip.purpose = purpose
 
 
-# F-10 (D-109): until public pages exist (T37), with the participants' consent flow, no trip
-# becomes public: not through the API, the bulk edit, the trip spreadsheet or a purpose's
-# default. Trips stored as public before keep their visibility and mode.
-PUBLIC_NOT_YET = "trips can't be made public yet (public pages come later, T37)"
+# A trip becomes public only through its sharing settings (travel.public.sharing, item 38,
+# D-420): not as it is made, through the bulk edit, the trip spreadsheet or a purpose's default
+# (D-109's rule, kept for those paths), nor by a plain edit of its visibility. A public trip may
+# be given another visibility here, which stops sharing it.
+PUBLIC_ONLY_BY_SHARING = (
+    "a trip becomes public only from its Sharing settings (PUT /trips/{id}/sharing)"
+)
 
 
-def _apply_visibility(trip: Trip, visibility: str | None, public_mode: str | None) -> None:
-    if visibility == Visibility.PUBLIC or (visibility is None and public_mode):
-        raise invalid(PUBLIC_NOT_YET)
+def _apply_visibility(trip: Trip, visibility: str | None) -> None:
+    if visibility == Visibility.PUBLIC and (trip.pk is None or trip.visibility != visibility):
+        raise invalid(PUBLIC_ONLY_BY_SHARING)
     if visibility is not None:
         trip.visibility = visibility
-    if trip.visibility == Visibility.PUBLIC:
-        # Unreachable until T37 (see PUBLIC_NOT_YET). Unlisted is the narrower choice; listing
-        # on a profile has to be asked for.
-        trip.public_mode = public_mode or trip.public_mode or Trip.PublicMode.UNLISTED
-    elif public_mode:
-        raise invalid("public_mode applies only to public trips")
-    else:
+    if trip.visibility != Visibility.PUBLIC:
         trip.public_mode = ""
 
 
@@ -197,7 +190,7 @@ def create_trip(
     if visibility is None:
         # PLAN.md §6.2: the default comes from the purpose (Work -> private, else participants).
         visibility = trip.purpose.default_visibility if trip.purpose else Visibility.PARTICIPANTS
-    _apply_visibility(trip, visibility, data.get("public_mode"))
+    _apply_visibility(trip, visibility)
     if in_app:
         trip.edited_in_app_at = timezone.now()
     with guarded_write():
@@ -210,11 +203,11 @@ def update_trip(user, trip: Trip, data: dict[str, Any], *, in_app: bool = True) 
     check_dates(trip.start_date, trip.end_date)
     if "purpose_id" in data:
         _apply_purpose(user, trip, data["purpose_id"])
-    if "visibility" in data or "public_mode" in data:
-        wanted = data.get("visibility")
-        if wanted is not None and not policy.can_set_trip_visibility(user, trip, wanted):
+    if data.get("visibility") is not None and data["visibility"] != trip.visibility:
+        wanted = data["visibility"]
+        if not policy.can_set_trip_visibility(user, trip, wanted):
             raise TripError(403, "you would no longer see this trip; only its owner can do that")
-        _apply_visibility(trip, wanted, data.get("public_mode"))
+        _apply_visibility(trip, wanted)
     if in_app:
         trip.edited_in_app_at = timezone.now()
     with guarded_write():
@@ -912,7 +905,7 @@ def bulk_edit(user, trips: list[Trip], data: dict[str, Any]) -> None:
     written and every refused trip is listed. Adding something already there, or removing
     something absent, is not an error."""
     if data.get("visibility") == Visibility.PUBLIC:
-        raise invalid(PUBLIC_NOT_YET)  # before the per-trip refusals: no trip may take it
+        raise invalid(PUBLIC_ONLY_BY_SHARING)  # before the per-trip refusals: no trip takes it
     purpose = None
     if data.get("purpose_id") is not None:
         purpose = _lookup(Purpose, data["purpose_id"], "purpose")

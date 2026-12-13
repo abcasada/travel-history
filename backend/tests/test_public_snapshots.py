@@ -53,3 +53,24 @@ def test_smoke_build_and_clip():
     row = snapshot_row(trip.pk)
     assert row is not None
     print(row)
+
+
+@pytest.mark.django_db(databases=["default", "ratelimit"])
+def test_smoke_render(client, settings):
+    settings.TRAVEL_PUBLIC_SCOPE = "all"
+    with as_owner():
+        alice = user_with_person(display_name="Alice")
+        trip = TripFactory(owner=alice, visibility="public", public_mode="unlisted")
+        leg = LegFactory(trip=trip, author=alice, sequence=1)
+        route = RouteFactory(
+            leg=leg,
+            created_by=alice,
+            geom=MultiLineString(LineString(HOME, AWAY, srid=4326), srid=4326),
+        )
+        leg.current_route = route
+        leg.save(update_fields=["current_route"])
+    builder.rebuild(trip.pk)
+    response = client.get(f"/t/{trip.public_slug}")
+    print(response.status_code, dict(response.headers))
+    print(response.content.decode()[:3000])
+    assert response.status_code == 200

@@ -133,20 +133,33 @@ class TripAccessOut(Schema):
     transfer: bool = Field(
         description="offer this trip to another account (its owner, Viewers too; item 35)"
     )
+    share: bool = Field(
+        description="share it publicly, change how, or stop (its owner, an Admin or Member; "
+        "item 38)"
+    )
     read_only: Literal["viewer", "not_on_trip"] | None = Field(
         description="why contribute is false: a Viewer, or not on the trip; null when it is true"
     )
 
 
 class TripSharingOut(Schema):
-    """Public-page settings; only for those who may change them (owner, or the Admin)."""
+    """Public sharing (item 38, D-420); only for the trip's core editors (§6.3: the owner, or
+    the Admin, who may read but not change it)."""
 
-    public_mode: str
-    public_slug: str
-    public_description: str
-    public_show_times: bool
-    privacy_zone_enabled: bool
-    privacy_zone_radius_m: int
+    mode: Literal["off", "unlisted", "listed"] = Field(
+        description="off; an unlisted link; or listed on the owner's public profile"
+    )
+    available: bool = Field(description="public sharing is on on this server")
+    can_change: bool = Field(description="the caller may change it (the trip's owner)")
+    path: str | None = Field(description="the public page, /t/<slug>; null while off")
+    profile_path: str | None = Field(
+        description="/u/<profile>/<slug> while listed and the caller's profile is on"
+    )
+    description: str = Field(description="the owner's words for the public page")
+    published_at: dt.datetime | None = Field(description="when the public page was last built")
+    pending: bool = Field(description="a change waits for the next build (seconds)")
+    failed: bool = Field(description="the last build failed: the page is withdrawn")
+    radius_m: int = Field(description="privacy zones: routes are cut this far around homes")
 
 
 class TripOut(Schema):
@@ -485,16 +498,17 @@ class TripMapOut(Schema):
 # --- Input schemas ----------------------------------------------------------------------------
 
 
-def _not_public_yet(value: Visibility) -> Visibility:
-    # F-10 (D-109): nothing renders public trips before T37, whose snapshot builder needs the
-    # participants' consent first; a row marked public now would be published without it.
+def _not_public_here(value: Visibility) -> Visibility:
+    # A trip becomes public only through its sharing settings (`PUT /trips/{id}/sharing`, item
+    # 38, D-420), never as it is made or in bulk (D-109): the owner sees the preview and who
+    # agreed first.
     if value == Visibility.PUBLIC:
-        raise ValueError(services.PUBLIC_NOT_YET)
+        raise ValueError(services.PUBLIC_ONLY_BY_SHARING)
     return value
 
 
 # Validation only: the schema still lists every visibility (trips already stored keep theirs).
-SettableVisibility = Annotated[Visibility, AfterValidator(_not_public_yet)]
+SettableVisibility = Annotated[Visibility, AfterValidator(_not_public_here)]
 
 
 class TripIn(Schema):
@@ -504,14 +518,11 @@ class TripIn(Schema):
     date_precision: DatePrecision | None = None
     purpose_id: int | None = None
     visibility: SettableVisibility | None = Field(
-        None, description="default: the purpose's default visibility, else participants"
+        None,
+        description="default: the purpose's default visibility, else participants; never "
+        "public (share it afterwards)",
     )
-    public_mode: Trip.PublicMode | None = Field(None, description="public trips only")
     notes: str | None = None
-    public_description: str | None = None
-    public_show_times: bool | None = None
-    privacy_zone_enabled: bool | None = None
-    privacy_zone_radius_m: int | None = Field(None, ge=0, le=50_000)
     photo_limit_per_contributor: int | None = Field(None, ge=0, le=1000)
 
 
@@ -523,13 +534,12 @@ class TripPatchIn(Schema):
     end_date: dt.date | None = None
     date_precision: DatePrecision | None = None
     purpose_id: int | None = None
-    visibility: SettableVisibility | None = None
-    public_mode: Trip.PublicMode | None = None
+    visibility: Visibility | None = Field(
+        None,
+        description="public only as it is already (sharing is turned on with "
+        "PUT /trips/{id}/sharing); another value stops a public trip's sharing",
+    )
     notes: str | None = None
-    public_description: str | None = None
-    public_show_times: bool | None = None
-    privacy_zone_enabled: bool | None = None
-    privacy_zone_radius_m: int | None = Field(None, ge=0, le=50_000)
     photo_limit_per_contributor: int | None = Field(None, ge=0, le=1000)
 
 
@@ -973,17 +983,9 @@ class _TripView:
         user, trip = self.user, self.trip
         sharing = None
         if policy.can_view_trip_sharing(user, trip):
-            sharing = {
-                field: getattr(trip, field)
-                for field in (
-                    "public_mode",
-                    "public_slug",
-                    "public_description",
-                    "public_show_times",
-                    "privacy_zone_enabled",
-                    "privacy_zone_radius_m",
-                )
-            }
+            from travel.public.sharing import sharing_out
+
+            sharing = sharing_out(user, trip)
         stops = _stops(trip)
         stop_authors = _directory({stop.author_id for stop in stops})
         can_edit_stops = policy.can_edit_stops(user, trip)

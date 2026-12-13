@@ -1,4 +1,4 @@
-from django.urls import path, re_path
+from django.urls import include, path, re_path
 
 from config.api import api
 from travel.accounts import access_views
@@ -23,5 +23,8 @@ urlpatterns = [
     re_path(r"^api/v1/ingest/owntracks/?$", tracking_views.owntracks, name="ingest-owntracks"),
     re_path(r"^api/v1/ingest/overland/?$", tracking_views.overland, name="ingest-overland"),
     path("api/v1/", api.urls),
+    # Public pages (permissions.md §6.5): their own URLconf, reading only the snapshot tables as
+    # travel_public; 404 unless public pages are on (travel.public.sharing.pages_on).
+    path("", include("travel.public.urls")),
     re_path(r"^app/(?P<path>.*)$", spa.spa_index, name="spa"),
 ]

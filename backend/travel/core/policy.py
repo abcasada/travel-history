@@ -150,9 +150,25 @@ def can_set_trip_visibility(user, trip: Trip, visibility: str) -> bool:
 
 
 def can_view_trip_sharing(user, trip: Trip) -> bool:
-    """Public mode, unlisted-link slug, privacy zone: the people who may change them. The slug
-    is a capability URL, so nobody else needs it (trips API, D-81)."""
+    """Public mode, unlisted-link slug, publication status and the public page's preview: the
+    trip's core editors (§6.3; `app.public_preview` and `app.public_status` agree). The slug is
+    a capability URL, so nobody else needs it (trips API, D-81)."""
     return can_edit_trip_core(user, trip)
+
+
+def can_share_trip(user, trip: Trip) -> bool:
+    """Share a confirmed trip publicly (an unlisted link, or listed on the owner's profile),
+    change how, describe it, give it a new link, pick its public photos, or stop sharing it: the
+    trip's owner only, while an Admin or Member (item 38, D-420; `app.public_guard_trip` and
+    `app.set_public_photos` agree in SQL). The Admin edits others' trips but never publishes
+    them; making a public trip non-public through its visibility stays a core edit."""
+    return can_create(user) and trip.owner_id == user.pk and trip.status == "confirmed"
+
+
+def can_manage_public_profile(user) -> bool:
+    """One's own public profile (the page listing one's listed trips): Admins and Members, who
+    may share trips; the row is own-only under RLS (core 0002)."""
+    return can_create(user)
 
 
 def can_set_trip_purpose(user, trip: Trip, purpose: Purpose) -> bool:
@@ -467,6 +483,7 @@ def trip_access(user, trip: Trip, *, on_trip: bool | None = None) -> dict:
         "merge": can_merge_trip(user, trip, on_trip=on_trip),
         "join": can_join_into(user, trip, on_trip=on_trip),
         "transfer": can_offer_trip(user, trip),
+        "share": can_share_trip(user, trip),
         "read_only": read_only,
     }
 

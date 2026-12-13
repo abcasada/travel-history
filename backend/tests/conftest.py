@@ -46,3 +46,21 @@ def _run_db_tests_as_app_role(request):
         # The limiter's connection autocommits (D-77): its rows outlive the test's rollback.
         with connections[RATELIMIT_ALIAS].cursor() as cursor:
             cursor.execute("DELETE FROM core_ratelimitbucket")
+
+
+@pytest.fixture(autouse=True)
+def _public_alias_reads_the_test_transaction(request):
+    """The public renderer reads through the `public` alias, switching to `travel_public` with
+    `SET LOCAL ROLE` (travel.public.views). In production that alias is its own connection;
+    here it is the test's connection, so the renderer sees the test's uncommitted rows and the
+    role switch is still real (the owner role, which opened the connection, may take it). Taken
+    after the `db` fixture, which forbids aliases a test didn't ask for."""
+    marker = request.node.get_closest_marker("django_db")
+    if marker is None:
+        yield
+        return
+    request.getfixturevalue("db" if not marker.kwargs.get("transaction") else "transactional_db")
+    original = connections["public"]
+    connections["public"] = connections["default"]
+    yield
+    connections["public"] = original

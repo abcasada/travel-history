@@ -16,6 +16,7 @@ from travel.flights.api import router as flights_router
 from travel.geo.api import router as geo_router
 from travel.history.api import router as history_router
 from travel.media.api import router as media_router
+from travel.public.api import router as public_sharing_router
 from travel.routing.api import router as routing_router
 from travel.stats.api import router as stats_router
 from travel.tracking.api import router as tracking_router
@@ -59,6 +60,7 @@ api.add_router("/", history_router)
 # Before the trips router: its `/trips/{trip_id}` would take `/trips/merge` and `/trips/duplicates`.
 api.add_router("/", trips_merge_router)
 api.add_router("/", trips_router)
+api.add_router("/", public_sharing_router)
 api.add_router("/", tracking_router)
 api.add_router("/", upload_tokens_router)
 api.add_router("/", companion_router)
