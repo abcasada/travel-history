@@ -14,7 +14,8 @@ Handoff note for the next session or subagent. Keep it short; overwrite, don't a
 - Merged: 35 (D-360; transfers: offer trips (one or bulk) and vehicles to another account, accept/decline/withdraw, 30-day expiry, /transfers page, offers on the first-login welcome; trips 0015 applied in dev; vehicle handover to an account's person now needs an offer). Open from 35: home periods can't be offered; push for offers waits for 37; no nav badge.
 - Merged: 37 (D-370; Web Push on/off per device in the account menu and Me tab, `./dev vapid-keys`; production email-only until Adam adds a VAPID key (go-live.md); Admin invite links with QR at /app/admin; accounts 0008 applied in dev). Transfer-offer push seam: `git log --all -- NEXT-37.md`. Flaky: `TripEditPage.test.tsx` once under load.
 - Merged: 46a-1 (D-380; /app/imports "Import flights from an app": MyFlightRadar24 and Flighty CSV, format detected from the header; medium-confidence formats, check against a real export; export steps in docs/flights/README.md).
-- In flight: delta security review (reviewer-xhigh, read-only, ../travel-history-review, branch review/delta), 44b [H] lane 2 (companion `trips_read` scope + session endpoint, Android picker).
+- Delta review done: docs/review/2026-12-13-delta.md (no blockers; fixes in 42b now, 42c after 44b; still to run before 40e: `./dev test` on the deploy commit, golive-smoke, full-history gitleaks).
+- In flight: 42b [H] lane 1 (review fixes part 1), 44b [H] lane 2 (companion `trips_read` scope + session endpoint, Android picker).
 - Next: 44c, 38, push for transfer offers (small). D-301: [S]/[M] items run on Sonnet.
 - Adam's to-do page: https://claude.ai/artifact/4N9BpVQnBHexNz9Cojniw5 (read its answers only when he asks).
 

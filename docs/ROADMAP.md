@@ -398,6 +398,12 @@ P1. **[H] Parallel readiness (Adam, 2026-11-23; D-98).** Runs alone, in the main
     - Footprint: read-only (reviewer). Flags: none.
     - Status: todo
     - **→ Pause:** the findings summary.
+42b. **[H] Delta-review fixes, part 1** (added 2026-12-13 from docs/review/2026-12-13-delta.md): D-2 (flight re-import loses rule-7 flags after a transfer/join), M-1 (future-dated vehicle period skips the offer), M-2 (photo sweep vs merge race), M-3 (dev copy carries dev credentials), M-4 (lost-phone runbook), M-5 (invite form body limit), M-10 (push worker path check).
+    - Footprint: `flights`, `vehicles`, `media`, `core` (devcopy, bodylimit), fe:pwa, docs. Flags: migrations (?).
+    - Status: in progress (2026-12-13, lane 1, Opus high)
+42c. **[H] Delta-review fixes, part 2** (after 44b, which shares `trips` and `core.policy`): D-1 (nightly map matching after a transfer publishes the new owner's raw history), M-6 (unused `transfer` RLS context exempts guard triggers), M-7 (map matching's Valhalla URL and proxies), M-8 (41a's F-13 wider), M-9 (purpose visibility ignores the candidate rule).
+    - Footprint: `trips` (map matching, guards), `routing` (?), `core.policy`, `accounts` (F-13 answers) (?). Flags: migrations (?).
+    - Status: todo
 43a. **[M] Small fixes (frontend and tooling), beside 42a** (added 2026-11-24 from the NEXT.md fix list).
    - `./dev lane rm` deletes a merged branch even after the orchestrator rebased it (is-ancestor-of-main check instead of `git branch -d`), and removes the remote branch; lane builders get lane-specific scratch/log names.
    - The mobile list's search box keeps its text locally (21a's header-search fix), so fast typing doesn't drop letters.
@@ -666,3 +672,4 @@ Nature: mech = mechanical, mod = moderate, hard. Size is S/M/L/XL with approxima
 - 2026-12-13: item 35 verified and merged (D-360; `./dev test-quick` 4567 + 475 in the main checkout, lint clean; e2e green in the lane). trips 0015 applied in dev. Amends D-240: handing a vehicle to a person with an account now goes through an offer. Delta review step 23. 44b can't pair with 37 (both `accounts`), so 46a-1 [M, Sonnet high] to lane 1, narrowed to the two most common flight apps.
 - 2026-12-13: item 37 verified and merged (D-370; `./dev test-quick` 4774 + 486 in the main checkout, lint clean; e2e green in the lane; the builder saw `TripEditPage.test.tsx` fail once under load, green on reruns and here: watch it). accounts 0008 applied in dev; OpenAPI regenerated after the rebase onto 35 (no diff). pywebpush/py-vapid are MPL-2.0, used unmodified. Delta review step 24. 44b [H] to lane 2.
 - 2026-12-13: item 46a-1 verified and merged (D-380; `./dev test-quick` 4796 + 496 in the main checkout, lint clean; e2e green in the lane). Third Sonnet-high item merged clean on first verification. Nothing useful pairs with 44b (accounts, trips, core.policy) except optional items needing Adam's storage OK (46c) or of little use now (46b), so lane 1 runs the delta security review (41a's checklist steps 13–24, everything since bebcc18) read-only in a detached worktree: it's required before 40e anyway.
+- 2026-12-13: delta security review done (docs/review/2026-12-13-delta.md, read-only at 4d7cf9c): no blockers, 2 new fix soon (D-1 map matching after transfer, D-2 flight re-import flags), F-4/F-5 carried (due in 40c-2 / 40e), 10 minor. Added 42b (now, lane 1) and 42c (after 44b).
