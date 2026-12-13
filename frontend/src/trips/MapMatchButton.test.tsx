@@ -38,10 +38,17 @@ function trip(legOver = {}) {
   };
 }
 
-const state = (body: MapMatchStateOut) => ({ path: MATCH, body });
+const state = (body: Omit<MapMatchStateOut, "gps_line_from_other"> & Partial<MapMatchStateOut>) => ({
+  path: MATCH,
+  body: { gps_line_from_other: false, ...body },
+});
 
 test("the points owner can match a drive leg; the button queues it and shows progress", async () => {
-  const queued: MapMatchStateOut = { can_request: true, latest: attempt() };
+  const queued: MapMatchStateOut = {
+    can_request: true,
+    latest: attempt(),
+    gps_line_from_other: false,
+  };
   const { fetchMock } = renderAt("/trips/10", [
     MAP,
     trip(),
@@ -92,6 +99,18 @@ test("a leg already on its matched version shows no button", async () => {
     await screen.findByText("Matched to roads; 2 gaps kept as straight GPS lines"),
   ).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /to roads/ })).not.toBeInTheDocument();
+});
+
+test("a GPS line from someone else's history says why it isn't matched automatically", async () => {
+  renderAt("/trips/10", [
+    MAP,
+    trip(),
+    state({ can_request: true, latest: null, gps_line_from_other: true }),
+  ]);
+  expect(
+    await screen.findByText(/came from someone else's location history/),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /to roads/ })).toBeInTheDocument();
 });
 
 test("flight legs don't ask", async () => {

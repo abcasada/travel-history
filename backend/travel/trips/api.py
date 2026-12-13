@@ -425,6 +425,11 @@ class MapMatchStateOut(Schema):
         "or a contributed leg's author), a drive or bus leg with start and end times"
     )
     latest: MapMatchOut | None = Field(description="the caller's newest attempt, if any")
+    gps_line_from_other: bool = Field(
+        description="the caller may match the leg, but its current GPS line was made from "
+        "someone else's location history (e.g. a transferred trip): it isn't matched "
+        "automatically, and Match to roads would use the caller's own history (D-410)"
+    )
 
 
 class RouteDetailOut(RouteOut):
@@ -1538,10 +1543,17 @@ def _map_match_row(attempt) -> dict:
 
 def _map_match_state(request, leg: Leg) -> dict:
     latest = map_matching.latest(leg) if policy.is_family(request.user) else None
+    can_request = map_matching.ineligible_reason(leg) is None and policy.can_request_map_match(
+        request.user, leg
+    )
+    route = leg.current_route
     return {
-        "can_request": map_matching.ineligible_reason(leg) is None
-        and policy.can_request_map_match(request.user, leg),
+        "can_request": can_request,
         "latest": _map_match_row(latest) if latest else None,
+        "gps_line_from_other": can_request
+        and route is not None
+        and route.kind == Route.Kind.GPS
+        and not map_matching.own_gps_line(leg, request.user.pk),
     }
 
 

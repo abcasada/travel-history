@@ -104,3 +104,25 @@ def test_one_queued_match_and_none_once_matched(client, scenario):
         )
         Leg.objects.filter(pk=f.core_leg.pk).update(current_route=matched)
     assert match(client, f.core_leg.pk).status_code == 409
+
+
+@pytest.mark.parametrize("actor", ["admin", "alice", "bob", "carol", "victor"])
+@pytest.mark.parametrize("line_by", ["alice", "admin"])
+def test_the_state_says_when_the_gps_line_came_from_someone_else(client, scenario, actor, line_by):
+    """D-1, D-410: a GPS line made from another account's history (a transferred trip) isn't
+    matched automatically; the points owner is told why, nobody else is told anything."""
+    f = scenario
+    with as_owner():
+        gps = Route.objects.create(
+            leg=f.core_leg,
+            version=2,
+            geom=f.route.geom,
+            kind=Route.Kind.GPS,
+            produced_at=timezone.now(),
+            created_by=getattr(f, line_by),
+            length_m=1.0,
+        )
+        Leg.objects.filter(pk=f.core_leg.pk).update(current_route=gps)
+    login(client, getattr(f, actor))
+    body = match(client, f.core_leg.pk, "GET").json()
+    assert body["gps_line_from_other"] is (actor == "alice" and line_by == "admin")

@@ -19,7 +19,7 @@ from travel.core.rls import rls_context
 from travel.routing import providers
 from travel.stats import territories
 from travel.stats.distances import person_legs
-from travel.trips import candidates, map_matching
+from travel.trips import candidates, map_matching, transfers
 from travel.trips.models import Leg, MapMatch, Route, Trip
 
 pytestmark = pytest.mark.django_db
@@ -44,8 +44,18 @@ def owner():
         return user_with_person(display_name="Synthetic driver")
 
 
-def drive(owner, *, n=60, status=Trip.Status.CONFIRMED, lon0=LON0, mode="drive", points=True):
-    """A trip with one leg on detection's GPS line (version 1), and the owner's points."""
+def drive(
+    owner,
+    *,
+    n=60,
+    status=Trip.Status.CONFIRMED,
+    lon0=LON0,
+    mode="drive",
+    points=True,
+    line_by=None,
+):
+    """A trip with one leg on detection's GPS line (version 1), and the owner's points.
+    `line_by`: who made the GPS line (default the owner)."""
     with as_owner():
         trip = TripFactory(owner=owner, status=status, source=Trip.Source.DETECTED)
         leg = LegFactory(
@@ -64,7 +74,7 @@ def drive(owner, *, n=60, status=Trip.Status.CONFIRMED, lon0=LON0, mode="drive",
             kind=Route.Kind.GPS,
             engine="history",
             produced_at=timezone.now(),
-            created_by=owner,
+            created_by=line_by or owner,
             length_m=STEP * 87_000 * (n - 1),
         )
         Leg.objects.filter(pk=leg.pk).update(current_route=gps, distance_m=gps.length_m)
@@ -270,3 +280,56 @@ def test_stats_follow_the_new_current_version(owner):
         new = Route.objects.get(leg=leg, version=2)
     assert before_print != after_print  # the territory refresh sees the trip as stale
     assert facts.distance_m == pytest.approx(new.length_m)
+
+
+# --- A trip whose GPS line came from someone else's history (delta review D-1) --------------
+
+
+def transferred_drive(giver, recipient):
+    """`giver`'s confirmed trip with a GPS drive leg made from the giver's history, transferred
+    to `recipient` (who has points of their own in the leg's time)."""
+    trip, leg, gps = drive(giver)
+    with as_owner():
+        for i in range(60):
+            LocationPointFactory(
+                owner=recipient,
+                ts=START + dt.timedelta(seconds=10 * i),
+                geom=f"SRID=4326;POINT({LON0 + i * STEP} {LAT + 0.01})",
+                accuracy_m=12.0,
+            )
+    with rls_context(giver.pk):
+        _batch, [offer] = transfers.offer(
+            giver, transfers.OfferRequest(to_user=recipient.pk, trips=[trip.pk], vehicles=[])
+        )
+    with rls_context(recipient.pk):
+        transfers.accept(recipient, [offer.pk])
+    with as_owner():
+        assert Trip.objects.get(pk=trip.pk).owner_id == recipient.pk
+        leg.refresh_from_db()
+    assert leg.current_route_id == gps.pk and gps.created_by_id == giver.pk
+    return trip, leg, gps
+
+
+def test_the_recipients_backfill_leaves_a_received_gps_line_alone(owner):
+    with as_owner():
+        recipient = user_with_person(display_name="Synthetic recipient")
+    _trip, leg, _gps = transferred_drive(owner, recipient)
+    with as_owner():
+        connection.cursor().execute(
+            "DELETE FROM procrastinate_jobs WHERE task_name = 'trips.map_match_leg'"
+        )
+    with rls_context(recipient.pk):
+        assert map_matching.backfill(recipient.pk) == 0
+    assert queued_jobs() == []
+    # "Match to roads" stays the recipient's explicit way to use their own history.
+    attempt = queue(recipient, leg)
+    assert attempt.trigger == MapMatch.Trigger.MANUAL
+
+
+def test_confirming_queues_only_legs_whose_gps_line_is_the_owners(owner):
+    with as_owner():
+        other = user_with_person(display_name="Synthetic other")
+    trip, _leg, _gps = drive(owner, status=Trip.Status.CANDIDATE, line_by=other)
+    with rls_context(owner.pk):
+        assert map_matching.queue_after_confirm(Trip.objects.get(pk=trip.pk)) == 0
+    assert queued_jobs() == []

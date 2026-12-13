@@ -1316,6 +1316,8 @@ export interface MapMatchOut {
 export interface MapMatchStateOut {
   /** the caller may ask to match this leg: its points owner (the trip owner, or a contributed leg's author), a drive or bus leg with start and end times */
   can_request: boolean;
+  /** the caller may match the leg, but its current GPS line was made from someone else's location history (e.g. a transferred trip): it isn't matched automatically, and Match to roads would use the caller's own history (D-410) */
+  gps_line_from_other: boolean;
   /** the caller's newest attempt, if any */
   latest: MapMatchOut | null;
 }

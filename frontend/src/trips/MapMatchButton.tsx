@@ -72,7 +72,7 @@ export function MapMatchButton({
   }, [latest?.status, invalidateTrip, queryClient, tripId, leg.id]);
 
   if (!eligible || !state.data) return null;
-  const { can_request } = state.data;
+  const { can_request, gps_line_from_other } = state.data;
   if (!can_request && !latest) return null;
   const queued = latest?.status === "queued";
   const matched = latest?.status === "matched" && latest.route_id === leg.current_route_id;
@@ -81,6 +81,12 @@ export function MapMatchButton({
       {latest && (
         <span className="text-slate-600" role="status">
           {matchStatusText(latest)}
+        </span>
+      )}
+      {can_request && !queued && !matched && gps_line_from_other && (
+        <span className="text-slate-600">
+          This line came from someone else's location history, so it isn't matched
+          to roads automatically; Match to roads uses yours.
         </span>
       )}
       {can_request && !queued && !matched && (

@@ -4622,6 +4622,11 @@
             "title": "Can Request",
             "type": "boolean"
           },
+          "gps_line_from_other": {
+            "description": "the caller may match the leg, but its current GPS line was made from someone else's location history (e.g. a transferred trip): it isn't matched automatically, and Match to roads would use the caller's own history (D-410)",
+            "title": "Gps Line From Other",
+            "type": "boolean"
+          },
           "latest": {
             "anyOf": [
               {
@@ -4636,7 +4641,8 @@
         },
         "required": [
           "can_request",
-          "latest"
+          "latest",
+          "gps_line_from_other"
         ],
         "title": "MapMatchStateOut",
         "type": "object"

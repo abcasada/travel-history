@@ -13,6 +13,11 @@ Triggers:
 - `backfill(user_id)`: the nightly `map_matching` job, a bounded number of confirmed trips'
   unmatched GPS legs per user and run.
 
+The two automatic triggers queue a leg only when its GPS line came from the points owner's own
+history (`current_route.created_by` is them: `own_gps_line`). After a transfer the line was made
+from the giver's history; matching the recipient's points in that time would replace it with
+wherever the recipient was (delta review D-1, D-410). "Match to roads" stays their explicit way.
+
 Matching runs in the worker (`trips.map_match_leg`), one leg at a time across the server
 (Valhalla's memory), outside any transaction while Valhalla works. Outside Valhalla's coverage
 nothing matches (`outside_coverage`); raw points never go to a hosted provider (rule 13).
@@ -85,21 +90,31 @@ def request(user, leg: Leg, trigger: str = MapMatch.Trigger.MANUAL) -> MapMatch:
     return attempt
 
 
-def _gps_legs(trip: Trip):
+def own_gps_line(leg: Leg, user_id: int) -> bool:
+    """The leg's current route is a GPS line made from `user_id`'s own history (D-410): the
+    only lines the automatic triggers match."""
+    route = leg.current_route
+    return route is not None and route.kind == Route.Kind.GPS and route.created_by_id == user_id
+
+
+def _gps_legs(trip: Trip, user_id: int):
     return Leg.objects.filter(
-        trip=trip, mode__in=MATCH_MODES, current_route__kind=Route.Kind.GPS
+        trip=trip,
+        mode__in=MATCH_MODES,
+        current_route__kind=Route.Kind.GPS,
+        current_route__created_by_id=user_id,
     ).select_related("trip")
 
 
 def queue_after_confirm(trip: Trip) -> int:
     """Queue matching for a just-confirmed trip's legs still on detection's GPS line. Runs as
     the trip owner (the confirming request); legs whose points belong to someone else wait for
-    their owner's backfill."""
+    their owner's backfill; lines made from someone else's history aren't matched (D-410)."""
     from travel.accounts.models import User
 
     owner = User.objects.get(pk=trip.owner_id)
     queued = 0
-    for leg in _gps_legs(trip):
+    for leg in _gps_legs(trip, owner.pk):
         if ineligible_reason(leg) or not policy.can_request_map_match(owner, leg):
             continue
         try:
@@ -121,7 +136,8 @@ def _retryable(attempt: MapMatch) -> bool:
 
 def backfill(user_id: int, limit: int = BACKFILL_LIMIT) -> int:
     """The `map_matching` job body (inside the user's RLS transaction): queue up to `limit` of
-    the user's confirmed trips' drive and bus legs whose current route is still GPS."""
+    the user's confirmed trips' drive and bus legs whose current route is still a GPS line made
+    from the user's own history (D-410)."""
     from travel.accounts.models import User
 
     user = User.objects.get(pk=user_id)
@@ -129,6 +145,7 @@ def backfill(user_id: int, limit: int = BACKFILL_LIMIT) -> int:
         Leg.objects.filter(
             mode__in=MATCH_MODES,
             current_route__kind=Route.Kind.GPS,
+            current_route__created_by_id=user_id,
             trip__status=Trip.Status.CONFIRMED,
             start_utc__isnull=False,
             end_utc__isnull=False,
