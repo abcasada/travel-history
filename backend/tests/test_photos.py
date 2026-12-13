@@ -385,7 +385,8 @@ def test_serving_headers(owner):
         response = owner.get(f"{API}/media/{media_id}/{which}")
         assert response.status_code == 200
         assert response["Content-Type"] == "image/webp"
-        assert response["Cache-Control"].startswith("private")
+        # Kept by the API's `private, no-store` default (M-8, D-410).
+        assert response["Cache-Control"] == "private, max-age=3600"
         assert response["X-Content-Type-Options"] == "nosniff"
         assert response["X-Frame-Options"] == "DENY"
         assert "Content-Security-Policy" in response

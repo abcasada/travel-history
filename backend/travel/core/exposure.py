@@ -211,6 +211,7 @@ MIN_SECRET_KEY_LENGTH = 50
 MIN_SECRET_KEY_UNIQUE = 5
 REQUIRED_MIDDLEWARE = (
     "django.middleware.security.SecurityMiddleware",
+    "travel.core.middleware.ApiNoStoreMiddleware",
     "travel.core.exposure.HttpsRedirectMiddleware",
     "travel.core.exposure.ExposureGuardMiddleware",
     "travel.core.bodylimit.BodySizeLimitMiddleware",

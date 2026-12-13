@@ -158,7 +158,7 @@ def test_tiles_are_private_and_gzipped_on_request(member):
     zipped = member.get(f"/api/v1/history/tiles/{z}/{x}/{y}.mvt", HTTP_ACCEPT_ENCODING="gzip")
     assert zipped["Content-Encoding"] == "gzip"
     assert gzip.decompress(zipped.content) == plain
-    assert zipped["Cache-Control"].startswith("private")
+    assert zipped["Cache-Control"] == "private, max-age=300"  # kept (M-8, D-410)
 
 
 def test_empty_tile_is_an_empty_body(member):

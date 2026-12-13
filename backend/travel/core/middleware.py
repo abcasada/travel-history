@@ -45,3 +45,24 @@ class RlsContextMiddleware:
             if hasattr(response, "render") and callable(response.render):
                 response = response.render()
         return response
+
+
+API_CACHE_CONTROL = "private, no-store"
+
+
+class ApiNoStoreMiddleware:
+    """`Cache-Control: private, no-store` on every `/api/` answer that doesn't set its own (41a
+    F-13, delta review M-8, D-410): JSON answers can carry secrets (a new upload token and its
+    pairing link, an invite link) and private data, and neither the browser's disk cache nor
+    any proxy should keep them. Endpoints that may be reused set their own value and keep it:
+    photo files (`private, max-age=3600`) and history tiles (`private, max-age=300`). It sits
+    near the top of MIDDLEWARE, so the guard's and the body limit's answers get it too."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        if request.path_info.startswith("/api/") and not response.has_header("Cache-Control"):
+            response["Cache-Control"] = API_CACHE_CONTROL
+        return response
