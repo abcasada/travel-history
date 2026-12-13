@@ -729,11 +729,12 @@ def can_list_trips_with_token(user, token: UploadToken) -> bool:
     return can_use_upload_token(user, token) and UploadToken.Scope.TRIPS_READ in token.scopes
 
 
-def can_add_photos_with_token(user, token: UploadToken, trip: Trip) -> bool:
+def can_add_photos_with_token(user, token: UploadToken, trip_id: int) -> bool:
     """Photos to this trip from the companion: the contribution rule (owner or participant), for
     a live photo-scope token. Asked of the database's own rule, `app.can_contribute`: the token's
-    row-level-security context can't read the participant tables the Python rule
-    (`can_contribute`) looks at, and the SQL function is the rule RLS enforces anyway."""
+    row-level-security context can't read the trip or participant tables the Python rule
+    (`can_contribute`) looks at (trips 0017, D-410), and the SQL function is the rule RLS
+    enforces anyway. By id: the token never holds the trip's row."""
     from django.db import connection
 
     from travel.accounts.models import UploadToken
@@ -741,7 +742,7 @@ def can_add_photos_with_token(user, token: UploadToken, trip: Trip) -> bool:
     if not can_use_upload_token(user, token) or UploadToken.Scope.PHOTOS not in token.scopes:
         return False
     with connection.cursor() as cursor:
-        cursor.execute("SELECT app.can_contribute(%s)", [trip.pk])
+        cursor.execute("SELECT app.can_contribute(%s)", [trip_id])
         return bool(cursor.fetchone()[0])
 
 

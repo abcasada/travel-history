@@ -108,11 +108,12 @@ def test_tables_are_not_owned_by_runtime_roles_and_not_forced():
 
 # The companion's upload-token context (media migration 0005, D-290): these tables open what an
 # upload needs, command by command; every other table with row-level security is closed to it.
+# trips_trip was open for SELECT until trips migration 0017 (D-410): the token now asks
+# `app.upload_token_photo_limit` instead of reading trip rows.
 UPLOAD_TOKEN_OPEN = {
     "accounts_user",
     "accounts_uploadtoken",
     "media_photoupload",
-    "trips_trip",
     "media_media",
 }
 

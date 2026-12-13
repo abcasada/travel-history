@@ -201,6 +201,12 @@ def test_every_other_table_is_empty_to_a_token(scenario, scopes):
     assert _count("trips_companiontrip") == (4 if "trips_read" in scopes else 0)
 
 
+def _photo_limit(trip_id: int):
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT app.upload_token_photo_limit(%s)", [trip_id])
+        return cursor.fetchone()[0]
+
+
 @pytest.mark.parametrize(
     ("actor_name", "trips"),
     [
@@ -210,17 +216,58 @@ def test_every_other_table_is_empty_to_a_token(scenario, scopes):
         ("admin", {"admin_private"}),
     ],
 )
-def test_a_token_reads_only_the_trips_its_account_may_add_photos_to(scenario, actor_name, trips):
+def test_a_token_learns_only_the_photo_limit_of_trips_it_may_add_photos_to(
+    scenario, actor_name, trips
+):
+    """The upload check reads one number through `app.upload_token_photo_limit` (trips 0017,
+    D-410), not the trip row, for exactly the trips the account may add photos to."""
     f = scenario
     actor = getattr(f, actor_name)
     token, _ = upload_token(actor)
     _as_token(actor, token)
-    names = {trip.pk: vis for vis, trip in f.trips.items()} | {
-        f.admin_private_trip.pk: "admin_private"
+    every = {vis: trip.pk for vis, trip in f.trips.items()} | {
+        "admin_private": f.admin_private_trip.pk
     }
-    assert {names[pk] for pk in Trip.objects.values_list("pk", flat=True)} == trips
-    for trip in Trip.objects.all():
-        assert policy.can_add_photos_with_token(actor, token, trip)
+    limits = {vis: _photo_limit(pk) for vis, pk in every.items()}
+    assert {vis for vis, limit in limits.items() if limit is not None} == trips
+    with as_owner():
+        expected = dict(Trip.objects.values_list("pk", "photo_limit_per_contributor"))
+    for vis in trips:
+        assert limits[vis] == expected[every[vis]]
+        assert policy.can_add_photos_with_token(actor, token, every[vis])
+    for vis in set(every) - trips:
+        assert not policy.can_add_photos_with_token(actor, token, every[vis])
+
+
+def test_a_token_reads_no_trip_row_or_column(scenario):
+    """Since D-290 a live token could SELECT whole rows of the trips it may add photos to, notes
+    included; no endpoint showed them, and now the database doesn't either (D-410)."""
+    f = scenario
+    token, _ = upload_token(f.alice)
+    with as_owner():
+        Trip.objects.filter(pk=f.trips["family"].pk).update(notes="Synthetic private note")
+    _as_token(f.alice, token)
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT id, title, notes FROM trips_trip")
+        assert cursor.fetchall() == []
+        cursor.execute(
+            "SELECT count(*) FROM trips_trip WHERE notes LIKE %s", ["%Synthetic private%"]
+        )
+        assert cursor.fetchone()[0] == 0
+    assert not sees(Trip, f.trips["family"].pk)
+    # Outside the token context the same account reads them as before.
+    set_context(f.alice.pk)
+    assert sees(Trip, f.trips["family"].pk)
+    # And the lookup answers nothing to a browser session (it is the token's alone).
+    assert _photo_limit(f.trips["family"].pk) is None
+
+
+def test_a_revoked_token_learns_no_photo_limit(scenario):
+    f = scenario
+    fam = f.trips["family"].pk
+    revoked, _ = upload_token(f.alice, revoked=True)
+    _as_token(f.alice, revoked)
+    assert _photo_limit(fam) is None
 
 
 def test_a_token_reads_only_its_own_account_and_photos(scenario):
@@ -347,7 +394,8 @@ def test_a_token_for_a_removed_participant_adds_nothing_to_that_trip(scenario):
     _as_token(f.bob, token)
     assert not sees(Trip, fam.pk)
     assert not inserts(lambda: _upload(f, f.bob, fam, token))
-    assert not policy.can_add_photos_with_token(f.bob, token, fam)
+    assert not policy.can_add_photos_with_token(f.bob, token, fam.pk)
+    assert _photo_limit(fam.pk) is None
 
 
 def test_an_inactive_or_viewer_accounts_token_sees_nothing(scenario):

@@ -318,9 +318,13 @@ def test_limit_backstop_fails_the_upload(owner):
         Trip.objects.filter(pk=owner.trip.pk).update(photo_limit_per_contributor=1)
         owner.trip.refresh_from_db()
     with rls_context(owner.user.pk):
-        first = uploads.create_session(owner.user.pk, owner.trip, 10)
+        first = uploads.create_session(
+            owner.user.pk, owner.trip.pk, owner.trip.photo_limit_per_contributor, 10
+        )
         PhotoUpload.objects.filter(pk=first.pk).update(status="aborted")  # slip past the count
-        second = uploads.create_session(owner.user.pk, owner.trip, 10)
+        second = uploads.create_session(
+            owner.user.pk, owner.trip.pk, owner.trip.photo_limit_per_contributor, 10
+        )
         PhotoUpload.objects.update(status="processing")
     data = photo_data.jpeg(size=(64, 48))
     for session in (first, second):

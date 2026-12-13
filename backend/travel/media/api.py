@@ -68,20 +68,24 @@ def _trip(request: HttpRequest, trip_id: int) -> Trip:
     return trip
 
 
-def _photo_trip(request: HttpRequest, trip_id: int) -> Trip:
-    """The trip a new upload goes to, if the caller may add photos to it."""
+def _photo_trip(request: HttpRequest, trip_id: int) -> tuple[int, int]:
+    """The trip a new upload goes to and its photo limit per contributor, if the caller may add
+    photos to it."""
     token = getattr(request, "upload_token", None)
     if token is None:
         trip = _trip(request, trip_id)
         if not policy.can_contribute(request.user, trip):
             raise HttpError(403, "you cannot add photos to this trip")
-        return trip
-    # The token reads nothing about trips: one it can't add photos to doesn't exist for it
-    # (row-level security shows it only those it can).
-    trip = Trip.objects.filter(pk=trip_id).first()
-    if trip is None or not policy.can_add_photos_with_token(request.user, token, trip):
+        return trip.pk, trip.photo_limit_per_contributor
+    # The token reads nothing about trips (row-level security closes `trips_trip` to it, trips
+    # 0017, D-410): it learns only the photo limit of a trip it may add photos to; any other
+    # trip doesn't exist for it.
+    limit = None
+    if policy.can_add_photos_with_token(request.user, token, trip_id):
+        limit = uploads.token_photo_limit(trip_id)
+    if limit is None:
         raise HttpError(404, "trip not found")
-    return trip
+    return trip_id, limit
 
 
 def _origin(request: HttpRequest) -> str:
@@ -119,11 +123,12 @@ def create_photo_upload(request, trip_id: int, payload: PhotoUploadIn):
     `X-Chunk-SHA256`) and complete it; the worker turns it into a photo, which `GET
     /photos/uploads/{id}` then names (`status` done, `media_id`). The companion's upload token
     gets 404 for a trip it can't add photos to (docs/companion-upload.md)."""
-    trip = _photo_trip(request, trip_id)
+    trip_id, photo_limit = _photo_trip(request, trip_id)
     try:
         session = uploads.create_session(
             request.user.pk,
-            trip,
+            trip_id,
+            photo_limit,
             payload.size,
             origin=_origin(request),
             upload_token=getattr(request, "upload_token", None),

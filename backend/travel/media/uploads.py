@@ -18,13 +18,12 @@ import logging
 from typing import BinaryIO
 
 from django.conf import settings
-from django.db import DatabaseError, IntegrityError
+from django.db import DatabaseError, IntegrityError, connection
 from django.utils import timezone
 
 from travel.accounts.models import UploadToken
 from travel.core.rls import rls_context
 from travel.history import uploads as history_uploads
-from travel.trips.models import Trip
 
 from . import processing, store, zones
 from .models import Media, PhotoUpload
@@ -53,9 +52,19 @@ def photos_used(owner_id: int, trip_id: int) -> int:
     return stored + pending
 
 
+def token_photo_limit(trip_id: int) -> int | None:
+    """The trip's photo limit per contributor, for the companion's upload token (which can't
+    read the trip, trips 0017, D-410): NULL unless the token is live, may upload photos and its
+    account may add photos to the trip."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT app.upload_token_photo_limit(%s)", [trip_id])
+        return cursor.fetchone()[0]
+
+
 def create_session(
     owner_id: int,
-    trip: Trip,
+    trip_id: int,
+    photo_limit: int,
     size: int,
     *,
     origin: str = PhotoUpload.Origin.SESSION,
@@ -70,12 +79,12 @@ def create_session(
         mib = settings.TRAVEL_PHOTO_MAX_BYTES // (1024 * 1024)
         raise UploadError(413, f"photos can be at most {mib} MB")
     drop_stale(owner_id)
-    limit = trip.photo_limit_per_contributor
-    if photos_used(owner_id, trip.pk) >= limit:
+    limit = photo_limit
+    if photos_used(owner_id, trip_id) >= limit:
         raise UploadError(409, f"you have added as many photos as this trip allows ({limit})")
     session = PhotoUpload.objects.create(
         owner_id=owner_id,
-        trip=trip,
+        trip_id=trip_id,
         total_size=size,
         chunk_size=settings.TRAVEL_UPLOAD_CHUNK_BYTES,
         origin=origin,
