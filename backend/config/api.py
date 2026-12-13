@@ -4,6 +4,7 @@ from django.conf import settings
 from django.http import JsonResponse
 from ninja import NinjaAPI
 
+from travel.accounts.admin_api import router as admin_router
 from travel.accounts.api import people_router
 from travel.accounts.api import router as accounts_router
 from travel.accounts.devices_api import router as upload_tokens_router
@@ -63,3 +64,4 @@ api.add_router("/", routing_router)
 api.add_router("/", stats_router)
 api.add_router("/", media_router)
 api.add_router("/", vehicles_router)
+api.add_router("/", admin_router)

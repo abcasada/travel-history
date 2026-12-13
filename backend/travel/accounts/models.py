@@ -195,10 +195,19 @@ class UploadToken(models.Model):
 
 
 class AccessRequest(models.Model):
+    """A request to join, from the public form (auth.md §7.3). Written anonymously in the
+    `public_form` context (pending only, nothing decided); read and decided by the Admin. Once
+    decided it stays decided (accounts migration 0007)."""
+
     class Status(models.TextChoices):
         PENDING = "pending", "Pending"
         APPROVED = "approved", "Approved"
         REJECTED = "rejected", "Rejected"
+
+    class Source(models.TextChoices):
+        NONE = "", "Not decided"
+        ADMIN = "admin", "The Admin"
+        ALLOWLIST = "allowlist", "Allowlisted address"
 
     name = models.CharField(max_length=150)
     email = models.EmailField()
@@ -215,10 +224,15 @@ class AccessRequest(models.Model):
     )
     decided_at = models.DateTimeField(null=True, blank=True)
     idp_user_id = models.CharField(max_length=255, blank=True)
+    # How it was decided, and which provisioner made the identity (travel.accounts.provisioning).
+    decision_source = models.CharField(
+        max_length=16, choices=Source.choices, default=Source.NONE, blank=True
+    )
+    provisioner = models.CharField(max_length=16, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self) -> str:
-        return f"{self.name} <{self.email}> ({self.status})"
+        return f"request {self.pk} ({self.status})"
 
 
 class AllowlistEntry(models.Model):

@@ -217,6 +217,63 @@ OIDC_SESSION_RECHECK_SECONDS = env.int("OIDC_SESSION_RECHECK_SECONDS", 0)
 AUTH_RATE_PER_IP = env.int("AUTH_RATE_PER_IP", 30)
 LANDING_RATE_PER_IP = env.int("LANDING_RATE_PER_IP", 60)
 
+# --- Request access (auth.md §7.3, work-order item 36) -------------------------------------
+# The public form at /request-access and the landing page's "Request access" button. On in
+# development and lanes; off in production until Adam turns it on (docs/go-live.md "Request
+# access": Turnstile keys, the email provider and its DNS records first). Off, the form answers
+# 404 and the landing page offers only Sign in.
+# compose passes an empty value for "unset", which means the default here.
+TRAVEL_REQUEST_ACCESS = (
+    env.bool("TRAVEL_REQUEST_ACCESS")
+    if env.str("TRAVEL_REQUEST_ACCESS", "")
+    else not TRAVEL_PRODUCTION
+)
+# Cloudflare Turnstile. The defaults are Cloudflare's documented always-pass test keys: they are
+# checked without a network call, and production refuses them (travel.accounts.turnstile).
+TURNSTILE_SITE_KEY = env.str("TURNSTILE_SITE_KEY", "1x00000000000000000000AA")
+TURNSTILE_SECRET_KEY = env.str("TURNSTILE_SECRET_KEY", "1x0000000000000000000000000000000AA")
+TURNSTILE_TIMEOUT = env.float("TURNSTILE_TIMEOUT", 10.0)
+# Form posts per address an hour, and requests per email address a day (the limiter keys an
+# HMAC of the address, never the address; D-77). Over the email limit the answer is the same
+# thanks, and nothing is stored.
+REQUEST_ACCESS_POSTS_PER_IP = env.int("REQUEST_ACCESS_POSTS_PER_IP", 5)
+REQUEST_ACCESS_PER_EMAIL = env.int("REQUEST_ACCESS_PER_EMAIL", 3)
+# The form's largest body: a few short fields and the Turnstile token (F-2's per-endpoint rule).
+REQUEST_ACCESS_MAX_BODY_BYTES = env.int("REQUEST_ACCESS_MAX_BODY_BYTES", 16 * 1024)
+# Every answer to a form post takes at least this long, so the time taken doesn't tell which
+# branch ran (stored, allowlisted, over the email limit, the honeypot). 0 in tests.
+REQUEST_ACCESS_MIN_SECONDS = env.float("REQUEST_ACCESS_MIN_SECONDS", 0.5)
+# Who turns an approved request into an identity at the provider (travel.accounts.provisioning):
+# "stub" records the call (development and tests), "manual" leaves it to the Admin in Authentik
+# (production's default; production refuses "stub"). An Authentik API provisioner is a later
+# item: it needs an API token (auth.md §7.2 step 6).
+IDENTITY_PROVISIONER = env.str("IDENTITY_PROVISIONER", "") or (
+    "manual" if TRAVEL_PRODUCTION else "stub"
+)
+# How the Admin hears about a new request (auth.md §7.5, travel.accounts.notify): "email" now;
+# item 37 adds "webpush".
+NOTIFY_CHANNELS = env.list("NOTIFY_CHANNELS", ["email"])
+# The origin in emails' links (the approval page, sign-in). Never taken from a request's Host.
+TRAVEL_PUBLIC_BASE_URL = env.str("TRAVEL_PUBLIC_BASE_URL", "").rstrip("/")
+
+# --- Email (auth.md §7.4): generic SMTP shared with Authentik; Mailpit in development -------
+SMTP_HOST = env.str("SMTP_HOST", "")
+# Without a host nothing is sent (the dummy backend); production refuses that while request
+# access is on.
+EMAIL_BACKEND = (
+    "django.core.mail.backends.smtp.EmailBackend"
+    if SMTP_HOST
+    else "django.core.mail.backends.dummy.EmailBackend"
+)
+EMAIL_HOST = SMTP_HOST
+EMAIL_PORT = env.int("SMTP_PORT", 587)
+EMAIL_HOST_USER = env.str("SMTP_USER", "")
+EMAIL_HOST_PASSWORD = env.str("SMTP_PASSWORD", "")
+EMAIL_USE_TLS = env.bool("SMTP_USE_TLS", True)
+EMAIL_TIMEOUT = env.int("SMTP_TIMEOUT", 15)
+DEFAULT_FROM_EMAIL = env.str("SMTP_FROM", "noreply@adamcasada.com")
+SERVER_EMAIL = DEFAULT_FROM_EMAIL
+
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "UTC"
 USE_I18N = False
@@ -335,6 +392,8 @@ LOGGING = {
 # --- Exposure checks -------------------------------------------------------------------------
 if TRAVEL_PUBLIC_SCOPE not in ("tracker", "all"):
     raise ImproperlyConfigured("TRAVEL_PUBLIC_SCOPE must be 'tracker' or 'all'")
+if IDENTITY_PROVISIONER not in ("stub", "manual"):
+    raise ImproperlyConfigured("IDENTITY_PROVISIONER must be 'stub' or 'manual'")
 if TRAVEL_CANONICAL_HOST and TRAVEL_CANONICAL_HOST not in TRAVEL_PUBLIC_HOSTS:
     raise ImproperlyConfigured("TRAVEL_CANONICAL_HOST must be one of TRAVEL_PUBLIC_HOSTS")
 if TRAVEL_PRODUCTION or TRAVEL_INGEST_ONLY:

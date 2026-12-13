@@ -28,6 +28,13 @@ class MeOut(Schema):
     person_id: int | None
     privacy_notice_ack_at: dt.datetime | None
     onboarding_done_at: dt.datetime | None
+    person_name: str | None = Field(description="the linked person's name")
+
+    @staticmethod
+    def resolve_person_name(user) -> str | None:
+        # The account's own person is always readable to it (app.can_view_person).
+        person = Person.objects.filter(pk=user.person_id).first() if user.person_id else None
+        return person.display_name if person else None
 
 
 @router.get("/me", response=MeOut, operation_id="getMe")
@@ -43,6 +50,16 @@ def acknowledge_privacy_notice(request):
     if user.privacy_notice_ack_at is None:
         user.privacy_notice_ack_at = timezone.now()
         user.save(update_fields=["privacy_notice_ack_at"])
+    return user
+
+
+@router.post("/me/onboarding-done", response=MeOut, operation_id="finishOnboarding")
+def finish_onboarding(request):
+    """The first-login welcome (auth.md §7.3) is shown once, after the honesty notice."""
+    user = request.user
+    if user.onboarding_done_at is None:
+        user.onboarding_done_at = timezone.now()
+        user.save(update_fields=["onboarding_done_at"])
     return user
 
 

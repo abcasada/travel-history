@@ -1,11 +1,16 @@
-"""Turning verified OIDC claims into a local user (PLAN.md §7.1). Runs in the narrow `auth`
-RLS context: users are matched by (issuer, subject) only - never linked by email.
+"""Turning verified OIDC claims into a local user (PLAN.md §7.1), and approved access requests
+into an identity at the provider (the `IdentityProvisioner` below, auth.md §7.3). Sign-in runs
+in the narrow `auth` RLS context: users are matched by (issuer, subject) only - never linked by
+email.
 
 Before any account is found or created, the ID token must come from the configured provider,
 name the app's group (auth.md §7.2) and, when it lists its authentication methods, show a
 second factor (G-5, D-103)."""
 
 from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import ClassVar, Protocol
 
 from django.conf import settings
 
@@ -124,3 +129,93 @@ def seed_defaults(user: User) -> None:
         Purpose.objects.get_or_create(
             owner=user, name=name, defaults={"default_visibility": visibility, "sort": sort}
         )
+
+
+# --- Approved access requests -> an identity at the provider (auth.md §7.3, item 36) ---------
+#
+# Approving a request (or an allowlisted address asking) calls the configured provisioner once.
+# The app's own account is never made here: it appears at the person's first sign-in, through
+# `user_for_claims` like everyone else's, once the provider lets them in.
+
+
+@dataclass(frozen=True)
+class ProvisionRequest:
+    request_id: int
+    name: str
+    email: str
+    group: str  # the provider group that lets them in (OIDC_REQUIRED_GROUP, travel-users)
+
+
+@dataclass(frozen=True)
+class ProvisionResult:
+    provisioner: str
+    # The provider's id for what was made (an invitation or user), or "" when nothing was.
+    reference: str = ""
+    # The provider emails the person their setup link itself (Authentik's invitation email).
+    provider_sends_invitation: bool = False
+
+
+class ProvisioningError(Exception):
+    """The provider refused or couldn't be reached; the request stays pending."""
+
+
+class IdentityProvisioner(Protocol):
+    name: str
+
+    def provision(self, request: ProvisionRequest) -> ProvisionResult: ...
+
+
+class StubProvisioner:
+    """Development and tests: records the call and makes nothing. The record is an
+    `accounts_auditlog` row (`provisioner.stub`, as the approving Admin) holding what the
+    Authentik provisioner would send, and `calls` in this process."""
+
+    name = "stub"
+    calls: ClassVar[list[ProvisionRequest]] = []
+
+    def provision(self, request: ProvisionRequest) -> ProvisionResult:
+        from .models import AuditLog
+
+        self.calls.append(request)
+        AuditLog.objects.create(
+            actor_id=current_user_id(),
+            action="provisioner.stub",
+            object_type="access_request",
+            object_id=str(request.request_id),
+            details={"name": request.name, "email": request.email, "group": request.group},
+        )
+        return ProvisionResult(self.name, reference=f"stub-{request.request_id}")
+
+
+class ManualProvisioner:
+    """Production until an Authentik API token exists (auth.md §7.2 step 6): the Admin makes
+    the invitation in Authentik by hand. The approval page says so, with the name, address and
+    group to use."""
+
+    name = "manual"
+
+    def provision(self, request: ProvisionRequest) -> ProvisionResult:  # noqa: ARG002
+        return ProvisionResult(self.name)
+
+
+# An Authentik provisioner (a later item, with Adam's API token) implements the same interface:
+# POST /api/v3/stages/invitation/invitations/ (single use, expiring, `fixed_data` name and email,
+# the enrollment flow) then .../send_email/, returning the invitation's pk as `reference` and
+# `provider_sends_invitation=True`; ProvisioningError on any refusal. auth.md §7.3 lists what it
+# needs.
+PROVISIONERS: dict[str, type[IdentityProvisioner]] = {
+    "stub": StubProvisioner,
+    "manual": ManualProvisioner,
+}
+
+
+def get_provisioner() -> IdentityProvisioner:
+    return PROVISIONERS[settings.IDENTITY_PROVISIONER]()
+
+
+def current_user_id() -> int | None:
+    from django.db import connection
+
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT app.user_id()")
+        return cursor.fetchone()[0]

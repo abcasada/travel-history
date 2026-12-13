@@ -147,8 +147,12 @@ def has_recent_auth(request: HttpRequest, max_age: int | None = None) -> bool:
 
 @ratelimit.limit("landing", _landing_rate)
 def landing_view(request: HttpRequest) -> HttpResponse:
-    """Public landing page; signed-in users go straight to the app. It offers only "Sign in"
-    until request access exists (item 36, phase 8)."""
+    """Public landing page; signed-in users go straight to the app. "Request access" only while
+    the form is on (`TRAVEL_REQUEST_ACCESS`; off in production until Adam turns it on)."""
     if request.user.is_authenticated:
         return redirect("/app/")
-    return render(request, "landing.html", {"user": request.user})
+    return render(
+        request,
+        "landing.html",
+        {"user": request.user, "request_access": settings.TRAVEL_REQUEST_ACCESS},
+    )

@@ -1,6 +1,7 @@
 from django.urls import path, re_path
 
 from config.api import api
+from travel.accounts import access_views
 from travel.accounts import views as auth_views
 from travel.core import spa
 from travel.core import views as core_views
@@ -13,6 +14,8 @@ urlpatterns = [
     path("auth/callback", auth_views.callback_view, name="auth-callback"),
     path("auth/logout", auth_views.logout_view, name="auth-logout"),
     path("auth/reauth", auth_views.reauth_view, name="auth-reauth"),
+    # Public (auth.md §7.6): 404 while TRAVEL_REQUEST_ACCESS is off.
+    path("request-access", access_views.request_access_view, name="request-access"),
     # Tracker ingestion: device tokens, not sessions (PLAN.md §9.1). Before the JSON API, whose
     # prefix they share. A trailing slash is accepted: some apps add one.
     re_path(r"^api/v1/ingest/owntracks/?$", tracking_views.owntracks, name="ingest-owntracks"),

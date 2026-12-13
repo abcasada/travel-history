@@ -724,6 +724,20 @@ def can_manage_access(user) -> bool:
     return is_admin(user)
 
 
+def can_link_account_to_person(user, target: User, person: Person) -> bool:
+    """The onboarding's link to an existing person (auth.md §7.3, item 36): the Admin links a
+    new account to a person they can see who has no account yet (the SQL guard lets only the
+    Admin link someone else's account; the one-to-one link refuses a second account)."""
+    from travel.accounts.models import UserDirectory
+
+    return (
+        is_admin(user)
+        and target.person_id is None
+        and can_view_person(user, person)
+        and not UserDirectory.objects.filter(person_id=person.pk).exists()
+    )
+
+
 def can_change_role(user, target: User) -> bool:
     """The Admin changes other users' roles; not their own (no accidental lock-out)."""
     return is_admin(user) and target.pk != user.pk

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Request access · Travel History{% endblock %}
+{% block content %}
+<h1>Request access</h1>
+<p>Travel History is a private site for Adam's family. Tell him who you are; if he can add you,
+you'll get an email with what to do next.</p>
+<p class="muted">Privacy here is enforced by the app. The server's operator has technical access
+to the database and backups.</p>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<form method="post" action="/request-access">
+  {% csrf_token %}
+  {% for field in form %}
+    <label for="{{ field.id_for_label }}">{{ field.label }}{% if not field.field.required %} (optional){% endif %}</label>
+    {{ field }}
+    {% if field.help_text %}<span class="muted">{{ field.help_text }}</span>{% endif %}
+    {% for message in field.errors %}<span class="error">{{ message }}</span>{% endfor %}
+  {% endfor %}
+  {# A field people never see; bots that fill in everything do (auth.md §7.3). #}
+  <div class="hp" aria-hidden="true">
+    <label for="id_{{ honeypot }}">Leave this empty</label>
+    <input type="text" id="id_{{ honeypot }}" name="{{ honeypot }}" tabindex="-1" autocomplete="off">
+  </div>
+  <div class="cf-turnstile" data-sitekey="{{ site_key }}"></div>
+  <button type="submit">Send request</button>
+</form>
+<p><a href="/">Back</a></p>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+{% endblock %}

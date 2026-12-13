@@ -321,10 +321,45 @@ def production_problems(conf: Mapping[str, Any]) -> list[str]:
             f"OIDC_SESSION_RECHECK_SECONDS must be {MIN_RECHECK_SECONDS}..{MAX_RECHECK_SECONDS} "
             "(sessions re-checked with the provider, F-3)"
         )
+    if signs_in and conf.get("IDENTITY_PROVISIONER", "manual") != "manual":
+        # The stub only records approvals (development); nobody would ever get an account.
+        problems.append("IDENTITY_PROVISIONER must be manual (the stub is for development)")
+    problems.extend(request_access_problems(conf))
     if not conf["OIDC_REQUIRED_GROUP"]:
         problems.append("OIDC_REQUIRED_GROUP must name the app's group (travel-users)")
     if not conf["OIDC_SECOND_FACTOR_AMR"]:
         problems.append("OIDC_SECOND_FACTOR_AMR must list the second-factor methods (G-5)")
+    return problems
+
+
+# Cloudflare's documented Turnstile test secrets (always pass, always fail, token already spent):
+# a server facing the internet must never accept them (travel.accounts.turnstile).
+TURNSTILE_TEST_SECRETS = frozenset(
+    {
+        "1x0000000000000000000000000000000AA",
+        "2x0000000000000000000000000000000AA",
+        "3x0000000000000000000000000000000AA",
+    }
+)
+
+
+def request_access_problems(conf: Mapping[str, Any]) -> list[str]:
+    """The public request-access form (auth.md §7.3) is off in production by default. Turned on,
+    it needs real Turnstile keys, an SMTP server to tell the Admin and the person, and the public
+    origin for the emails' links."""
+    if not conf.get("TRAVEL_REQUEST_ACCESS") or conf["TRAVEL_INGEST_ONLY"]:
+        return []
+    problems = []
+    secret = conf.get("TURNSTILE_SECRET_KEY") or ""
+    if not secret or secret in TURNSTILE_TEST_SECRETS or not conf.get("TURNSTILE_SITE_KEY"):
+        problems.append(
+            "TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY must be Cloudflare's keys for this site "
+            "(not the test keys) while TRAVEL_REQUEST_ACCESS is on"
+        )
+    if not conf.get("SMTP_HOST"):
+        problems.append("SMTP_HOST must be set while TRAVEL_REQUEST_ACCESS is on")
+    if not (conf.get("TRAVEL_PUBLIC_BASE_URL") or "").startswith("https://"):
+        problems.append("TRAVEL_PUBLIC_BASE_URL must be the https:// origin for emails' links")
     return problems
 
 

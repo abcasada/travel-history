@@ -9,6 +9,14 @@
     body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1rem; line-height: 1.5; color: #1f2933; }
     a.button, button { display: inline-block; padding: .6rem 1.1rem; border-radius: .4rem; background: #2563eb; color: #fff; text-decoration: none; border: 0; font: inherit; cursor: pointer; }
     .muted { color: #52606d; font-size: .9rem; }
+    .actions a { margin-right: .75rem; }
+    a.secondary { color: #1d4ed8; }
+    .error { color: #b91c1c; display: block; }
+    form label { display: block; margin-top: .9rem; font-weight: 500; }
+    form input[type=text], form input[type=email], form textarea { width: 100%; box-sizing: border-box; padding: .45rem; font: inherit; border: 1px solid #9aa5b1; border-radius: .3rem; }
+    form textarea { min-height: 6rem; }
+    form .cf-turnstile { margin: 1rem 0; }
+    .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
   </style>
 </head>
 <body>{% block content %}{% endblock %}</body>
