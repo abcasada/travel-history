@@ -103,6 +103,7 @@ object under §6.2. "Participant" means a Member whose person participates in th
 | Photos: upload with an upload token (start, chunks, complete, status, abort) | — | — | — | — | — | upload token only: its own uploads, to trips its owner may add photos to (owner or participant, active Admin/Member), while the token is live; nothing else readable or writable |
 | Companion: the token's own session (prefix, name, scopes, photo limits; item 44b, D-390) | — | — | — | — | — | upload token only, while live (any scope); browser sessions and OIDC bearers 401 |
 | Companion: trip picker list (id, title, dates of confirmed trips its owner may add photos to; ≤ 50) | — | — | — | — | — | upload token with `trips_read` only, while live; through the view `trips_companiontrip` (empty to every other context); a token without the scope 403, revoked or another account's sees nothing of this account |
+| Companion: Timeline/GPX import uploads with an upload token (start, chunks, complete, status, abort; its imports' status; item 44c, D-430) | — | — | — | — | — | upload token with `imports` (opt-in at pairing) only, while live and its owner is an active Admin/Member: its own import uploads and the batches they made, into its owner's history; kinds `google_timeline` and `gpx` only; no raw file, point, segment or other batch readable; a token without the scope 403, revoked 401, another account's 404 |
 | Access requests, allowlist, invites, roles (approve / reject / allowlist add / invite create / account link need a sign-in ≤ 5 min old; a decision is final and the deciding Admin's own; items 36, 37) | ✅ | ❌ | ❌ | ❌ | ❌ | submit request only (`/request-access` while on; a bare pending row); with an open invite link, redeem it once (`/invite/<token>`: marks it used and stores the request naming it) |
 | Transfer offers: offer a trip (one or many as a batch; only confirmed trips; to an active Admin or Member other than oneself), withdraw it while pending (item 35, D-360) | own trips only (never another's: D-17) | ✅ own | ❌ | ❌ | own trips (frozen since D-300: the one change left to them) | ❌ |
 | Transfer offers: offer a vehicle, withdraw it | the vehicles they manage (not as Admin) | managing user | managing user | managing user | managing user | ❌ |
@@ -192,7 +193,8 @@ Notes:
     once, SHA-256 stored, revocation final, identity fixed (accounts migration 0006). No DELETE
     policy: uploads keep a reference to the token that started them.
   - The API takes the token on the five photo-upload endpoints only, for that token's uploads;
-    a trip it can't add photos to is 404 for it, every other route 401.
+    a trip it can't add photos to is 404 for it, every other route 401 (with `imports`, also
+    the import uploads, below).
   - A token request runs as its owner with `app.upload_token_id` set. A restrictive policy
     (`upload_token_scope`) on every table with row-level security closes that context; per
     command it opens, while the token is live, only the account's own row (read), the token's
@@ -213,6 +215,24 @@ Notes:
     only. Tests: `tests/permissions/test_companion_api.py` (every actor; live, photos-only,
     revoked, another account's and no token; API and the view as `travel_app`; candidates,
     order, cap, a trip transferred away) and the closure test for both scope sets.
+  - Imports (item 44c, D-430): `imports` is opt-in at pairing (`POST /upload-tokens`
+    `{imports: true}`, accounts 0010); the import-upload endpoints and `GET /imports/{id}` take
+    a token with it (`IMPORT_AUTH`; 403 without), for its own uploads and their batches only, and
+    only the kinds `google_timeline` and `gpx`. History 0017 replaces the closed policy on
+    `history_uploadsession` (all commands) and `history_importbatch` (SELECT, INSERT) with
+    openings for rows whose `upload_token_id` is the request's token, while it is live and has
+    the scope; raw files, points, segments and every other table stay closed, and the quota
+    check reads one number through the SECURITY DEFINER `app.upload_token_import_bytes()` (NULL
+    to every other context). Restrictive origin policies (every context): an upload session or
+    batch is inserted in a token's name only by that token, and a token's session is updated
+    (other than to `aborted`) only while the token is live. Revocation aborts its open import
+    uploads and fails its imports not yet started (the worker checks again); a running import
+    finishes. The worker imports as the owner, exactly as for a browser upload. Tests:
+    `tests/test_companion_imports.py` (the flow from a SYNTHETIC export against a browser upload,
+    duplicate, kinds, quota, own uploads only, another account's token, no scope, revoked,
+    revocation mid-upload and before the import starts) and the `test_upload_tokens.py` section
+    3 (SQL as `travel_app`: own sessions and batches only, insert in its own name only, revoked,
+    Viewer and inactive, the bytes lookup), plus the closure test for all three scope sets.
   - Tests: `tests/permissions/test_upload_tokens.py` (matrix rows for viewing, creating,
     revoking and deleting tokens; the API for every actor; every RLS table empty to a token;
     trips, account, photos and uploads it reads; writes refused; revoked, inactive, Viewer and

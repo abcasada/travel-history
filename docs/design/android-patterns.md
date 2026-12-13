@@ -127,6 +127,12 @@ Built in item 45 (D-350).
   trip in the browser. Each finished photo is told once (`reported`). Progress lives in the
   job's own notification. Ask for `POST_NOTIFICATIONS` (Android 13+) when the first photos are
   queued, not at launch; uploads work without it.
+- **Timeline exports (item 44c, D-430)** are queue items of kind `TIMELINE`: picked in the
+  system file picker (`ACTION_OPEN_DOCUMENT`), copied to the outbox at once (checked to be JSON
+  and within `import_limits.max_bytes`), and sent by the same runner through `ImportTarget`
+  (the import uploads; the batch's status stands for the upload's once complete). Their result
+  notification is separate from the trips' ("Timeline export imported") and opens the Imports
+  page. The button shows only when `GET /companion/session` reports the `imports` scope.
 
 ## Tests
 
@@ -162,7 +168,8 @@ Built in item 45 (D-350).
 ## Privacy
 
 - **The server receives only what an upload needs**: the token (header), the trip id, the
-  file's size, its bytes and each chunk's SHA-256. No file name, device name, model, location,
+  file's size, its bytes and each chunk's SHA-256 (for a Timeline export, its kind and the name
+  `Timeline.json`, fixed by kind). No file name of the person's, device name, model, location,
   or identifiers. The file name stays on the phone for notifications. Photos are sent as they
   are; the server strips their metadata (§16.1).
 - **No analytics, crash reporting or advertising SDKs, and no library that phones home.** No
@@ -170,8 +177,8 @@ Built in item 45 (D-350).
   (D-310). A new dependency must be Apache-2.0, MIT or BSD, make no network requests of its
   own, and be listed in THIRD_PARTY_NOTICES.md.
 - **No media-location permission** (`ACCESS_MEDIA_LOCATION`) and no broad storage access: the
-  app only reads what the person shares with it. The camera is asked for only when the person
-  taps "Scan".
+  app only reads what the person shares with it, or the one file they pick for a Timeline
+  upload. The camera is asked for only when the person taps "Scan".
 - **The token is sealed at rest** with an AES-256-GCM key made inside the Android Keystore; the
   stored record holds only the server address in the clear. Unpairing deletes the record and the
   key.

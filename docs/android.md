@@ -69,6 +69,21 @@ there is one notification per trip ("3 photos added to “Lakes”", or "trip 12
 the browser. If the server stops accepting this phone (the token was revoked on Upload devices),
 uploads pause with a notification; pair again and the waiting photos start over.
 
+## Upload a Timeline export
+
+If the device was added with **Also allow Timeline uploads** ticked on Upload devices (off by
+default: it writes to your whole location history; D-430), the paired screen has a **Timeline
+export** section. Export the Timeline on the phone first ([timeline-export.md](timeline-export.md):
+Settings → Location → Location services → Timeline → Export Timeline data), then tap **Upload a
+Timeline export** and pick the file in the system file picker. Travel reads only the file you
+pick: it copies it into its private storage (checking that it is JSON and within the server's
+limit), queues it with the photos, and sends it the same way, resumable, in the background. The
+list shows its progress, and one notification says whether it was imported ("Timeline export
+imported", or "already imported" when the server had this exact file); tapping it opens the
+Imports page in the browser, which shows what it added and any trips flagged for review. The
+server names the file `Timeline.json`, never the picked file's own name. A phone paired without
+Timeline uploads shows a sentence instead: add the device again with them allowed.
+
 How it runs: Android 14 and later uses a user-initiated data transfer job (its notification shows
 progress, and you can stop it from the phone's task manager); Android 8 to 13 uses expedited background work with a
 foreground notification. Waits after a poor connection or a rate limit are scheduled for when the
@@ -98,7 +113,13 @@ over HTTPS after go-live. Write down anything that differs.
    again with a new link: the waiting photo should go through.
 7. **Notification permission.** On Android 13 or later, the first Add asks for it. Say no once:
    uploads still run, only the notifications are missing.
-8. **Stop it.** On Android 14 or later, during a big upload open the phone's task manager (the
+8. **Timeline export.** Add the phone again on Upload devices with "Also allow Timeline uploads"
+   ticked and pair with the new code: the paired screen shows **Upload a Timeline export**. Export
+   the Timeline on the phone, pick the file: the list shows it sending, then "Imported into your
+   location history", and the notification opens the Imports page, where the import is listed.
+   Pick the same file again: it should say "already imported". A phone paired without the box
+   ticked shows the sentence about adding it again, and no button.
+9. **Stop it.** On Android 14 or later, during a big upload open the phone's task manager (the
    active apps list in the notification shade) and stop Travel; the upload should stop and pick up
    where it left off when you open the app again (the server keeps a partial upload for a day).
 

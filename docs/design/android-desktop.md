@@ -9,15 +9,15 @@ like "PLAN.md §N" still resolve; the section map in PLAN.md says which file hol
 
 Kotlin, single-activity, two jobs only:
 
-1. **Background uploads** of basic trip photos (and later Timeline exports) that survive closing
-   the app.
-2. **Share target** ("Share to Travel") for images (and later `application/json` Timeline files),
-   with a trip picker (recent and in-progress trips).
+1. **Background uploads** of basic trip photos and Timeline exports (item 44c, D-430) that
+   survive closing the app.
+2. **Share target** ("Share to Travel") for images, with a trip picker (recent and in-progress
+   trips); Timeline exports are picked in the system file picker instead.
 
 Not a tracker (live tracking stays with OwnTracks, GPSLogger, Overland, Colota) and not a second
 UI (a button opens the PWA).
 
-**As built (items 44, 45 and 44b, D-310, D-350 and D-390; patterns in [android-patterns.md](android-patterns.md), build and
+**As built (items 44, 45, 44b and 44c, D-310, D-350, D-390 and D-430; patterns in [android-patterns.md](android-patterns.md), build and
 signing in [android.md](../android.md)):** `android/` holds a Gradle project with two modules:
 `:core` (plain Kotlin/JVM: pairing links, the sealed pairing record, the upload API client, the
 resumable uploader, the queue and its runner, the outbox, the upload manager and engine, trip
@@ -70,8 +70,12 @@ any app, pick the trip from the list (or type its number), and watch the photos 
 - **Token storage:** sealed with an AES-256-GCM key made inside the Android Keystore; only the
   ciphertext and the server address are stored (private SharedPreferences, no backup or device
   transfer). Unpairing deletes both.
-- **Timeline uploads (later):** need an `imports` token scope (D-310 (7)), a separate backend
-  item; the trip list's `trips_read` scope landed in item 44b (D-390).
+- **Timeline uploads (item 44c, D-430):** with the opt-in `imports` token scope the paired
+  screen offers "Upload a Timeline export": the system file picker (`ACTION_OPEN_DOCUMENT`, so
+  the app reads only the picked file and needs no storage permission), a copy in the outbox,
+  a `TIMELINE` queue item sent by the same uploader through the import uploads
+  (`ImportTarget`, a file name fixed by kind), and one result notification opening the
+  Imports page.
 - **OIDC sign-in (later, only if the companion needs more than uploads):** authorization code +
   PKCE (S256) against Authentik's native client (auth.md §7.2 (3)) with AppAuth-Android,
   redirect `com.adamcasada.travel:/oauth2redirect`, plus the server's `(iss, sub)` mapping.
