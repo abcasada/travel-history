@@ -124,7 +124,7 @@ budget ~2–2.5 GB RAM (§21, §26).
   with QR codes, pending transfer offers (§23 phase 8; built in item 35, D-360: the welcome
   lists offers waiting, with Accept / Decline, and /app/transfers keeps them).
 
-**As built (work-order item 36, D-330; invite links/QR and Web Push are item 37):**
+**As built (work-order item 36, D-330; invite links/QR and Web Push: item 37, D-370, below):**
 
 - **The switch:** `TRAVEL_REQUEST_ACCESS`, on in development and lanes, **off in production**
   until Adam turns it on ([go-live.md](../go-live.md#request-access-later)). Off, `/request-access`
@@ -157,10 +157,10 @@ budget ~2–2.5 GB RAM (§21, §26).
 - **Allowlisted emails** (`/app/admin`, Admin-managed): the worker approves the request as the
   Admin who listed the address (if still an Admin and still listed; otherwise it is an ordinary
   request) and emails the Admins that it did.
-- **The Admin hears** by email (`accounts/notify.py`, the `email` channel; item 37 adds
-  `webpush`): each active Admin, in their own RLS context, gets "a new request to join" with a
-  link to `/app/admin/requests/<id>`, and nothing about who asked (the provider sees every
-  email). A repeat from the same address while one waits sends no second email.
+- **The Admin hears** by email and Web Push (`accounts/notify.py`, the `email` and `webpush`
+  channels, §7.5): each active Admin, in their own RLS context, gets "a new request to join"
+  with a link to `/app/admin/requests/<id>`, and nothing about who asked (the provider sees
+  every email). A repeat from the same address while one waits sends no second message.
 - **Approval** (the SPA's `/app/admin/requests/<id>`; the list, the allowlist and account
   linking at `/app/admin`, "Access requests" in the Admin's menu): Approve and Reject are POSTs
   (CSRF) that need a sign-in at most `REAUTH_MAX_AGE` (5 min) old: the session's `auth_at`, set by
@@ -193,6 +193,34 @@ budget ~2–2.5 GB RAM (§21, §26).
   (`PUT /api/v1/admin/users/{id}/person`, fresh sign-in, audited `account.link_person`), as
   `link_person` does on the server (§7.8). Accounts are never linked by email. Transfer offers
   join the onboarding with item 35.
+
+**Invite links as built (work-order item 37, D-370):**
+
+- **Making one** (`/app/admin`, "Invite links"; `POST /api/v1/admin/invites`, a sign-in at most
+  5 minutes old, since it approves in advance): a name, optionally an email address and how they
+  know the family, and how long it works (7, 14, 30 or 60 days; default 14). The answer carries
+  the link, `TRAVEL_PUBLIC_BASE_URL/invite/inv_<43 characters>`, and its QR code (an SVG data URI
+  made on the server with the `qrcode` library, as for tracker setup; no third-party service),
+  shown once: only the token's SHA-256 is stored (`accounts_invite.token_hash`, a hex-digest
+  check). The list shows each invite as not used yet, used (with a link to its request) or
+  expired. Revoking deletes an unused invite (audited `invite.revoke`); a used one stays.
+- **Opening it** (`/invite/<token>`, server-rendered like the form, 404 while
+  `TRAVEL_REQUEST_ACCESS` is off and on the public host before the scope flip): the request form
+  under "You're invited", filled in from the invite. An invite that names an address fixes it:
+  the field is shown disabled and the server uses the invite's address whatever is posted. An
+  unknown, used, expired or revoked link gets one page ("doesn't work any more", 404) with a
+  link to the ordinary form. Opening it changes nothing.
+- **Sending it**: the same Turnstile check, honeypot and per-address post limit as the form (no
+  per-email daily limit: the invite is single use). In the `public_form` context, one
+  transaction marks the invite used (`used_at = now()`, only if unused and unexpired) and stores
+  the request naming it; accounts 0008 lets the form name only an invite it redeemed in that
+  transaction, allows one request per invite and lets that context change nothing else on an
+  invite. The job carries the inviting Admin's id; the worker approves the request as that Admin
+  (`decision_source = invite`) if they are still an Admin and the invite is theirs (otherwise it
+  is an ordinary request), and tells the Admins "an invite was used". Same thanks page.
+- **The token in logs**: it is in the path, so `travel.core.logredact` and gunicorn's access log
+  (`config/gunicorn_logger.py`) print `inv_[redacted]`; the page's `Referrer-Policy:
+  same-origin` keeps it out of requests to Cloudflare's Turnstile script.
 
 ### 7.4 Email
 
@@ -236,10 +264,47 @@ budget ~2–2.5 GB RAM (§21, §26).
   `upstream-base-url: https://ntfy.sh` for iOS) can be added later without code changes
   elsewhere. Decision D-09.
 - **As built (item 36):** `travel/accounts/notify.py`: a `Channel` (`send(user_id, message)`,
-  run inside that account's RLS context) per name in `CHANNELS`, chosen by `NOTIFY_CHANNELS`
-  (`email` now); `notify_user` and `notify_admins` (each active Admin in their own context, via
-  `app.job_user_ids`). A `Message` has a subject, a body and an app path. Item 37 adds the
-  `webpush` channel (the account's push subscriptions, VAPID) and its subscription endpoints.
+  run inside that account's RLS context) per name in `CHANNELS`, chosen by `NOTIFY_CHANNELS`;
+  `notify_user` and `notify_admins` (each active Admin in their own context, via
+  `app.job_user_ids`). A `Message` has a subject, a body and an app path.
+- **Web Push as built (item 37, D-370):**
+  - **Keys:** `VAPID_PRIVATE_KEY`, one P-256 key as base64url; the public key browsers subscribe
+    with is derived from it. `./dev vapid-keys` writes one into a checkout's `.env`;
+    `./dev manage vapid_keys` prints one (for `.env.prod`, go-live.md "Phone notifications";
+    `--public` prints the configured key's public half). `NOTIFY_CHANNELS` empty means email,
+    plus `webpush` once a key exists: production sends email only until Adam adds one.
+    `VAPID_SUBJECT` (the contact push services see) defaults to `TRAVEL_PUBLIC_BASE_URL` when
+    https, else `mailto:noreply@example.com`; never a person's address.
+  - **The channel** (`travel/accounts/webpush.py`): for each of the account's subscriptions
+    (read under its own RLS context) pywebpush encrypts `{title: "Travel History", body: the
+    subject without "Travel History: ", path, tag}` to the browser (RFC 8291, `aes128gcm`),
+    signs a VAPID token, and posts with `TTL` 1 day and `Urgency: high`. Only endpoints at
+    `PUSH_SERVICE_HOSTS` (FCM, Mozilla, Apple, Windows) over https on the default port; no
+    redirects, no proxy from the environment. 404 or 410 deletes the subscription; any other
+    failure counts `failures` and is logged by status only (endpoints are capability URLs and
+    never reach a log line or an API answer). Email still goes out in parallel.
+  - **Subscribing** (`travel/accounts/push_api.py`, every active account, own rows):
+    `GET /push/config`, `POST /push/subscriptions` (idempotent; at most 10 browsers per
+    account), `DELETE /push/subscriptions {endpoint}`, `POST /push/test` (a test push to your
+    own browsers, through the worker; 5 per 10 minutes). A browser's endpoint belongs to one
+    account: subscribing with it deletes another account's row for it
+    (`app.release_push_endpoint`, accounts 0008), since presenting the endpoint proves the
+    caller holds that browser.
+  - **In the app:** the account menu and the Me tab offer "Turn on notifications on this
+    device" where the server has a key and the browser can receive pushes; the permission
+    prompt follows that click only. On: "Send a test notification", "Turn off notifications".
+    Denied: a sentence saying they are blocked in the browser's settings. iPhone or iPad
+    outside the home-screen app: install first. The browser remembers which account subscribed
+    it (localStorage); only that account's subscription is re-sent at sign-in, so another person
+    signing in on a shared browser sees "off" until they turn it on (which takes it over).
+    Signing out doesn't unsubscribe.
+  - **Service worker:** `frontend/public/push-sw.js`, loaded by the Workbox worker through
+    `importScripts` (served as `/app/push-sw.js`, public like `sw.js`; it caches nothing, D-130
+    holds). It shows the notification with the app icon and, when the push names a page, a
+    "Review" action (Android, desktop); a tap or the action focuses an app window and navigates
+    it there, or opens one. Only `/app/` paths on the app's own origin are ever opened. iOS
+    (16.4+, home-screen app) has no action buttons; the tap opens the same page.
+  - ntfy stays a possible later adapter (a `Channel` and a `CHANNELS` entry).
 
 ### 7.6 Public route allowlist
 

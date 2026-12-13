@@ -97,9 +97,10 @@ object under §6.2. "Participant" means a Member whose person participates in th
 | Upload tokens (companion, D-290): list own | own | own | own | own | own (inert) | ❌ |
 | Upload tokens: create / revoke own (never deleted) | own | own | own | own | ❌ | ❌ |
 | Push subscriptions, integrations, preferences | own | own | own | own | own (prefs, push) | ❌ |
+| Push subscriptions: take over this browser's endpoint from another account (presenting the endpoint, item 37) | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
 | Tracker ingestion (write points) | — | — | — | — | — | device token only: into its owner's history, while the token is live and the owner an active Admin/Member |
 | Photos: upload with an upload token (start, chunks, complete, status, abort) | — | — | — | — | — | upload token only: its own uploads, to trips its owner may add photos to (owner or participant, active Admin/Member), while the token is live; nothing else readable or writable |
-| Access requests, allowlist, invites, roles (approve / reject / allowlist add / account link need a sign-in ≤ 5 min old; a decision is final and the deciding Admin's own; item 36) | ✅ | ❌ | ❌ | ❌ | ❌ | submit request only (`/request-access` while on; a bare pending row) |
+| Access requests, allowlist, invites, roles (approve / reject / allowlist add / invite create / account link need a sign-in ≤ 5 min old; a decision is final and the deciding Admin's own; items 36, 37) | ✅ | ❌ | ❌ | ❌ | ❌ | submit request only (`/request-access` while on; a bare pending row); with an open invite link, redeem it once (`/invite/<token>`: marks it used and stores the request naming it) |
 | Transfer offers: offer a trip (one or many as a batch; only confirmed trips; to an active Admin or Member other than oneself), withdraw it while pending (item 35, D-360) | own trips only (never another's: D-17) | ✅ own | ❌ | ❌ | own trips (frozen since D-300: the one change left to them) | ❌ |
 | Transfer offers: offer a vehicle, withdraw it | the vehicles they manage (not as Admin) | managing user | managing user | managing user | managing user | ❌ |
 | Transfer offers: receive, accept / decline (accept: one transaction, audited; the owner and purpose change, nothing else) | own (offers to them) | own | own | own | decline only (Viewers receive nothing) | ❌ |
@@ -161,6 +162,28 @@ Notes:
     add / remove, linking another's account; the form context's inserts and reads; final
     decisions; the API per actor for every endpoint; fresh sign-in, GET, CSRF and bearer
     refusals) and `tests/test_request_access.py`.
+- Invite links and Web Push (work-order item 37, D-370; auth.md §7.3, §7.5):
+  - Invites stay the Admin's (`admin_all`). The form context may read invites and mark an open
+    one used: accounts 0008's `form_mark_used` passes only an unused, unexpired invite and only
+    `used_at = now()`, and a guard trigger lets that context change nothing else; a used invite
+    stays used and an invite's token hash, author and creation time never change (the owner role
+    is exempt). The form's insert may name an invite only if this transaction marked it used
+    (`app.invite_redeemed_now`: `used_at = now()`); a partial unique index allows one request per
+    invite. The worker approves a redeemed request as the invite's author (still an Admin, the
+    invite still theirs), otherwise it notifies the Admins as for any request.
+  - Push subscriptions stay each account's own (`own_all`, the Admin included). One SECURITY
+    DEFINER function, `app.release_push_endpoint(endpoint)`, deletes other accounts' rows for an
+    endpoint the caller presents, for an active account outside any system or upload-token
+    context: a browser's endpoint is an unguessable capability URL, so presenting it proves the
+    caller holds that browser, and the previous account's notifications stop reaching it.
+  - The API: `/push/*` for every active account on its own rows
+    (`policy.can_manage_push_subscriptions`; an endpoint must be https at a known push service);
+    `/admin/invites` for the Admin (`policy.can_manage_access`), a fresh sign-in to create one.
+  - Tests: `tests/permissions/test_push_and_invites.py` (SQL per actor with the policy layer:
+    own subscriptions, another's, taking over an endpoint, invites read / create / revoke / mark
+    used; system contexts can't release; the API per actor for every push and invite endpoint),
+    `tests/test_invites.py` (the form context's invite rules, single use, expiry, revocation, the
+    worker) and `tests/test_webpush.py`.
 - Companion upload tokens (work-order item 32b, D-290; [companion-upload.md](../companion-upload.md)):
   - Item 7's rules for the token itself: own only (not even the Admin sees another's), shown
     once, SHA-256 stored, revocation final, identity fixed (accounts migration 0006). No DELETE
@@ -532,7 +555,7 @@ schema and fails if any user-owned table lacks RLS or a policy for each command.
 
 | Table group | SELECT | INSERT | UPDATE | DELETE |
 |---|---|---|---|---|
-| `location_point`, `point_rollup`, `timeline_segment`, `raw_file`, `import_batch`, `flight_record`, `trip_sheet_record`, `trip_sheet_link`, `coverage_report`, `detection_run`, `rejected_candidate`, `device_token`, `push_subscription`, `integration_setting`, `user_preference`, `tag` | `owner = app.user_id()`; `device_token` also by hash in the `ingest` context | same; points: Admin/Member only, and a named device must be the owner's unrevoked token | same (points/raw files: never, trigger; tokens: name and counters only, revocation final) | owner (points: purge only) |
+| `location_point`, `point_rollup`, `timeline_segment`, `raw_file`, `import_batch`, `flight_record`, `trip_sheet_record`, `trip_sheet_link`, `coverage_report`, `detection_run`, `rejected_candidate`, `device_token`, `push_subscription`, `integration_setting`, `user_preference`, `tag` | `owner = app.user_id()`; `device_token` also by hash in the `ingest` context | same; points: Admin/Member only, and a named device must be the owner's unrevoked token | same (points/raw files: never, trigger; tokens: name and counters only, revocation final) | owner (points: purge only; push: also `app.release_push_endpoint` for an endpoint the caller presents, accounts 0008) |
 | `trip` | `app.trip_visible(...)`, and a candidate only for its owner (`status = 'confirmed' OR owner = me`, trips 0010; `app.can_view_trip` likewise, so every part of a candidate is hidden too) | `owner = me AND app.can_create()` | `app.can_create()` and: owner, or the Admin on a confirmed trip they can see (trips 0013: not a Viewer-owner) | `owner = me AND app.can_create()` |
 | `trip_detection` (item 18) | `owner = me AND app.is_family()` | `owner = me AND app.can_create()` and the trip is mine | same | same |
 | `leg`, `route` | `app.can_view_trip(trip)` | core editor, or contributor with `author = me` | core editor on core legs, author on own (while they may contribute) | same as update; legs also the trip owner once a contributor left the trip (Q-16) |
@@ -553,7 +576,7 @@ schema and fails if any user-owned table lacks RLS or a policy for each command.
 | `home_period` | `managed_by = me OR (shared_with_family AND app.is_family())` | `managed_by = me AND app.can_create()` and a person I manage (history 0016: Viewers write none) | `managed_by = me AND app.can_create()` | same |
 | `person` | `visibility = family` or creator or linked user or on a trip I can view | any member | managing user or Admin | managing user |
 | `user` | own row (active) or Admin or `auth` context; family reads `accounts_userdirectory` (id, display name, person, active; `app.is_family()`) | `auth` context or Admin | own row, Admin, `auth` context (guard triggers: role, identity, active flag) | none (deactivate instead) |
-| `access_request`, `allowlist_entry`, `invite`, `audit_log` | Admin (the form context: the allowlist, and requests of its own transaction) | the form context: a bare pending request (accounts 0007) / Admin | Admin; requests: content fixed, decided once by the acting Admin (guard, accounts 0007) | Admin |
+| `access_request`, `allowlist_entry`, `invite`, `audit_log` | Admin (the form context: the allowlist, invites, and requests of its own transaction) | the form context: a bare pending request, naming an invite only if it redeemed it in this transaction (accounts 0007, 0008) / Admin | Admin; requests: content fixed, decided once by the acting Admin (guard, accounts 0007); invites: the form context marks an open one used and nothing else, a used one stays used (guard, accounts 0008) | Admin |
 | reference datasets | everyone (no RLS) | owner role only | owner role only | owner role only |
 
 **Implementation notes (milestone 1.3).** Policies are in `backend/travel/core/migrations/0002_row_level_security.py`;

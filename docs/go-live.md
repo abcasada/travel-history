@@ -216,6 +216,33 @@ people as above. Turning it on is yours, in this order, all **pending**:
 To turn it off again: `TRAVEL_REQUEST_ACCESS=false` and `./dev prod up`. An Authentik API token
 (auth.md §7.2 step 6) would let approvals create the invitation themselves; that is a later item.
 
+**Personal invite links** (item 37) come with the switch: under **Access requests**, "Invite
+links" makes a link and QR code for one person (sign in again first); opening it shows the form
+filled in, and sending it approves the request as you, once. While the switch is off the links
+answer "not found", and before the scope flip (§4) the public host answers them with 404 too.
+
+## Phone notifications (Web Push, pending)
+
+Built in item 37 (D-370): new requests to join can reach your phone or desktop as a
+notification, beside the email. Production sends email only until it has a VAPID key (the key
+the server signs pushes with). Yours, **pending**:
+
+1. On the server, in the main checkout: `./dev manage vapid_keys`. It prints one line,
+   `VAPID_PRIVATE_KEY=…`. Add it to `~/apps/travel-history-prod/.env.prod` (mode 0600; keep a
+   copy in your password manager: replacing the key later means every device turns
+   notifications on again). Nothing else is needed: the contact the push services see is
+   `TRAVEL_PUBLIC_BASE_URL`, and `NOTIFY_CHANNELS` defaults to email plus Web Push once the key
+   exists.
+2. `./dev prod deploy` (or `./dev prod up`).
+3. Once the app is reachable over HTTPS (after the scope flip): open it on your phone (Android:
+   Chrome; iPhone: install it to the Home Screen first, iOS 16.4 or later), sign in, and in the
+   account menu (the **Me** tab on a phone) choose **Turn on notifications on this device**, allow
+   them, then **Send a test notification**. Repeat on each device you want them on.
+
+The notifications carry no names: "A new request to join" and the page to open, which asks you
+to sign in again before you can approve. They travel through Google's, Apple's, Mozilla's or
+Microsoft's push service (whichever your browser uses), encrypted so the service can't read them.
+
 ## Removing someone's access
 
 1. **Authentik:** remove them from `travel-users` (or deactivate the Authentik user). Every new

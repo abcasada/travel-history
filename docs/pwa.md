@@ -24,6 +24,13 @@ The SPA under `/app/` installs as an app on Android, iOS, Windows and Linux. Wha
 - **Install entry:** the account menu (the Me tab on a phone, D-150) shows "Install app" where the browser offers it
   (Chrome and Edge on Android, Windows, Linux), and "To install, tap Share, then Add to Home
   Screen" on iPhone and iPad. Installed, it shows neither.
+- **Notifications (Web Push, item 37, D-370):** where the server has a VAPID key, the same menu
+  offers "Turn on notifications on this device"; the browser asks for permission only after
+  that click. On, it offers "Send a test notification" and "Turn off notifications". The worker
+  imports `/app/push-sw.js` (public like `sw.js`, code only, no caching): a push shows "Travel
+  History" with a short text; tapping it (or "Review" on Android and desktop) opens the page in
+  the app. On iPhone and iPad notifications work only in the installed app (iOS 16.4 or later);
+  in Safari the menu says to install first. Turning them on is per device.
 
 ## Automated checks
 
@@ -31,8 +38,10 @@ The SPA under `/app/` installs as an app on Android, iOS, Windows and Linux. Wha
 serves the build from a one-off copy of the dev `web` container on `127.0.0.1:<web port + 6>`
 (WhiteNoise, the login wall and D-107's headers, as production serves it), and checks in
 headless Chrome: the manifest and icons, the iOS tags, the CSP on `sw.js` and `index.html`, the
-worker's scope and precache, the install entry, an offline reload, recovery, and that after
-sign-out the shell shows Sign in with no API response in any cache. `./dev e2e --no-pwa` skips
+worker's scope and precache, that `push-sw.js` is served and imported by `sw.js`, the install
+entry, the notifications control where the stack has a VAPID key (without asking for
+permission), an offline reload, recovery, and that after sign-out the shell shows Sign in with
+no API response in any cache. `./dev e2e --no-pwa` skips
 it. The dev server (Vite, port 5173) has no service worker.
 
 ## Testing on real devices (Adam, later)
@@ -70,5 +79,12 @@ within an hour, or on bringing the app back to the front after 10 minutes, the "
 Reload" bar appears; Reload opens the new version. Closing and reopening the app instead picks
 it up at launch with no bar.
 
-What to report: the platform and browser, whether install worked, how the icon looks, and
-whether the offline screen appeared.
+**Notifications (after go-live, HTTPS; production needs its VAPID key first, go-live.md "Phone
+notifications"):** on each device, in the account menu or the Me tab, choose "Turn on
+notifications on this device", allow them, then "Send a test notification". Expect "Travel
+History" with "Notifications work on this device" within seconds, also with the app closed. Tap it:
+the app opens. On Android and desktop, a request to join shows a "Review" button that opens the
+request. On iPhone, do this in the installed app; in Safari the menu says to install first.
+
+What to report: the platform and browser, whether install worked, how the icon looks, whether
+the offline screen appeared, and whether the test notification arrived and opened the app.

@@ -34,6 +34,21 @@ carries the notice below in its header.
 > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 > SOFTWARE.
 
+## Backend dependencies with file-level copyleft
+
+The backend installs its Python dependencies unmodified with pip (versions pinned in
+`backend/requirements.txt`); no code from them is copied into this repository. Two are under
+the Mozilla Public License 2.0, a file-level copyleft: it covers those packages' own files
+only, which this project neither copies nor changes, so this repository stays MIT (D-370).
+Their source: https://github.com/web-push-libs/pywebpush and
+https://github.com/web-push-libs/vapid.
+
+| Library | Licence | Used for |
+|---|---|---|
+| pywebpush 2.5 | MPL-2.0 | Web Push: encrypting and sending notifications (auth.md §7.5) |
+| py-vapid 1.9 (dependency of pywebpush) | MPL-2.0 | signing the VAPID token |
+| http-ece (dependency of pywebpush) | MIT | the payload encryption (RFC 8188) |
+
 ## Android companion dependencies
 
 The companion app (`android/`, D-310) uses these libraries unmodified, through Gradle (versions in

@@ -25,3 +25,4 @@ sources*, `/app/about`; the loaded reference datasets come from `dataset_version
 | US Census cartographic boundaries (2025 counties, 1:500k) | public domain (US federal work) | courtesy credit "US counties: US Census Bureau cartographic boundary files (public domain)" on the About page from `DatasetVersion` |
 | GeoNames | CC BY 4.0 | "Place names: GeoNames (geonames.org), CC BY 4.0" with license link, on the About page from `DatasetVersion` (item 14). Loaded as a subset (cities500, US populated places, country and admin-1 names), names copied onto places, accents folded for search; no other changes |
 | Python/JS dependencies | various permissive (BSD/MIT/Apache) | generated notices file at build time |
+| pywebpush, py-vapid (Web Push, item 37) | MPL-2.0 (file-level copyleft) | used unmodified as pip dependencies, no file copied or changed, so nothing here becomes MPL; listed in THIRD_PARTY_NOTICES (D-370) |
