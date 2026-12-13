@@ -89,6 +89,9 @@ MIDDLEWARE = [
     # Per-endpoint body limits before anything reads a body (F-2, D-107).
     "travel.core.bodylimit.BodySizeLimitMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
+    # Public pages (/t/, /u/, /pm/) never see or set a cookie: their requests lose them here,
+    # before the session and CSRF middleware (travel.public, D-420).
+    "travel.public.middleware.PublicPagesMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -289,6 +292,27 @@ NOTIFY_CHANNELS = [c.strip() for c in env.str("NOTIFY_CHANNELS", "").split(",") 
 INVITE_DEFAULT_DAYS = env.int("INVITE_DEFAULT_DAYS", 14)
 INVITE_MAX_DAYS = env.int("INVITE_MAX_DAYS", 60)
 
+# --- Public sharing (permissions.md §6.5, §6.6; work-order item 38, D-420) -------------------
+# Public trip pages and profiles (/t/, /u/, /pm/; travel.public). On in development and lanes; off
+# in production until Adam turns it on (docs/go-live.md "Public sharing"). Off, the pages answer
+# 404 and nobody can turn sharing on. Even on, a server without DEBUG answers them only once
+# TRAVEL_PUBLIC_SCOPE is `all` (go-live), and a DEBUG server never on a public host name.
+# compose passes an empty value for "unset", which means the default here.
+TRAVEL_PUBLIC_SHARING = (
+    env.bool("TRAVEL_PUBLIC_SHARING")
+    if env.str("TRAVEL_PUBLIC_SHARING", "")
+    else not TRAVEL_PRODUCTION
+)
+# Privacy zones (Q-11, D-25): every public route is cut this far around every home of everyone
+# on the trip. One setting for the whole server; `migrate` copies it into the database, where the
+# snapshot builder reads it, and changing it rebuilds every public page.
+TRAVEL_PRIVACY_ZONE_RADIUS_M = env.int("TRAVEL_PRIVACY_ZONE_RADIUS_M", 1000)
+MIN_PRIVACY_ZONE_RADIUS_M = 200  # public_publicsettings refuses less too
+# Per-address limits on the public pages (per minute): pages, and photo files (a page shows a
+# few dozen thumbnails).
+PUBLIC_PAGE_RATE_PER_IP = env.int("PUBLIC_PAGE_RATE_PER_IP", 60)
+PUBLIC_MEDIA_RATE_PER_IP = env.int("PUBLIC_MEDIA_RATE_PER_IP", 600)
+
 # --- Email (auth.md §7.4): generic SMTP shared with Authentik; Mailpit in development -------
 SMTP_HOST = env.str("SMTP_HOST", "")
 # Without a host nothing is sent (the dummy backend); production refuses that while request
@@ -433,6 +457,10 @@ if TRAVEL_PUBLIC_SCOPE not in ("tracker", "all"):
     raise ImproperlyConfigured("TRAVEL_PUBLIC_SCOPE must be 'tracker' or 'all'")
 if IDENTITY_PROVISIONER not in ("stub", "manual"):
     raise ImproperlyConfigured("IDENTITY_PROVISIONER must be 'stub' or 'manual'")
+if TRAVEL_PRIVACY_ZONE_RADIUS_M < MIN_PRIVACY_ZONE_RADIUS_M:
+    raise ImproperlyConfigured(
+        f"TRAVEL_PRIVACY_ZONE_RADIUS_M must be at least {MIN_PRIVACY_ZONE_RADIUS_M} (metres)"
+    )
 if TRAVEL_CANONICAL_HOST and TRAVEL_CANONICAL_HOST not in TRAVEL_PUBLIC_HOSTS:
     raise ImproperlyConfigured("TRAVEL_CANONICAL_HOST must be one of TRAVEL_PUBLIC_HOSTS")
 if TRAVEL_PRODUCTION or TRAVEL_INGEST_ONLY:

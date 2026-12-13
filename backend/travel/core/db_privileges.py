@@ -5,6 +5,8 @@ statements* a role may run at all. Keep this the single place that grants anythi
 - travel_app: DML on everything, except read-only reference data and statements that would
   break append-only/immutable tables.
 - travel_app: SELECT on the views listed in APP_READABLE_VIEWS (nothing else that is a view).
+- travel_app: nothing on the public app's tables (`public_*`): only the snapshot builder, SQL
+  owned by the owner role, reads its bookkeeping and writes the snapshots (§6.5, D-420).
 - travel_public: SELECT on the public snapshot tables only (PLAN.md §6.5).
 """
 
@@ -19,6 +21,8 @@ PUBLIC_ROLE = "travel_public"
 
 # Reference datasets loaded by management commands running as the owner.
 READ_ONLY_FOR_APP_PREFIXES = ("geo_",)
+# The public app's tables: the snapshot builder's (owner role) alone, not even readable.
+NO_ACCESS_FOR_APP_PREFIXES = ("public_",)
 READ_ONLY_FOR_APP_TABLES = {"django_migrations"}
 
 # Append-only / immutable tables: no UPDATE for the app role (triggers enforce it as well).
@@ -81,7 +85,9 @@ def apply(using: str = "default") -> None:
             read_only = table in READ_ONLY_FOR_APP_TABLES or table.startswith(
                 READ_ONLY_FOR_APP_PREFIXES
             )
-            if read_only:
+            if table.startswith(NO_ACCESS_FOR_APP_PREFIXES):
+                statements.append(f"REVOKE ALL ON {quoted} FROM {APP_ROLE}")
+            elif read_only:
                 statements.append(f"REVOKE ALL ON {quoted} FROM {APP_ROLE}")
                 statements.append(f"GRANT SELECT ON {quoted} TO {APP_ROLE}")
             else:
