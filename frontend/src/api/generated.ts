@@ -414,6 +414,27 @@ export interface CandidateOut {
   title: string;
 }
 
+export interface PhotoLimitsOut {
+  chunk_bytes: number;
+  formats: string[];
+  max_bytes: number;
+  max_pixels: number;
+}
+
+export interface CompanionSessionOut {
+  name: string;
+  photo_limits: PhotoLimitsOut;
+  scopes: string[];
+  token_prefix: string;
+}
+
+export interface CompanionTripOut {
+  end_date: string;
+  id: number;
+  start_date: string;
+  title: string;
+}
+
 export interface ConflictOut {
   id: number;
   valid_from: string | null;
@@ -2995,7 +3016,7 @@ export interface UploadTokenOut {
   last_used_at: string | null;
   name: string;
   revoked_at: string | null;
-  scope: string;
+  scopes: string[];
   token_prefix: string;
 }
 
@@ -4693,6 +4714,212 @@ export const useLinkAccountPerson = <TError = unknown,
       > => {
       return useMutation(getLinkAccountPersonMutationOptions(options), queryClient);
     }
+
+export const getGetCompanionSessionUrl = () => {
+
+
+
+
+  return `/api/v1/companion/session`
+}
+
+/**
+ * The token's own pairing: answers 200 while it is live, 401 once it is revoked or its
+ * account may no longer upload.
+ * @summary Companion Session
+ */
+export const getCompanionSession = async ( options?: Parameters<typeof apiFetch>[1]): Promise<CompanionSessionOut> => {
+
+  return apiFetch<CompanionSessionOut>(getGetCompanionSessionUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCompanionSessionQueryKey = () => {
+    return [
+    `/api/v1/companion/session`
+    ] as const;
+    }
+
+
+export const getGetCompanionSessionQueryOptions = <TData = Awaited<ReturnType<typeof getCompanionSession>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCompanionSession>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCompanionSessionQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCompanionSession>>> = ({ signal }) => getCompanionSession({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCompanionSession>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetCompanionSessionQueryResult = NonNullable<Awaited<ReturnType<typeof getCompanionSession>>>
+export type GetCompanionSessionQueryError = unknown
+
+
+export function useGetCompanionSession<TData = Awaited<ReturnType<typeof getCompanionSession>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCompanionSession>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCompanionSession>>,
+          TError,
+          Awaited<ReturnType<typeof getCompanionSession>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetCompanionSession<TData = Awaited<ReturnType<typeof getCompanionSession>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCompanionSession>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCompanionSession>>,
+          TError,
+          Awaited<ReturnType<typeof getCompanionSession>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetCompanionSession<TData = Awaited<ReturnType<typeof getCompanionSession>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCompanionSession>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Companion Session
+ */
+
+export function useGetCompanionSession<TData = Awaited<ReturnType<typeof getCompanionSession>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCompanionSession>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetCompanionSessionQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListCompanionTripsUrl = () => {
+
+
+
+
+  return `/api/v1/companion/trips`
+}
+
+/**
+ * Trips to offer in the companion's picker. A token paired before the trip list existed
+ * has no `trips_read` scope (403): add the device again on /devices.
+ * @summary Companion Trips
+ */
+export const listCompanionTrips = async ( options?: Parameters<typeof apiFetch>[1]): Promise<CompanionTripOut[]> => {
+
+  return apiFetch<CompanionTripOut[]>(getListCompanionTripsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCompanionTripsQueryKey = () => {
+    return [
+    `/api/v1/companion/trips`
+    ] as const;
+    }
+
+
+export const getListCompanionTripsQueryOptions = <TData = Awaited<ReturnType<typeof listCompanionTrips>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCompanionTrips>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCompanionTripsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCompanionTrips>>> = ({ signal }) => listCompanionTrips({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCompanionTrips>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListCompanionTripsQueryResult = NonNullable<Awaited<ReturnType<typeof listCompanionTrips>>>
+export type ListCompanionTripsQueryError = unknown
+
+
+export function useListCompanionTrips<TData = Awaited<ReturnType<typeof listCompanionTrips>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCompanionTrips>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCompanionTrips>>,
+          TError,
+          Awaited<ReturnType<typeof listCompanionTrips>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListCompanionTrips<TData = Awaited<ReturnType<typeof listCompanionTrips>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCompanionTrips>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCompanionTrips>>,
+          TError,
+          Awaited<ReturnType<typeof listCompanionTrips>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListCompanionTrips<TData = Awaited<ReturnType<typeof listCompanionTrips>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCompanionTrips>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Companion Trips
+ */
+
+export function useListCompanionTrips<TData = Awaited<ReturnType<typeof listCompanionTrips>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCompanionTrips>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListCompanionTripsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getListFlightCandidatesUrl = () => {
 

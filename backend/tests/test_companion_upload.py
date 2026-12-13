@@ -155,7 +155,8 @@ def test_a_browser_session_still_needs_its_csrf_token():
 # --- What the token reaches --------------------------------------------------------------------
 
 UPLOAD_ENDPOINTS = re.compile(
-    r"/api/v1/(trips/[^/]+/photos/uploads|photos/uploads/[^/]+(/complete|/chunks/[^/]+)?)"
+    r"/api/v1/(trips/[^/]+/photos/uploads|photos/uploads/[^/]+(/complete|/chunks/[^/]+)?"
+    r"|companion/(session|trips))"  # its own pairing and the trip picker (D-390)
 )
 
 

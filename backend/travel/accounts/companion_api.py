@@ -47,9 +47,7 @@ class CompanionTripOut(Schema):
     end_date: dt.date
 
 
-@router.get(
-    "/companion/session", response=CompanionSessionOut, operation_id="getCompanionSession"
-)
+@router.get("/companion/session", response=CompanionSessionOut, operation_id="getCompanionSession")
 def companion_session(request):
     """The token's own pairing: answers 200 while it is live, 401 once it is revoked or its
     account may no longer upload."""
@@ -67,9 +65,7 @@ def companion_session(request):
     }
 
 
-@router.get(
-    "/companion/trips", response=list[CompanionTripOut], operation_id="listCompanionTrips"
-)
+@router.get("/companion/trips", response=list[CompanionTripOut], operation_id="listCompanionTrips")
 def companion_trips(request):
     """Trips to offer in the companion's picker. A token paired before the trip list existed
     has no `trips_read` scope (403): add the device again on /devices."""

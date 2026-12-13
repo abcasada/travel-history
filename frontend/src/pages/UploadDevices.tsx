@@ -15,8 +15,9 @@ function when(value: string | null) {
   return value ? new Date(value).toLocaleString() : "never";
 }
 
-/** Upload devices (D-290): the companion app on a phone sends photos to trips with a
- * write-only token of its own, shown once (docs/companion-upload.md). */
+/** Upload devices (D-290, D-390): the companion app on a phone sends photos to trips with a
+ * token of its own, shown once, that also lists those trips for its picker
+ * (docs/companion-upload.md). */
 export function UploadDevicesPage() {
   const me = useMe();
   const queryClient = useQueryClient();
@@ -32,8 +33,9 @@ export function UploadDevicesPage() {
         <h2 className="text-lg font-semibold">Upload devices</h2>
         <p className="text-sm text-slate-600">
           The companion app on your phone sends photos to your trips with a token of its own. The
-          token can only upload photos to trips you can add photos to and check on those uploads: it
-          can't read your trips, photos or history. Revoking it stops the device at once, uploads in
+          token can upload photos to trips you can add photos to, check on those uploads, and list
+          those trips by name and dates for the app's trip picker. It can't read anything else about
+          your trips, nor your photos or history. Revoking it stops the device at once, uploads in
           progress included.
         </p>
       </div>
@@ -176,6 +178,7 @@ function DeviceRow({
             ? `Revoked ${when(token.revoked_at)}`
             : `Added ${when(token.created_at)} · last used ${when(token.last_used_at)}`}
         </div>
+        {!revoked && <div className="text-slate-600">{scopeSentence(token.scopes)}</div>}
       </div>
       {!revoked && canRevoke && (
         <button
@@ -189,4 +192,12 @@ function DeviceRow({
       )}
     </li>
   );
+}
+
+/** What the device may do (D-390). A pairing made before the trip list keeps photos only: the
+ * scope is widened by adding the device again, never in place. */
+export function scopeSentence(scopes: string[]): string {
+  return scopes.includes("trips_read")
+    ? "Can upload photos and list the trips you can add photos to"
+    : "Can upload photos only; add the device again for the trip list in the app";
 }

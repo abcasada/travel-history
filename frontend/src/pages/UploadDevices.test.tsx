@@ -14,7 +14,7 @@ const LINK = `com.adamcasada.travel:/pair?server=https%3A%2F%2Ftravel.example.te
 const PHONE = {
   id: 7,
   name: "Synthetic phone",
-  scope: "photos",
+  scopes: ["photos", "trips_read"],
   token_prefix: "upl_AbCd",
   created_at: "2026-11-01T10:00:00Z",
   last_used_at: "2026-11-02T10:00:00Z",
@@ -27,6 +27,7 @@ const OLD = {
   token_prefix: "upl_Zz9_",
   revoked_at: "2026-10-01T00:00:00Z",
 };
+const BEFORE_TRIPS = { ...PHONE, id: 5, name: "Paired early", scopes: ["photos"] };
 
 function renderPage(routes: Route[], me = ME) {
   const fetchMock = stubFetch([{ path: "/api/v1/me", body: me }, ...routes]);
@@ -50,6 +51,14 @@ test("lists devices by prefix with their last use, and revoke for live ones", as
   expect(screen.getByText(/last used/)).toBeInTheDocument();
   expect(screen.getByText(/Revoked/)).toBeInTheDocument();
   expect(screen.getAllByRole("button", { name: "Revoke" })).toHaveLength(1);
+});
+
+test("each live device says what it can do; one paired before the trip list says to re-pair", async () => {
+  renderPage([{ path: "/api/v1/upload-tokens", body: [PHONE, BEFORE_TRIPS, OLD] }]);
+  expect(await screen.findByText(/list the trips you can add photos to/)).toBeInTheDocument();
+  expect(screen.getByText(/add the device again for the trip list/)).toBeInTheDocument();
+  // Revoked devices can do nothing, so they say nothing about it.
+  expect(screen.getAllByText(/Can upload photos/)).toHaveLength(2);
 });
 
 test("a device never used says so", async () => {

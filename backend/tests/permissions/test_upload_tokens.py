@@ -183,10 +183,12 @@ def _rls_tables() -> list[str]:
     return sorted(name for name, rls in _tables().items() if rls)
 
 
-def test_every_other_table_is_empty_to_a_token(scenario):
-    """Alice can read rows in nearly every table; her token reads none outside its own."""
+@pytest.mark.parametrize("scopes", [["photos"], ["photos", "trips_read"]])
+def test_every_other_table_is_empty_to_a_token(scenario, scopes):
+    """Alice can read rows in nearly every table; her token reads none outside its own, with or
+    without the trip picker's scope (which opens only the view `trips_companiontrip`, D-390)."""
     f = scenario
-    token = _alices_token(f)
+    token, _ = upload_token(f.alice, scopes=scopes)
     set_context(f.alice.pk)
     as_herself = {table: _count(table) for table in _rls_tables()}
     _as_token(f.alice, token)
@@ -196,6 +198,7 @@ def test_every_other_table_is_empty_to_a_token(scenario):
     # The probe means something: most of those tables do have rows Alice reads herself.
     assert sum(1 for t in closed if as_herself[t] > 0) >= 25
     assert _count("accounts_userdirectory") == 0
+    assert _count("trips_companiontrip") == (4 if "trips_read" in scopes else 0)
 
 
 @pytest.mark.parametrize(

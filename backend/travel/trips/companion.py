@@ -43,8 +43,6 @@ def picker_trips(today: dt.date | None = None, limit: int = LIMIT) -> list[Compa
     today = today or timezone.now().date()
     early, late = today - dt.timedelta(days=1), today + dt.timedelta(days=1)
     with connection.cursor() as cursor:
-        cursor.execute(
-            QUERY, {"today": today, "early": early, "late": late, "limit": limit}
-        )
+        cursor.execute(QUERY, {"today": today, "early": early, "late": late, "limit": limit})
         rows = cursor.fetchall()
     return [CompanionTrip(*row) for row in rows]

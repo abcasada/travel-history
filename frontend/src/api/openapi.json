@@ -1188,6 +1188,66 @@
         "title": "CandidateOut",
         "type": "object"
       },
+      "CompanionSessionOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "photo_limits": {
+            "$ref": "#/components/schemas/PhotoLimitsOut"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Scopes",
+            "type": "array"
+          },
+          "token_prefix": {
+            "title": "Token Prefix",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token_prefix",
+          "name",
+          "scopes",
+          "photo_limits"
+        ],
+        "title": "CompanionSessionOut",
+        "type": "object"
+      },
+      "CompanionTripOut": {
+        "properties": {
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "start_date",
+          "end_date"
+        ],
+        "title": "CompanionTripOut",
+        "type": "object"
+      },
       "ConflictOut": {
         "properties": {
           "id": {
@@ -6247,6 +6307,37 @@
         ],
         "title": "PersonVisibility",
         "type": "string"
+      },
+      "PhotoLimitsOut": {
+        "properties": {
+          "chunk_bytes": {
+            "title": "Chunk Bytes",
+            "type": "integer"
+          },
+          "formats": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Formats",
+            "type": "array"
+          },
+          "max_bytes": {
+            "title": "Max Bytes",
+            "type": "integer"
+          },
+          "max_pixels": {
+            "title": "Max Pixels",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "max_bytes",
+          "chunk_bytes",
+          "max_pixels",
+          "formats"
+        ],
+        "title": "PhotoLimitsOut",
+        "type": "object"
       },
       "PhotoUploadIn": {
         "properties": {
@@ -11716,9 +11807,12 @@
             ],
             "title": "Revoked At"
           },
-          "scope": {
-            "title": "Scope",
-            "type": "string"
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Scopes",
+            "type": "array"
           },
           "token_prefix": {
             "title": "Token Prefix",
@@ -11728,7 +11822,7 @@
         "required": [
           "id",
           "name",
-          "scope",
+          "scopes",
           "token_prefix",
           "created_at",
           "last_used_at",
@@ -12912,6 +13006,66 @@
         "summary": "Link Account Person",
         "tags": [
           "admin"
+        ]
+      }
+    },
+    "/api/v1/companion/session": {
+      "get": {
+        "description": "The token's own pairing: answers 200 while it is live, 401 once it is revoked or its\naccount may no longer upload.",
+        "operationId": "getCompanionSession",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanionSessionOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "UploadTokenAuth": []
+          }
+        ],
+        "summary": "Companion Session",
+        "tags": [
+          "companion"
+        ]
+      }
+    },
+    "/api/v1/companion/trips": {
+      "get": {
+        "description": "Trips to offer in the companion's picker. A token paired before the trip list existed\nhas no `trips_read` scope (403): add the device again on /devices.",
+        "operationId": "listCompanionTrips",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CompanionTripOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "UploadTokenAuth": []
+          }
+        ],
+        "summary": "Companion Trips",
+        "tags": [
+          "companion"
         ]
       }
     },
