@@ -309,8 +309,9 @@ Notes:
     model or nickname required), the answer is true/false per candidate, the SQL function
     answers false for anything the caller can't see, and each user gets 20 guesses a day (429
     after). Viewers can't guess.
-  - Recording a family member with an account as today's owner makes them the managing user at
-    once (§5.4's rule); the previous manager loses edit and plate access. Owner persons must be
+  - Recording a family member with an account as today's owner (or a later one) is refused:
+    they accept a transfer offer instead (D-360, D-400); the previous manager loses edit and
+    plate access only then. Owner persons must be
     visible to the editor (function and trigger), as trip participants.
   - Merging needs the right to manage both vehicles; it moves legs on trips the caller can't see
     without telling them anything about those trips, and the audit log keeps the details.
@@ -503,7 +504,9 @@ Notes:
     has passed, once, and fixes every other column.
   - **Vehicle handovers** (replacing D-240's instant one): `app.replace_vehicle_ownership`
     refuses a history whose new managing user is another account reached through today's
-    owner person; `app.guard_ownership_handover` refuses the same in a direct period write;
+    owner person, or whose period starting after today names another account's person (M-1,
+    vehicles 0004, D-400); `app.guard_ownership_handover` refuses the same in a direct period
+    write (any period that hasn't ended);
     `app.guard_vehicle_creator` keeps `created_by` for the accept; `app.guard_vehicle_offered`
     refuses merging a vehicle with a pending offer.
   - `access.transfer` (`can_offer_trip`) joins the trip's permissions block (D-300).
@@ -511,7 +514,7 @@ Notes:
     through the API and as `travel_app`; the functions refuse whoever the rule refuses; no
     direct insert, delete or accept; reads by the two accounts only; expiry; trip delete
     withdraws; a pending offer blocks a merge, an expired one doesn't; a merged-away trip can't
-    be offered; vehicles both ways and the refused handover; the email has no names),
+    be offered; vehicles both ways and the refused handover, today's or a future one; the email has no names),
     `tests/permissions/test_trip_access.py` (`transfer` per actor, the Viewer-owner's `true`),
     `tests/test_trip_merge.py`, and the matrix rows `offer_alice_family_trip`,
     `accept_trip_offer_to_self`, `read_alices_offer_to_carol` (now 128 actions × 7 actors).

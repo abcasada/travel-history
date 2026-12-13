@@ -683,6 +683,61 @@ def test_the_instant_handover_needs_an_offer_now(client, scenario):
     )
 
 
+def test_a_future_period_cant_hand_a_vehicle_over_either(client, scenario):
+    """Delta review M-1: "Bob from next month" would make Bob the managing user on that day
+    without his consent; a future owner with an account needs an offer too (D-400). Future
+    periods of people without an account, or of the caller, are as before."""
+    f = scenario
+    soon = (timezone.localdate() + dt.timedelta(days=30)).isoformat()
+    as_actor(client, f, "alice")
+    path = f"{API}/vehicles/{f.vehicle.pk}/ownership"
+    mine = {"owner_person_id": f.alice.person.pk, "valid_to": soon}
+    to_bob = {"owner_person_id": f.bob.person.pk, "valid_from": soon}
+    refused = call(client, "PUT", path, {"periods": [mine, to_bob]})
+    assert refused.status_code == 422, refused.content[:300]
+    assert "offer" in refused.json()["detail"]
+    created = call(
+        client, "POST", f"{API}/vehicles", {"nickname": "Later Bob's", "ownership": [mine, to_bob]}
+    )
+    assert created.status_code == 422, created.content[:300]
+    dealer = {"outside_owner_name": "Synthetic dealer", "valid_from": soon}
+    assert call(client, "PUT", path, {"periods": [mine, dealer]}).status_code == 200
+    as_actor(client, f, "admin")
+    kid_path = f"{API}/vehicles/{f.kid_vehicle.pk}/ownership"
+    later_kid = [
+        {"owner_person_id": f.admin.person.pk, "valid_to": soon},
+        {"owner_person_id": f.kid.pk, "valid_from": soon},
+    ]
+    assert call(client, "PUT", kid_path, {"periods": later_kid}).status_code == 200
+
+
+def test_a_direct_future_period_write_cant_hand_a_vehicle_over(scenario):
+    f = scenario
+    soon = timezone.localdate() + dt.timedelta(days=30)
+    set_context(f.alice.pk)
+
+    def write():
+        with transaction.atomic():
+            VehicleOwnership.objects.filter(vehicle=f.vehicle).update(valid_to=soon)
+            VehicleOwnership.objects.create(
+                vehicle=f.vehicle, owner_person=f.bob.person, valid_from=soon, created_by=f.alice
+            )
+            return True
+
+    assert _rolled_back(write) is False
+    set_context(f.alice.pk)
+    periods = [
+        {"owner_person_id": f.alice.person.pk, "valid_to": soon.isoformat()},
+        {"owner_person_id": f.bob.person.pk, "valid_from": soon.isoformat()},
+    ]
+
+    def replace():
+        _sql("SELECT app.replace_vehicle_ownership(%s, %s::jsonb)", [f.vehicle.pk, json.dumps(periods)])
+        return True
+
+    assert _rolled_back(replace) is False
+
+
 def test_a_direct_period_write_cant_hand_a_vehicle_over(scenario):
     f = scenario
     set_context(f.alice.pk)
