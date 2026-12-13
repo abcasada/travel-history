@@ -130,6 +130,9 @@ class TripAccessOut(Schema):
     join: bool = Field(
         description="add one of the caller's own trips to this one, as their contributions"
     )
+    transfer: bool = Field(
+        description="offer this trip to another account (its owner, Viewers too; item 35)"
+    )
     read_only: Literal["viewer", "not_on_trip"] | None = Field(
         description="why contribute is false: a Viewer, or not on the trip; null when it is true"
     )

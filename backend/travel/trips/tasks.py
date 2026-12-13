@@ -8,3 +8,11 @@ def map_match_leg(attempt_id: int, owner_id: int) -> dict:
     from .map_matching import run
 
     return run(attempt_id, owner_id)
+
+
+@app.task(name="trips.notify_transfer_offer", queue="notifications")
+def notify_transfer_offer(batch: str, to_user: int) -> bool:
+    """Tell the recipient of a transfer offer (item 35, D-360), as them: ids only in the job."""
+    from .transfers import notify_recipient
+
+    return notify_recipient(batch, to_user)

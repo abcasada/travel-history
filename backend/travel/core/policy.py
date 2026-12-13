@@ -400,6 +400,47 @@ def can_join_trip(user, survivor: Trip, other: Trip) -> bool:
     )
 
 
+def can_offer_trip(user, trip: Trip) -> bool:
+    """Offer one's own confirmed trip to another account (item 35, D-360). Viewers too: a
+    Viewer-owner's trips are frozen (D-300) and handing them on is the only thing left to do
+    with them. Never someone else's trip, not even by the Admin (D-17: nobody takes a trip from
+    its owner; `app.offer_transfers` agrees)."""
+    return is_family(user) and trip.owner_id == user.pk and trip.status == "confirmed"
+
+
+def can_offer_vehicle(user, vehicle: Vehicle) -> bool:
+    """Offer a vehicle: its managing user only (not the Admin managing it as Admin), and not one
+    merged into another."""
+    return (
+        is_family(user)
+        and vehicle.merged_into_id is None
+        and vehicle_manager_id(vehicle) == user.pk
+    )
+
+
+def can_receive_transfers(user) -> bool:
+    """Admins and Members receive trips and vehicles; a Viewer would own a frozen trip."""
+    return can_create(user)
+
+
+def can_view_transfer_offer(user, offer) -> bool:
+    """An offer is its offerer's and its recipient's (`transfer_select`)."""
+    return is_family(user) and user.pk in (offer.from_user_id, offer.to_user_id)
+
+
+def can_decide_transfer_offer(user, offer) -> bool:
+    """Accept: the recipient, while an Admin or Member (`app.accept_transfer_offers`)."""
+    return can_receive_transfers(user) and offer.to_user_id == user.pk
+
+
+def can_decline_transfer_offer(user, offer) -> bool:
+    return is_family(user) and offer.to_user_id == user.pk
+
+
+def can_withdraw_transfer_offer(user, offer) -> bool:
+    return is_family(user) and offer.from_user_id == user.pk
+
+
 def trip_access(user, trip: Trip, *, on_trip: bool | None = None) -> dict:
     """What the caller may do with one trip, for the UI to show exactly those controls (item 33,
     D-300): every flag is one of the rules above, so the client never re-implements them and the
@@ -425,6 +466,7 @@ def trip_access(user, trip: Trip, *, on_trip: bool | None = None) -> dict:
         "review_flags": can_resolve_review_flag(user, trip),
         "merge": can_merge_trip(user, trip, on_trip=on_trip),
         "join": can_join_into(user, trip, on_trip=on_trip),
+        "transfer": can_offer_trip(user, trip),
         "read_only": read_only,
     }
 
