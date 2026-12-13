@@ -19,6 +19,13 @@ cd ../travel-history-lanes/40c-1
 cd ../../travel-history && ./dev lane rm 40c-1   # after the branch is merged into main
 ```
 
+`./dev e2e` runs `e2e/smoke.mjs`, then `e2e/access.mjs` (request access, item 36: a SYNTHETIC
+request on Django's own port, the Admin's email in Mailpit, a re-auth at the mock provider,
+Approve, the provisioner stub's record and the approval email), then the PWA check. It makes
+`dev-admin@example.test` an Admin first (`set_role`; a no-op where it is one), and
+`e2e_cleanup` removes the request and its audit rows. New accounts see the honesty notice and
+the first-login welcome; `e2e/firstlogin.mjs` clicks through both.
+
 What `./dev lane new <item>` sets up:
 
 - **Worktree and branch:** `../travel-history-lanes/<item>` on branch `item/<item>`, made from

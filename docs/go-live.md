@@ -3,8 +3,10 @@
 Work-order item 40d (the go-live slice of T38), decision D-105. This is for Adam: the steps that
 make the whole app reachable at `https://travel.adamcasada.com`, behind Authentik with a second
 factor. Item 40e carries them out after your "go". Nothing in this file has been done yet. The
-tunnel, DNS and Authentik changes are yours, in their dashboards. Item 40 adds the email
-(SMTP), Turnstile, request-access and public-page parts later.
+tunnel, DNS and Authentik changes are yours, in their dashboards. Request access is built
+(item 36) but stays off at go-live: you add family members yourself ("Adding a family member");
+["Request access (later)"](#request-access-later) lists what turning it on needs. Item 40 adds
+the public-page parts later.
 
 ## Before you start
 
@@ -176,7 +178,8 @@ Do this once per person, after go-live:
    `./dev prod manage set_role` changes that).
 3. **Link them to their person.** The trips you typed in list them as a person, and trips
    default to `participants` visibility, so they see nothing until their account is linked to
-   that person. On the server:
+   that person. In the app: **Access requests** (your account menu) → "Accounts without a
+   person", choose the person, **Link** (you sign in again first). Or on the server:
    - `./dev prod manage link_person` lists the accounts and the persons without an account;
    - `./dev prod manage link_person ACCOUNT PERSON` shows what would change (dry run);
    - the same with `--execute` links them (one transaction, written to the audit log).
@@ -184,6 +187,34 @@ Do this once per person, after go-live:
 
 The command refuses a person that already has an account and an account that already has a
 person ([auth.md §7.8](design/auth.md)).
+
+## Request access (later)
+
+The public "Request access" form (item 36, D-330) is built and **off** in production
+(`TRAVEL_REQUEST_ACCESS=false` in `.env.prod`). Until you turn it on, nobody can ask; you add
+people as above. Turning it on is yours, in this order, all **pending**:
+
+1. **Email (Resend, auth.md §7.4):** sign up, add the domain `adamcasada.com`, and add the DNS
+   records the Resend dashboard shows (the `send.` MX and SPF, the `resend._domainkey` DKIM, and
+   the `_dmarc` record if there is none; auth.md §7.4's table, DNS only, not proxied). Create an
+   API key with sending access only. In `.env.prod`: `SMTP_HOST=smtp.resend.com`,
+   `SMTP_PORT=587`, `SMTP_USER=resend`, `SMTP_PASSWORD=<the API key>`,
+   `SMTP_FROM=noreply@adamcasada.com`. Authentik can use the same settings (§7.2 item 7).
+2. **Cloudflare Turnstile:** in the Cloudflare dashboard, Turnstile → Add widget, hostname
+   `travel.adamcasada.com`, mode Managed. Copy the site key and the secret key into `.env.prod`
+   as `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`.
+3. **Switch on:** `TRAVEL_REQUEST_ACCESS=true` in `.env.prod`, keep `IDENTITY_PROVISIONER=manual`
+   and `TRAVEL_PUBLIC_BASE_URL=https://travel.adamcasada.com`, then `./dev prod deploy` (or
+   `./dev prod up`). The server refuses to start with the test Turnstile keys, without an SMTP
+   host, or without an `https://` base URL, and says which.
+4. **Check:** open `https://travel.adamcasada.com/request-access` in a private window, send a
+   request with your own second address, and confirm the "a new request to join" email reaches
+   your Admin account's address. Approve it at the link (you sign in again first); the page then
+   lists the Authentik steps (an invitation for that name and address, group `travel-users`).
+   After their first sign-in, link their account to their person under **Access requests**.
+
+To turn it off again: `TRAVEL_REQUEST_ACCESS=false` and `./dev prod up`. An Authentik API token
+(auth.md §7.2 step 6) would let approvals create the invitation themselves; that is a later item.
 
 ## Removing someone's access
 

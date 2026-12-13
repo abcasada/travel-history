@@ -79,7 +79,7 @@ object under §6.2. "Participant" means a Member whose person participates in th
 | Tags (definitions; `GET /tags` lists own; purposes likewise own) | own | own | own | own | ❌ | ❌ |
 | Person: create | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
 | Own account: link to a new person it creates ("Add me", once) | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
-| Account: link to an existing person | ✅ (or the server's `link_person`, D-104) | only a person they manage (no API) | same | same | ❌ | ❌ |
+| Account: link to an existing person | ✅ (`/app/admin`, `PUT /admin/users/{id}/person`, fresh sign-in, item 36; or the server's `link_person`, D-104) | only a person they manage (no API) | same | same | ❌ | ❌ |
 | Person: edit | ✅ | managing user | managing user | managing user | ❌ | ❌ |
 | Vehicle: read | vis (not hidden, or managing) | managing or not hidden | same | same | not hidden | ❌ |
 | Vehicle: use on own legs | any visible | any visible | any visible | any visible | ❌ | ❌ |
@@ -99,7 +99,7 @@ object under §6.2. "Participant" means a Member whose person participates in th
 | Push subscriptions, integrations, preferences | own | own | own | own | own (prefs, push) | ❌ |
 | Tracker ingestion (write points) | — | — | — | — | — | device token only: into its owner's history, while the token is live and the owner an active Admin/Member |
 | Photos: upload with an upload token (start, chunks, complete, status, abort) | — | — | — | — | — | upload token only: its own uploads, to trips its owner may add photos to (owner or participant, active Admin/Member), while the token is live; nothing else readable or writable |
-| Access requests, allowlist, invites, roles | ✅ | ❌ | ❌ | ❌ | ❌ | submit request only |
+| Access requests, allowlist, invites, roles (approve / reject / allowlist add / account link need a sign-in ≤ 5 min old; a decision is final and the deciding Admin's own; item 36) | ✅ | ❌ | ❌ | ❌ | ❌ | submit request only (`/request-access` while on; a bare pending row) |
 | Transfer offers | create/confirm | accept/decline own | — | — | — | ❌ |
 | Public profile | own | own | own | own | own | read if enabled |
 | Merge duplicate trips (two confirmed trips of **one owner**; everything moves to the survivor, the other is deleted; item 34, D-320) | if can edit both | if owner of both (survivor and other) | ❌ | ❌ | ❌ | ❌ |
@@ -138,6 +138,26 @@ Notes:
   family check), written only by triggers on the points as the caller. The same test file checks,
   as `travel_app`, that each actor reads only their own roll-up rows and cells (whole history and
   date windows, every zoom band), and that one user can't insert, change or delete another's.
+- Request access (work-order item 36, D-330; auth.md §7.3):
+  - The anonymous form writes in the `public_form` context: it may read the allowlist (to queue
+    an allowlisted address) and insert one bare pending request (accounts 0007's `form_insert`:
+    no signed-in user, no decision, provisioner or identity), and read back only rows of its own
+    transaction (`form_returning`; the insert itself is a plain INSERT, because that policy can't
+    pass a row before it is stored).
+  - Requests, the allowlist and invites stay the Admin's (`admin_all`). A guard trigger makes a
+    request's content fixed and its decision final: it leaves `pending` once, with `decided_by`
+    the acting user, `decided_at` and `decision_source`; nothing about a decision changes later
+    (the owner role is exempt). The worker approves an allowlisted address as the Admin who
+    listed it and notifies each Admin in their own context, so no new RLS context exists.
+  - The API (`travel.accounts.admin_api`) asks `policy.can_manage_access` (others 403) and, for
+    every decision, a session sign-in at most `REAUTH_MAX_AGE` old; it accepts a browser session
+    only. Linking an account asks `policy.can_link_account_to_person` (the Admin, an account
+    without a person, a visible person without an account).
+  - Tests: `tests/permissions/test_access_requests.py` (SQL per actor with the policy layer:
+    read, approve, reject, approving in another's name, editing content, delete, allowlist read /
+    add / remove, linking another's account; the form context's inserts and reads; final
+    decisions; the API per actor for every endpoint; fresh sign-in, GET, CSRF and bearer
+    refusals) and `tests/test_request_access.py`.
 - Companion upload tokens (work-order item 32b, D-290; [companion-upload.md](../companion-upload.md)):
   - Item 7's rules for the token itself: own only (not even the Admin sees another's), shown
     once, SHA-256 stored, revocation final, identity fixed (accounts migration 0006). No DELETE
@@ -493,7 +513,7 @@ schema and fails if any user-owned table lacks RLS or a policy for each command.
 | `home_period` | `managed_by = me OR (shared_with_family AND app.is_family())` | `managed_by = me AND app.can_create()` and a person I manage (history 0016: Viewers write none) | `managed_by = me AND app.can_create()` | same |
 | `person` | `visibility = family` or creator or linked user or on a trip I can view | any member | managing user or Admin | managing user |
 | `user` | own row (active) or Admin or `auth` context; family reads `accounts_userdirectory` (id, display name, person, active; `app.is_family()`) | `auth` context or Admin | own row, Admin, `auth` context (guard triggers: role, identity, active flag) | none (deactivate instead) |
-| `access_request`, `allowlist_entry`, `invite`, `audit_log` | Admin | via public endpoint function / Admin | Admin | Admin |
+| `access_request`, `allowlist_entry`, `invite`, `audit_log` | Admin (the form context: the allowlist, and requests of its own transaction) | the form context: a bare pending request (accounts 0007) / Admin | Admin; requests: content fixed, decided once by the acting Admin (guard, accounts 0007) | Admin |
 | reference datasets | everyone (no RLS) | owner role only | owner role only | owner role only |
 
 **Implementation notes (milestone 1.3).** Policies are in `backend/travel/core/migrations/0002_row_level_security.py`;

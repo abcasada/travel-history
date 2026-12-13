@@ -123,6 +123,76 @@ budget ~2–2.5 GB RAM (§21, §26).
   Admin pre-created one), Google Timeline export how-to (Android and iPhone), live-tracking setup
   with QR codes, pending transfer offers (§23 phase 8).
 
+**As built (work-order item 36, D-330; invite links/QR and Web Push are item 37):**
+
+- **The switch:** `TRAVEL_REQUEST_ACCESS`, on in development and lanes, **off in production**
+  until Adam turns it on ([go-live.md](../go-live.md#request-access-later)). Off, `/request-access`
+  answers 404 and the landing page offers only Sign in. On, production refuses to start with
+  Cloudflare's test Turnstile keys, without `SMTP_HOST` or without an `https://`
+  `TRAVEL_PUBLIC_BASE_URL` (`exposure.request_access_problems`). Before the scope flip (40e) the
+  public host answers only the tracker paths anyway.
+- **Landing page** (`/`): what the site is and who runs it, the honesty notice, "Request access"
+  (while on) and "Sign in".
+- **Form** (`/request-access`, `accounts/access_views.py`, server-rendered): name, email,
+  relationship, optional note, a hidden honeypot field (`website`) and the Turnstile widget. Its
+  page alone allows `https://challenges.cloudflare.com` in `script-src` and `frame-src`. The
+  server checks the token at Cloudflare's siteverify with only the secret and the token (no
+  visitor address) and the hostname the widget ran on (`accounts/turnstile.py`); with Cloudflare's
+  documented test secrets the answer is computed locally, so development and tests never call
+  out. Limits: `REQUEST_ACCESS_POSTS_PER_IP` (5) posts an hour per address (429 page; 60 on the
+  dev stack for repeated e2e runs), `REQUEST_ACCESS_PER_EMAIL` (3) a day per address (over it
+  the same thanks, nothing stored), the page itself as the landing page (60 a minute), a 16 KiB
+  body (`bodylimit`).
+- **One answer:** every accepted post answers the same thanks page, after at least
+  `REQUEST_ACCESS_MIN_SECONDS` (0.5 s): stored, allowlisted, an address that has an account, over
+  the email limit, the honeypot. The request path does the same work for every address (insert
+  plus one queued job); what depends on the address happens in the worker. Only the visitor's
+  own input or network changes the answer (a field to fix, the robot check, too many posts).
+- **Storage:** a pending `accounts_accessrequest` row written in the `public_form` RLS context
+  (a plain INSERT, see D-330 (4)) with an HMAC of the client network (`ip_hash`), then the job
+  `accounts.process_access_request(request_id, allowlisted_by)`: ids only, no names in the queue.
+  Accounts 0007: the form context inserts only a bare pending row; a request's content is fixed;
+  it is decided once, by the acting Admin, and stays decided.
+- **Allowlisted emails** (`/app/admin`, Admin-managed): the worker approves the request as the
+  Admin who listed the address (if still an Admin and still listed; otherwise it is an ordinary
+  request) and emails the Admins that it did.
+- **The Admin hears** by email (`accounts/notify.py`, the `email` channel; item 37 adds
+  `webpush`): each active Admin, in their own RLS context, gets "a new request to join" with a
+  link to `/app/admin/requests/<id>`, and nothing about who asked (the provider sees every
+  email). A repeat from the same address while one waits sends no second email.
+- **Approval** (the SPA's `/app/admin/requests/<id>`; the list, the allowlist and account
+  linking at `/app/admin`, "Access requests" in the Admin's menu): Approve and Reject are POSTs
+  (CSRF) that need a sign-in at most `REAUTH_MAX_AGE` (5 min) old: the session's `auth_at`, set by
+  the callback from the provider's `auth_time` (`/auth/reauth` sends `prompt=login`,
+  `max_age=0`). Otherwise 403 with a fixed sentence, and the page offers "Sign in again", which
+  comes back to the same page. `GET /api/v1/admin/session` says until when the sign-in is fresh.
+  Opening the page decides nothing. Only a browser session works (a bearer token never decides).
+- **On approval:** `IdentityProvisioner` (`accounts/provisioning.py`) is called once, then the
+  decision is recorded and audited (`access_request.approve`) and the worker emails the person
+  how to sign in. Provisioners: `stub` (development and tests; records the call as an
+  `accounts_auditlog` row `provisioner.stub` with the name, email and group, makes nothing;
+  production refuses it) and `manual` (production's default: the approval page lists the
+  Authentik steps for Adam: an invitation for that name and address in the invitation
+  enrollment flow, group `travel-users`, then link the account to its person after the first
+  sign-in). Rejecting sends nothing (audited, `access_request.reject`).
+- **The Authentik provisioner (a later item; needs Adam's API token, §7.2 step 6):** the same
+  interface. `POST /api/v3/stages/invitation/invitations/` (single use, an expiry, `fixed_data`
+  with the name and email, the invitation enrollment flow), then
+  `POST /api/v3/stages/invitation/invitations/{pk}/send_email/` so Authentik emails the setup
+  link; returns the invitation's pk as the reference and `provider_sends_invitation=True`, so the
+  app never holds an invitation token; `ProvisioningError` on any refusal (the API answers 502
+  and the request stays pending). Settings it will need: `AUTHENTIK_API_URL`,
+  `AUTHENTIK_API_TOKEN` (`.env.prod`, 0600), the enrollment flow's slug.
+- **First login → onboarding** (SPA): after the honesty notice, a once-only welcome
+  (`POST /me/onboarding-done`; accounts that acknowledged the notice before accounts 0007 count as
+  done): the person the account is linked to, or what linking means; links to the Timeline
+  import (History, with the Android and iPhone export steps) and the tracker setup (QR codes);
+  Viewers get neither. Linking to a pre-created person is the Admin's: `/app/admin` lists active
+  accounts without a person with a picker of people who have none
+  (`PUT /api/v1/admin/users/{id}/person`, fresh sign-in, audited `account.link_person`), as
+  `link_person` does on the server (§7.8). Accounts are never linked by email. Transfer offers
+  join the onboarding with item 35.
+
 ### 7.4 Email
 
 - **Provider recommendation: Resend** (free plan 3,000/month, 100/day, 3 domains, 30-day logs;
@@ -132,6 +202,10 @@ budget ~2–2.5 GB RAM (§21, §26).
   config change: `SMTP_HOST=smtp.resend.com`, `SMTP_PORT=587` (STARTTLS), `SMTP_USER=resend`,
   `SMTP_PASSWORD=<API key>`, `SMTP_FROM=noreply@adamcasada.com`.
 - **Development:** Mailpit (SMTP on the internal network, web UI on the LAN dev port).
+- **As built (item 36):** Django's `MAILERS` from these settings (`SMTP_TIMEOUT`, 15 s); without
+  `SMTP_HOST` nothing is sent (the dummy backend), which production refuses while request access
+  is on. Failures are logged by exception class only (SMTP errors quote addresses). Links in
+  emails use `TRAVEL_PUBLIC_BASE_URL`, never a request's Host header.
 - **DNS records to add in Cloudflare** (values for DKIM come from the Resend dashboard when the
   domain is added; set them **DNS only**, not proxied):
 
@@ -160,6 +234,11 @@ budget ~2–2.5 GB RAM (§21, §26).
 - `notify` is an adapter interface (`webpush`, `email`, `ntfy`), so ntfy (self-hosted, with
   `upstream-base-url: https://ntfy.sh` for iOS) can be added later without code changes
   elsewhere. Decision D-09.
+- **As built (item 36):** `travel/accounts/notify.py`: a `Channel` (`send(user_id, message)`,
+  run inside that account's RLS context) per name in `CHANNELS`, chosen by `NOTIFY_CHANNELS`
+  (`email` now); `notify_user` and `notify_admins` (each active Admin in their own context, via
+  `app.job_user_ids`). A `Message` has a subject, a body and an app path. Item 37 adds the
+  `webpush` channel (the account's push subscriptions, VAPID) and its subscription endpoints.
 
 ### 7.6 Public route allowlist
 
@@ -168,7 +247,9 @@ Only these work without a session: `/` (landing), `/auth/login`, `/auth/callback
 (device token required), `/t/<slug>`, `/u/<profile>/…`, `/pm/<id>/<size>` (public media),
 `/static/…`, the SPA's static files (`/app/assets/…`, `/app/icons/…`,
 `/app/manifest.webmanifest`, `/app/sw.js` — code and icons only, no data), `/healthz`. The SPA
-itself lives under `/app/` and is behind the wall. A test walks the URL resolver
+itself lives under `/app/` and is behind the wall (the request-access approval page included:
+`/app/admin/requests/<id>`). `/request-access` answers 404 while `TRAVEL_REQUEST_ACCESS` is off
+(production's default). A test walks the URL resolver
 and asserts every other route rejects anonymous requests. The API's docs and schema
 (`/api/v1/docs`, `/api/v1/openapi.json`) don't exist in production and need a signed-in
 session in development (D-107).
