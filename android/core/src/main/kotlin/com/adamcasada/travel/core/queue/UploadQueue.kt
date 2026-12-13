@@ -3,6 +3,7 @@ package com.adamcasada.travel.core.queue
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * One file waiting to go to a trip. Kept on the device only: [displayName] (the shared file's
@@ -31,6 +32,8 @@ data class QueuedUpload(
     val detail: String = "",
     val mediaId: Long? = null,
     val createdAt: Long = 0,
+    /** A finished item's result was already put in a notification (one per batch, never twice). */
+    val reported: Boolean = false,
 ) {
     @Serializable
     enum class State {
@@ -69,47 +72,125 @@ interface QueueStore {
  */
 class UploadQueue(private val store: QueueStore) {
     private val lock = Any()
+    private val listeners = CopyOnWriteArrayList<() -> Unit>()
+
+    /** Calls [listener] after every change, on the thread that made it; returns how to stop. */
+    fun addListener(listener: () -> Unit): () -> Unit {
+        listeners.add(listener)
+        return { listeners.remove(listener) }
+    }
+
+    private fun changed() = listeners.forEach { it() }
 
     fun all(): List<QueuedUpload> = synchronized(lock) { load() }
 
     fun get(localId: String): QueuedUpload? = all().firstOrNull { it.localId == localId }
 
-    fun add(item: QueuedUpload) = synchronized(lock) {
-        val items = load()
-        require(items.none { it.localId == item.localId }) { "duplicate local id" }
-        save(items + item)
+    fun add(item: QueuedUpload) {
+        synchronized(lock) {
+            val items = load()
+            require(items.none { it.localId == item.localId }) { "duplicate local id" }
+            save(items + item)
+        }
+        changed()
+    }
+
+    /** Adds several at once (one write, one change), for a share of many photos. */
+    fun addAll(newItems: List<QueuedUpload>) {
+        if (newItems.isEmpty()) return
+        synchronized(lock) {
+            val items = load()
+            require((items + newItems).map { it.localId }.toSet().size == items.size + newItems.size) { "duplicate local id" }
+            save(items + newItems)
+        }
+        changed()
     }
 
     /** Applies [change] to the item and returns the new value (null if it's gone). */
-    fun update(localId: String, change: (QueuedUpload) -> QueuedUpload): QueuedUpload? = synchronized(lock) {
-        val items = load()
-        val index = items.indexOfFirst { it.localId == localId }
-        if (index < 0) return null
-        val updated = change(items[index])
-        save(items.toMutableList().also { it[index] = updated })
-        updated
+    fun update(localId: String, change: (QueuedUpload) -> QueuedUpload): QueuedUpload? {
+        val updated = synchronized(lock) {
+            val items = load()
+            val index = items.indexOfFirst { it.localId == localId }
+            if (index < 0) return null
+            val value = change(items[index])
+            save(items.toMutableList().also { it[index] = value })
+            value
+        }
+        changed()
+        return updated
     }
 
-    fun updateAll(change: (QueuedUpload) -> QueuedUpload) = synchronized(lock) { save(load().map(change)) }
+    fun updateAll(change: (QueuedUpload) -> QueuedUpload) {
+        synchronized(lock) { save(load().map(change)) }
+        changed()
+    }
+
+    /**
+     * The person tapped Retry on a failed item: it starts afresh (a new server upload; the old
+     * one failed or was refused), keeping its outbox copy. Returns false if it isn't failed.
+     */
+    fun retry(localId: String): Boolean =
+        update(localId) {
+            if (it.state != QueuedUpload.State.FAILED) {
+                it
+            } else {
+                it.copy(
+                    state = QueuedUpload.State.QUEUED,
+                    uploadId = null,
+                    completed = false,
+                    sentBytes = 0,
+                    attempts = 0,
+                    notBefore = 0,
+                    failure = "",
+                    detail = "",
+                    reported = false,
+                )
+            }
+        }?.state == QueuedUpload.State.QUEUED
+
+    /** Finished items whose result hasn't been told to the person yet. */
+    fun unreported(): List<QueuedUpload> = all().filter { it.state.finished && !it.reported }
+
+    /** True while something is still to be sent or processed (not finished, not paused for pairing). */
+    fun hasRunnable(): Boolean = all().any { it.state in RUNNABLE }
 
     /**
      * After pairing again: everything paused for pairing starts afresh. Uploads started with the
      * old token can't be resumed with the new one (404), and revoking the old token failed those
      * the server was still processing, so sending them again makes no duplicates.
      */
-    fun resumeAfterPairing() = synchronized(lock) {
-        save(
-            load().map {
-                if (it.state != QueuedUpload.State.NEEDS_PAIRING) {
-                    it
-                } else {
-                    it.copy(state = QueuedUpload.State.QUEUED, uploadId = null, completed = false, sentBytes = 0, notBefore = 0)
-                }
-            },
-        )
+    fun resumeAfterPairing() {
+        synchronized(lock) {
+            save(
+                load().map {
+                    if (it.state != QueuedUpload.State.NEEDS_PAIRING) {
+                        it
+                    } else {
+                        it.copy(state = QueuedUpload.State.QUEUED, uploadId = null, completed = false, sentBytes = 0, notBefore = 0)
+                    }
+                },
+            )
+        }
+        changed()
     }
 
-    fun remove(localId: String) = synchronized(lock) { save(load().filterNot { it.localId == localId }) }
+    fun remove(localId: String) {
+        synchronized(lock) { save(load().filterNot { it.localId == localId }) }
+        changed()
+    }
+
+    /** Drops the rows that were added to a trip (their copies are already gone); returns how many. */
+    fun clearDone(olderThan: Long = Long.MAX_VALUE): Int {
+        var removed = 0
+        synchronized(lock) {
+            val items = load()
+            val kept = items.filterNot { it.state == QueuedUpload.State.DONE && it.createdAt < olderThan }
+            removed = items.size - kept.size
+            if (removed > 0) save(kept)
+        }
+        if (removed > 0) changed()
+        return removed
+    }
 
     /** Items a run should work on now, oldest first. */
     fun runnable(now: Long): List<QueuedUpload> =
