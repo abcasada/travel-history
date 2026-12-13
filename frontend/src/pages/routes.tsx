@@ -11,6 +11,7 @@ import { PeoplePage } from "../people/PeoplePage";
 import { ReviewPage } from "../review/ReviewPage";
 import { LegRoutePage } from "../routing/LegRoutePage";
 import { StatsPage } from "../stats/StatsPage";
+import { TransfersPage } from "../transfers/TransfersPage";
 import { MergePage } from "../trips/MergePage";
 import { PurposesPage } from "../trips/PurposesPage";
 import { TagsPage } from "../trips/TagsPage";
@@ -58,6 +59,7 @@ export function ListRoutes() {
       <Route path="homes/:periodId/edit" element={<HomeEditPage />} />
       <Route path="trackers" element={<TrackersPage />} />
       <Route path="devices" element={<UploadDevicesPage />} />
+      <Route path="transfers" element={<TransfersPage />} />
       <Route path="about" element={<AboutPage />} />
       <Route path="me" element={<MePage />} />
       <Route path="admin" element={<AdminPage />} />

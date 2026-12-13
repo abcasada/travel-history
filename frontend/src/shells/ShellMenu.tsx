@@ -4,6 +4,7 @@ import { useMe } from "../auth/AuthGate";
 import { homePaths } from "../homes/paths";
 import { importPaths } from "../imports/paths";
 import { promptInstall, useInstallMethod } from "../platform/install";
+import { transfersPath } from "../transfers/paths";
 import { paths } from "../trips/paths";
 import { type ShellOverride, useShellMode } from "./useShellMode";
 
@@ -30,6 +31,8 @@ export function accountLinks(role: string): { to: string; text: string }[] {
           { to: homePaths.list, text: "Homes" },
         ]
       : []),
+    // Offers of trips and vehicles, made and received (item 35); Viewers hand on frozen trips.
+    { to: transfersPath, text: "Transfers" },
     { to: "/trackers", text: "Location trackers" },
     // The companion app's upload tokens (D-290); Viewers see the ones left from before.
     { to: "/devices", text: "Upload devices" },

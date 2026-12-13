@@ -10,7 +10,9 @@ import {
   useListTags,
   type Visibility,
 } from "../api/generated";
+import { useMe } from "../auth/AuthGate";
 import { useUnsavedInput } from "../auth/unsaved";
+import { OfferForm } from "../transfers/OfferForm";
 import { MutationError } from "../ui/QueryState";
 import {
   type BulkPanel,
@@ -32,6 +34,7 @@ const PANELS: { id: BulkPanel; label: string; key: string }[] = [
   { id: "purpose", label: "Purpose", key: "u" },
   { id: "people", label: "People", key: "p" },
   { id: "visibility", label: "Visibility", key: "" },
+  { id: "offer", label: "Offer…", key: "" },
 ];
 
 const select = "rounded border px-1 py-0.5 text-sm";
@@ -148,6 +151,9 @@ export function BulkBar({
           {panel === "purpose" && <PurposePanel change={change} disabled={tooMany} />}
           {panel === "people" && <PeoplePanel change={change} disabled={tooMany} />}
           {panel === "visibility" && <VisibilityPanel change={change} disabled={tooMany} />}
+          {panel === "offer" && !tooMany && (
+            <OfferPanel tripIds={tripIds} titles={titles} onClose={() => setPanel(null)} />
+          )}
         </>
       )}
       {change.done && <p role="status">{change.done}</p>}
@@ -166,6 +172,26 @@ export function BulkBar({
         <MutationError error={change.mutation.error} what="change" />
       )}
     </section>
+  );
+}
+
+/** Offer every selected trip to one account, as one batch (item 35, D-360). */
+function OfferPanel({
+  tripIds,
+  titles,
+  onClose,
+}: {
+  tripIds: number[];
+  titles: Map<number, string>;
+  onClose: () => void;
+}) {
+  const me = useMe();
+  return (
+    <OfferForm
+      trips={tripIds.map((id) => ({ id, label: titles.get(id) ?? `Trip ${id}` }))}
+      frozen={me.role === "viewer"}
+      onClose={onClose}
+    />
   );
 }
 

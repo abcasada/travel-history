@@ -19,6 +19,7 @@ import {
 import { useMe } from "../auth/AuthGate";
 import { changed, useUnsavedInput } from "../auth/unsaved";
 import { formatDate } from "../lib/time";
+import { OfferForm } from "../transfers/OfferForm";
 import { Button, inputClass, Section } from "../ui/form";
 import { MutationError, QueryState } from "../ui/QueryState";
 import { useInvalidateVehicles } from "./cache";
@@ -71,6 +72,7 @@ function VehicleDetail({ vehicle }: { vehicle: VehicleDetailOut }) {
   const invalidate = useInvalidateVehicles();
   const remove = useDeleteVehicle();
   const [editingOwners, setEditingOwners] = useState(false);
+  const [offering, setOffering] = useState(false);
   const description = vehicleDescription(vehicle);
   return (
     <div className="p-4">
@@ -86,6 +88,11 @@ function VehicleDetail({ vehicle }: { vehicle: VehicleDetailOut }) {
             <Link to={vehiclePaths.edit(vehicle.id)} className="text-blue-700 hover:underline">
               Edit
             </Link>
+          )}
+          {vehicle.manages && (
+            <Button variant="link" onClick={() => setOffering(!offering)}>
+              Offer…
+            </Button>
           )}
           {vehicle.can_delete && (
             <Button
@@ -115,6 +122,14 @@ function VehicleDetail({ vehicle }: { vehicle: VehicleDetailOut }) {
         {vehicle.hidden ? "Hidden from the family" : "The family sees it"}
       </p>
       <MutationError error={remove.error} what="vehicle" />
+      {offering && (
+        <div className="mb-3">
+          <OfferForm
+            vehicles={[{ id: vehicle.id, label: vehicle.label }]}
+            onClose={() => setOffering(false)}
+          />
+        </div>
+      )}
       {vehicle.manages && (vehicle.plate || vehicle.vin) && (
         <p className="mb-3 text-sm">
           {vehicle.plate && <>Plate {vehicle.plate}</>}
@@ -176,24 +191,19 @@ function OwnershipEditor({ vehicle, onDone }: { vehicle: VehicleDetailOut; onDon
   const setRow = (index: number, change: Partial<PeriodValues>) =>
     setRows((all) => all.map((r, i) => (i === index ? { ...r, ...change } : r)));
 
-  // Recording a family member with an account as today's owner hands the vehicle over.
+  // A family member with an account becomes today's owner only by accepting an offer (D-360),
+  // so the editor refuses that change and points to "Offer…" instead.
   const today = new Date().toISOString().slice(0, 10);
   const nowOwner = personOf(currentRow(rows, today) ?? EMPTY_PERIOD);
+  const wasOwner = personOf(currentRow(loaded, today) ?? EMPTY_PERIOD);
   const handedTo = (persons.data ?? []).find(
-    (p) => p.id === nowOwner && p.has_account && p.id !== me.person_id,
+    (p) => p.id === nowOwner && p.id !== wasOwner && p.has_account && p.id !== me.person_id,
   );
 
   const submit = () => {
     const problems = validatePeriods(rows);
     setShown(problems);
-    if (Object.keys(problems).length) return;
-    if (
-      handedTo &&
-      !window.confirm(
-        `${handedTo.display_name} will manage this vehicle from now on, and you won't be able to change it. Save?`,
-      )
-    )
-      return;
+    if (Object.keys(problems).length || handedTo) return;
     save.mutate(
       { vehicleId: vehicle.id, data: { periods: toOwnershipPayload(rows) } },
       {
@@ -322,8 +332,9 @@ function OwnershipEditor({ vehicle, onDone }: { vehicle: VehicleDetailOut; onDon
       </div>
       {handedTo && (
         <p className="mt-2 text-sm text-amber-800">
-          {handedTo.display_name} has an account: as today's owner they will manage this vehicle,
-          and you won't be able to change it any more.
+          {handedTo.display_name} has an account, so they become today's owner by accepting an
+          offer: cancel, then use Offer… on this page. You can still record them as an earlier
+          owner.
         </p>
       )}
       <MutationError

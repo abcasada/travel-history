@@ -10,7 +10,7 @@ export function readOnlyMessage(
   if (access.contribute || access.read_only === null) return null;
   if (access.read_only === "viewer") {
     return trip.is_owner
-      ? "You made this trip, but Viewers can't change trips, even their own. It stays as it is until you're a Member again."
+      ? "You made this trip, but Viewers can't change trips, even their own. It stays as it is until you're a Member again or you offer it to someone who takes it over (Offer…)."
       : "You can read this trip. Viewers don't add notes, photos, legs or tags.";
   }
   if (access.edit) {

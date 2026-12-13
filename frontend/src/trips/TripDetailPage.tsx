@@ -10,9 +10,11 @@ import {
   useGetTrip,
   useSetParticipantConsent,
 } from "../api/generated";
+import { useMe } from "../auth/AuthGate";
 import { formatDateRange, formatInZone } from "../lib/time";
 import { useShortcuts } from "../platform/shortcuts";
 import { tripFlagsUrl } from "../review/paths";
+import { OfferForm } from "../transfers/OfferForm";
 import { Button, Section } from "../ui/form";
 import { MutationError, QueryState } from "../ui/QueryState";
 import { vehiclePaths } from "../vehicles/paths";
@@ -88,6 +90,8 @@ function TripDetail({ trip }: { trip: TripDetailOut }) {
   const navigate = useNavigate();
   const invalidate = useInvalidateTrip();
   const remove = useDeleteTrip();
+  const me = useMe();
+  const [offering, setOffering] = useState(false);
   useShortcuts({ e: () => trip.access.edit && navigate(paths.edit(trip.id)) });
 
   const onDelete = () => {
@@ -129,6 +133,7 @@ function TripDetail({ trip }: { trip: TripDetailOut }) {
                 Merge…
               </Link>
             )}
+            {trip.access.transfer && <Button onClick={() => setOffering(!offering)}>Offer…</Button>}
             {trip.access.delete && (
               <Button variant="danger" onClick={onDelete} disabled={remove.isPending}>
                 Delete
@@ -136,6 +141,15 @@ function TripDetail({ trip }: { trip: TripDetailOut }) {
             )}
           </div>
         </div>
+        {offering && (
+          <div className="mt-2">
+            <OfferForm
+              trips={[{ id: trip.id, label: trip.title }]}
+              frozen={me.role === "viewer"}
+              onClose={() => setOffering(false)}
+            />
+          </div>
+        )}
         <p className="text-sm text-slate-600">
           {formatDateRange(trip.start_date, trip.end_date)}
           {trip.purpose && ` · ${trip.purpose.name}`} · {label(VISIBILITY_LABELS, trip.visibility)}

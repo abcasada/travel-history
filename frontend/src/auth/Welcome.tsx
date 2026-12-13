@@ -1,6 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
-import { getGetMeQueryKey, type MeOut, useFinishOnboarding } from "../api/generated";
+import {
+  getGetMeQueryKey,
+  type MeOut,
+  useFinishOnboarding,
+  useListTransfers,
+} from "../api/generated";
+import { IncomingOffers } from "../transfers/TransfersPage";
 import { Centered } from "./AuthGate";
 
 /** The first-login welcome (auth.md §7.3), once, after the honesty notice: whether the account
@@ -18,6 +24,9 @@ export function Welcome({ me }: { me: MeOut }) {
       },
     });
   const editor = me.role !== "viewer";
+  // Trips or vehicles someone offered this account before its first sign-in (auth.md §7.3).
+  const transfers = useListTransfers();
+  const waiting = (transfers.data?.incoming ?? []).filter((o) => o.status === "pending");
   return (
     <Centered>
       <div className="max-w-lg space-y-4 text-left">
@@ -73,6 +82,12 @@ export function Welcome({ me }: { me: MeOut }) {
           </section>
         ) : (
           <p>You can look at the trips shared with you; Viewers don't add their own.</p>
+        )}
+        {waiting.length > 0 && transfers.data && (
+          <section aria-label="Offered to you" className="space-y-2">
+            <p>Someone offered you trips or vehicles they recorded for you:</p>
+            <IncomingOffers offers={waiting} canReceive={transfers.data.can_receive} />
+          </section>
         )}
         {finish.isError && <p className="text-sm text-red-700">Couldn't save. Try again.</p>}
         <button
