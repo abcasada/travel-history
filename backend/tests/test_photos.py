@@ -516,13 +516,49 @@ def test_sweep_deletes_unreferenced_files_and_reports_missing_ones(owner, bulk, 
     (bulk / "media" / gone.thumb_path).unlink()
     with rls_context(owner.user.pk):
         summary = sweep.sweep_owner(owner.user.pk)
-    assert summary == {"orphan_files_deleted": 1, "rows_missing_files": 1, "stalled_uploads": 0}
+    assert summary == {
+        "orphan_files_deleted": 1,
+        "rows_missing_files": 1,
+        "stalled_uploads": 0,
+        "trips_skipped": 0,
+    }
     assert not orphan.exists() and fresh.exists()
     assert (bulk / "media" / kept.display_path).exists()
     assert (bulk / "media" / kept.thumb_path).exists()
     assert (bulk / "media" / gone.display_path).exists()  # the row still references it
     assert Media.objects.filter(pk=gone.pk).exists()  # reported, not deleted
     assert f"photo {gone.pk} has a missing file" in caplog.text
+
+
+@pytest.mark.django_db(databases=["default", "ratelimit"])
+def test_sweep_leaves_a_trip_alone_while_a_merge_into_it_is_in_flight(owner, bulk, monkeypatch):
+    """Delta review M-2: a merge or join links photos into the survivor's folder (keeping their
+    old mtime) before it commits the rows that reference them. The sweep must not take those
+    files for orphans: while a merge holds the trip's lock, the sweep skips that trip."""
+    from django.db import connections
+
+    from travel.trips import merge
+
+    folder = store.trip_dir(owner.trip.pk)
+    folder.mkdir(parents=True, exist_ok=True)
+    adopted = folder / ("ab" * 16 + "-display.webp")
+    adopted.write_bytes(b"SYNTHETIC")
+    _age(adopted)
+    other = connections["ratelimit"]  # a second session, as the merging request would be
+    monkeypatch.setattr(merge, "connection", other)
+    with other.cursor() as cursor:
+        cursor.execute("BEGIN")
+        try:
+            merge._lock(owner.trip.pk)  # the merge's own lock, held until it commits
+            with rls_context(owner.user.pk):
+                summary = sweep.sweep_owner(owner.user.pk)
+        finally:
+            cursor.execute("ROLLBACK")
+    assert summary["orphan_files_deleted"] == 0 and summary["trips_skipped"] == 1
+    assert adopted.exists()
+    with rls_context(owner.user.pk):  # no merge any more: a real orphan goes
+        assert sweep.sweep_owner(owner.user.pk)["orphan_files_deleted"] == 1
+    assert not adopted.exists()
 
 
 def test_sweep_only_looks_at_the_users_own_trips(owner, bulk):

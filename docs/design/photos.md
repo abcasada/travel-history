@@ -42,7 +42,9 @@ like "PLAN.md §N" still resolve; the section map in PLAN.md says which file hol
   are written before the row exists, so no row points at a missing file). Deleting a photo
   deletes its files and deleting a trip its folder, once the transaction commits. The nightly
   `photo_sweep` job (per trip owner) deletes unreferenced files over an hour old, reports rows
-  with missing files (never deletes them), and fails stalled uploads.
+  with missing files (never deletes them), and fails stalled uploads. It skips a trip that a
+  merge or join holds (its `trips_merge:<id>` lock): the merge links photos into the survivor's
+  folder, with their old mtime, before it commits their rows (delta review M-2, D-400).
 - **Serving:** `GET /media/{id}/thumb` and `/display` through Django, to anyone who can see the
   trip, `Cache-Control: private, max-age=3600`, `nosniff`, the app's CSP and frame denial. No
   static path; nothing public until T37 (the public renderer will copy chosen photos into its
