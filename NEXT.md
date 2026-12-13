@@ -17,7 +17,8 @@ Handoff note for the next session or subagent. Keep it short; overwrite, don't a
 - Delta review done: docs/review/2026-12-13-delta.md (no blockers; fixes in 42b now, 42c after 44b; still to run before 40e: `./dev test` on the deploy commit, golive-smoke, full-history gitleaks).
 - Merged: 42b (D-400; review fixes D-2, M-1, M-2, M-3, M-4 runbook, M-5, M-10; vehicles 0004 applied in dev).
 - Merged: 44b (D-390; companion tokens get a `trips_read` scope: the Android share screen lists trips to pick; existing paired phones keep photos-only until re-paired; accounts 0009, trips 0016 applied in dev).
-- In flight: 42c [H] lane 1 (review fixes part 2); lane 2 idle (38, 44c share 42c's areas) (companion `trips_read` scope + session endpoint, Android picker).
+- Merged: 42c (D-410; review fixes D-1, M-4 second half (`deactivate_account --revoke-devices`), M-6, M-7, M-8, M-9; upload tokens can no longer read trip rows; core 0004/0005, trips 0017 applied in dev). Delta review: everything fixed but F-4/F-5 (40c-2/40e).
+- In flight: 38 [X] lane 1 (public sharing core), 44c [H] lane 2 (Timeline uploads from the phone). (companion `trips_read` scope + session endpoint, Android picker).
 - Next: 44c, 38, push for transfer offers (small). D-301: [S]/[M] items run on Sonnet.
 - Adam's to-do page: https://claude.ai/artifact/4N9BpVQnBHexNz9Cojniw5 (read its answers only when he asks).
 

@@ -227,7 +227,7 @@ Tiers (D-301, 2026-12-12): [S] Sonnet medium (builder-medium), [M] Sonnet high (
 37. **[H] The rest of T33.**
     - Footprint: `accounts` (push subscriptions, invites), fe:platform (notifications), fe:pwa (push in the service worker). Flags: api, migrations (?).
     - Status: done (2026-12-13; D-370; accounts 0008 applied in dev; production sends email only until Adam adds a VAPID key)
-38. **[X] T37 core:** the public snapshot builder, privacy-zone clipping, consent, and leak tests.
+38. **[X] T37 core:** the public snapshot builder, privacy-zone clipping, consent, and leak tests. In progress 2026-12-13, lane 1.
     - Footprint: `public`, `core.policy` (`travel_public`), `core.web` (public routes), `config` (URLs), `history` and `trips` (snapshot sources, read only). Flags: migrations, api (?).
     - Status: todo
 39. **[H] The rest of T37.**
@@ -403,7 +403,7 @@ P1. **[H] Parallel readiness (Adam, 2026-11-23; D-98).** Runs alone, in the main
     - Status: done (2026-12-13; D-400; vehicles 0004 applied in dev)
 42c. **[H] Delta-review fixes, part 2** (after 44b, which shares `trips` and `core.policy`): D-1 (nightly map matching after a transfer publishes the new owner's raw history), M-6 (unused `transfer` RLS context exempts guard triggers), M-7 (map matching's Valhalla URL and proxies), M-8 (41a's F-13 wider), M-9 (purpose visibility ignores the candidate rule).
     - Footprint: `trips` (map matching, guards), `routing` (?), `core.policy`, `accounts` (F-13 answers) (?). Flags: migrations (?).
-    - Status: in progress (2026-12-13, lane 1, Opus high)
+    - Status: done (2026-12-13; D-410; core 0004, core 0005, trips 0017 applied in dev)
 43a. **[M] Small fixes (frontend and tooling), beside 42a** (added 2026-11-24 from the NEXT.md fix list).
    - `./dev lane rm` deletes a merged branch even after the orchestrator rebased it (is-ancestor-of-main check instead of `git branch -d`), and removes the remote branch; lane builders get lane-specific scratch/log names.
    - The mobile list's search box keeps its text locally (21a's header-search fix), so fast typing doesn't drop letters.
@@ -460,7 +460,7 @@ P1. **[H] Parallel readiness (Adam, 2026-11-23; D-98).** Runs alone, in the main
       - Status: done (2026-12-13; D-390; accounts 0009, trips 0016 applied in dev)
     - **44c [H] Companion `imports` scope (NEXT-44 B3, added 2026-12-12):** Timeline uploads from the phone; RLS openings for the import tables in a new migration.
       - Footprint: `accounts` (tokens), `history` (imports). Flags: api, migrations.
-      - Status: todo
+      - Status: in progress (2026-12-13, lane 2, Opus high)
 45. **[M] The rest of T39.**
     - Footprint: `android`. Flags: none.
     - Status: done (2026-12-13; D-350; share target, uploader, upload list; real-device check is Adam's, docs/android.md)
@@ -675,3 +675,4 @@ Nature: mech = mechanical, mod = moderate, hard. Size is S/M/L/XL with approxima
 - 2026-12-13: delta security review done (docs/review/2026-12-13-delta.md, read-only at 4d7cf9c): no blockers, 2 new fix soon (D-1 map matching after transfer, D-2 flight re-import flags), F-4/F-5 carried (due in 40c-2 / 40e), 10 minor. Added 42b (now, lane 1) and 42c (after 44b).
 - 2026-12-13: item 42b verified and merged (D-400; `./dev test-quick` 4808 + 499 in the main checkout, lint clean; e2e and the import-from-dev scratch test green in the lane). vehicles 0004 applied in dev. 44b was sent back: in the main checkout `test_coverage_api` trip comparison failed (Alice saw Google points: leaked test data), as in the builder's own run; 42b's run on main without 44b passed it. Rework rule (D-301): the next companion/token item stays at Opus high; no step down. Lane 1 waits for 44b (42c, 38 and 44c all share its areas).
 - 2026-12-13: item 44b verified and merged after one send-back (D-390; `./dev test-quick` 4838 + 500 in the main checkout, lint clean, `./dev android test` green). Root cause of the failure: `tests/permissions/conftest.py` `build_family` dated points by a run-wide counter, so more families pushed Alice's point out of her segment; now a fixed time. accounts 0009 and trips 0016 applied in dev. Delta review step 25. 42c [H] to lane 1 (adds M-4's second half and the token context's `trips_trip` read width); lane 2 idle during it: 38 and 44c share its areas and the rest is optional.
+- 2026-12-13: item 42c verified and merged (D-410; `./dev test-quick` 4897 + 501 in the main checkout, lint clean; e2e green in the lane). core 0004, core 0005, trips 0017 applied in dev; production's `VALHALLA_URL` is the compose service (passes 42c's new check). All delta-review findings fixed except F-4/F-5 (due in 40c-2/40e). Milestone: full suite on main. 38 [X] to lane 1 and 44c [H] to lane 2 (38 reads `history` only; 44c changes it).
