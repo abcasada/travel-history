@@ -47,6 +47,65 @@ the phone itself works too. The app shows the server's name and asks before it s
 The token is sealed with a key in the phone's Keystore; **Unpair** deletes both.
 [companion-upload.md](companion-upload.md) has the server side.
 
+## Share photos to a trip
+
+With the phone paired, open a photo (or select several) in the gallery or any app, choose
+**Share**, then **Travel**. The app copies the photos into its own private storage at once, so
+you can leave the gallery. Then:
+
+1. Type the trip's number, or paste the trip page's address from the browser. The number is the
+   one at the end of the address (`.../app/trips/12`); the last one you used is filled in.
+   There is no trip list yet (it needs the server's `trips_read` scope, a separate item), so the
+   app calls the trip "trip 12".
+2. Tap **Add to the trip**. The first time, Android asks whether Travel may send notifications;
+   the photos upload either way.
+
+The photos go in the background: you can close the app. The paired screen lists each one (waiting,
+sending, added, or why it failed) with **Retry** and **Remove**. When a batch is finished
+there is one notification per trip ("3 photos added to trip 12"); tapping it opens the trip in
+the browser. If the server stops accepting this phone (the token was revoked on Upload devices),
+uploads pause with a notification; pair again and the waiting photos start over.
+
+How it runs: Android 14 and later uses a user-initiated data transfer job (its notification shows
+progress, and you can stop it from the phone's task manager); Android 8 to 13 uses expedited background work with a
+foreground notification. Waits after a poor connection or a rate limit are scheduled for when the
+phone has a connection again. A failed photo keeps its copy on the phone until you remove it.
+
+## Check it on a real phone (Adam's step)
+
+The JVM tests cover the logic; these steps cover what only a phone can show. Use the debug
+build against the dev stack over the LAN or VPN (`http://<lan-host>:8780`), or the release build
+over HTTPS after go-live. Write down anything that differs.
+
+1. **Install and pair.** Install the debug APK. On the web app, open Upload devices, add the phone,
+   scan the code (or paste the link). The app should say it was paired and "The server accepts this
+   phone".
+2. **One photo.** In the gallery, share one photo to Travel, type a trip number from the web app,
+   tap Add. The notification shows progress; the list shows Added; within a minute the photo is
+   on the trip's page (`/app/trips/<id>`), without its location. The result notification opens
+   that page.
+3. **Several photos, screen off.** Share five photos, add them, turn the screen off for a couple of
+   minutes. They should all arrive.
+4. **No connection.** Share a photo with the phone in aeroplane mode. It should wait ("will try again
+   soon"); turn aeroplane mode off and it should go on by itself.
+5. **A wrong trip.** Add a photo to a trip number that doesn't exist: the row should say the trip
+   wasn't found, with Retry and Remove. Remove it.
+6. **Revoke.** On Upload devices, revoke the phone while a photo is waiting (aeroplane mode on),
+   then turn the connection back on. Uploads should pause with a "pair again" notification. Pair
+   again with a new link: the waiting photo should go through.
+7. **Notification permission.** On Android 13 or later, the first Add asks for it. Say no once:
+   uploads still run, only the notifications are missing.
+8. **Stop it.** On Android 14 or later, during a big upload open the phone's task manager (the
+   active apps list in the notification shade) and stop Travel; the upload should stop and pick up
+   where it left off when you open the app again (the server keeps a partial upload for a day).
+
+## Building from an empty cache
+
+`./dev android build` and `./dev android test` work from an empty Gradle cache (the proof run for
+dependency checksums, and the measured figures in [resource-budget.md](design/resource-budget.md)
+§21.11): `ANDROID_CACHE_DIR=$PWD/var/android-empty ./dev android build`. The directory must be on
+disk, not tmpfs.
+
 ## Release signing (Adam's step)
 
 A release APK must be signed with a key that only Adam holds: every update has to be signed

@@ -110,8 +110,8 @@ Status markers: ✅ done · 🔄 in progress · ⏳ not started · ⛔ blocked o
 | Step | What |
 |---|---|
 | 9.1 Architecture and skeleton ✅ 2026-12-12 (item 44, D-310) | `android/`: `:core` (pairing links, Keystore-sealed pairing record, upload API client, resumable chunked uploader, queue and runner, QR decoding; JVM tests against a fake server) and `:app` (Compose pairing screen: QR scan, paste or opened link, confirm dialog, connection check, unpair). `./dev android build|test|release` in a pinned JDK + SDK container (2560 MiB cap; cold debug build 246 s, 1,992 MiB peak). Patterns in [android-patterns.md](android-patterns.md), build and signing in [docs/android.md](../android.md) |
-| 9.2 Uploads and share target (item 45) | UIDT job (API 34+) / WorkManager (26–33) running the queue, share target for photos with a private outbox copy, result notifications, upload list |
-| 9.3 Trip picker and Timeline uploads | Backend: `trips_read` and `imports` token scopes, a minimal trip list and a "who am I" endpoint (D-310 (7)); then the picker and Timeline sharing in the app |
+| 9.2 Uploads and share target ✅ 2026-12-12 (item 45, D-350) | The app uploads: a queue kept in one atomically written file with private outbox copies, run by a user-initiated data transfer job (Android 14+) or expedited WorkManager work with a `dataSync` foreground service (8-13), waits as delayed work; "Share to Travel" for images (up to 30 a share, copied at once) with the trip as a typed number or pasted trip page address until `trips_read`; progress in the job notification, one result per trip, a "pair again" notice; an upload list with Retry, Remove, Clear; adaptive icon. About 100 JVM tests in `:core` plus view-model tests in `:app`. The real-device check is Adam's ([docs/android.md](../android.md)) |
+| 9.3 Trip picker and Timeline uploads | Backend: `trips_read` and `imports` token scopes, a minimal trip list and a "who am I" endpoint (D-310 (7)); then the list replaces the typed trip number in the app, and Timeline sharing joins the share target |
 
 ### Phase 10 — Later ⏳
 
