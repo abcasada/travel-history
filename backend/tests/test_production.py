@@ -517,11 +517,17 @@ def test_login_and_callback_have_separate_budgets(idp):
 # --- The landing page -----------------------------------------------------------------------
 
 
-def test_the_landing_page_offers_only_sign_in(client):
+@pytest.mark.parametrize("request_access", [False, True])
+def test_the_landing_page_offers_sign_in_and_request_access_only_while_on(
+    client, settings, request_access
+):
+    """Production's default is off (item 36): only Sign in, as before go-live."""
+    settings.TRAVEL_REQUEST_ACCESS = request_access
     response = client.get("/")
     assert response.status_code == 200
     html = response.content.decode()
-    assert re.findall(r'href="([^"]*)"', html) == ["/auth/login"]
+    expected = ["/request-access", "/auth/login"] if request_access else ["/auth/login"]
+    assert re.findall(r'href="([^"]*)"', html) == expected
     assert "<form" not in html
     assert ">Sign in<" in html
     assert 'name="robots" content="noindex, nofollow"' in html

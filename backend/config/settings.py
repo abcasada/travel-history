@@ -259,18 +259,24 @@ TRAVEL_PUBLIC_BASE_URL = env.str("TRAVEL_PUBLIC_BASE_URL", "").rstrip("/")
 # --- Email (auth.md §7.4): generic SMTP shared with Authentik; Mailpit in development -------
 SMTP_HOST = env.str("SMTP_HOST", "")
 # Without a host nothing is sent (the dummy backend); production refuses that while request
-# access is on.
-EMAIL_BACKEND = (
-    "django.core.mail.backends.smtp.EmailBackend"
-    if SMTP_HOST
-    else "django.core.mail.backends.dummy.EmailBackend"
-)
-EMAIL_HOST = SMTP_HOST
-EMAIL_PORT = env.int("SMTP_PORT", 587)
-EMAIL_HOST_USER = env.str("SMTP_USER", "")
-EMAIL_HOST_PASSWORD = env.str("SMTP_PASSWORD", "")
-EMAIL_USE_TLS = env.bool("SMTP_USE_TLS", True)
-EMAIL_TIMEOUT = env.int("SMTP_TIMEOUT", 15)
+# access is on. Tests swap every mailer for the in-memory one.
+MAILERS = {
+    "default": (
+        {
+            "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+            "OPTIONS": {
+                "host": SMTP_HOST,
+                "port": env.int("SMTP_PORT", 587),
+                "username": env.str("SMTP_USER", ""),
+                "password": env.str("SMTP_PASSWORD", ""),
+                "use_tls": env.bool("SMTP_USE_TLS", True),
+                "timeout": env.int("SMTP_TIMEOUT", 15),
+            },
+        }
+        if SMTP_HOST
+        else {"BACKEND": "django.core.mail.backends.dummy.EmailBackend"}
+    )
+}
 DEFAULT_FROM_EMAIL = env.str("SMTP_FROM", "noreply@adamcasada.com")
 SERVER_EMAIL = DEFAULT_FROM_EMAIL
 

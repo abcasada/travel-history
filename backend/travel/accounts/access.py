@@ -18,7 +18,7 @@ import logging
 from dataclasses import dataclass
 
 from django.conf import settings
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
 
@@ -64,20 +64,36 @@ def submit(submission: Submission, *, client_ip: str) -> int:
             .values_list("created_by_id", flat=True)
             .first()
         )
-        request = AccessRequest.objects.create(
-            name=submission.name,
-            email=email,
-            relationship=submission.relationship,
-            note=submission.note,
-            ip_hash=ip_digest(client_ip),
-            turnstile_ok=True,
-        )
+        request_id = _insert_pending(submission, email, ip_digest(client_ip))
     finally:
         set_context(None)
     # In the same transaction: no job for a request that wasn't stored.
-    process_access_request.defer(request_id=request.pk, allowlisted_by=allowlisted_by)
-    log.info("access request %s received", request.pk)
-    return request.pk
+    process_access_request.defer(request_id=request_id, allowlisted_by=allowlisted_by)
+    log.info("access request %s received", request_id)
+    return request_id
+
+
+def _insert_pending(submission: Submission, email: str, ip_hash: str) -> int:
+    """A plain INSERT: the ORM's INSERT ... RETURNING would need a SELECT policy that passes
+    for the new row, and the form context may read no request (its `form_returning` policy
+    can't vouch for a row before it is stored). The id comes from the column's sequence."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT nextval(pg_get_serial_sequence('accounts_accessrequest', 'id'))")
+        (request_id,) = cursor.fetchone()
+        cursor.execute(
+            "INSERT INTO accounts_accessrequest (id, name, email, relationship, note, status, "
+            "ip_hash, turnstile_ok, decision_source, provisioner, idp_user_id, created_at) "
+            "VALUES (%s, %s, %s, %s, %s, 'pending', %s, true, '', '', '', now())",
+            [
+                request_id,
+                submission.name,
+                email,
+                submission.relationship,
+                submission.note,
+                ip_hash,
+            ],
+        )
+    return request_id
 
 
 def _provision_request(request: AccessRequest) -> ProvisionRequest:
