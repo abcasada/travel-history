@@ -226,7 +226,7 @@ Tiers (D-301, 2026-12-12): [S] Sonnet medium (builder-medium), [M] Sonnet high (
     - Status: done (2026-12-13; D-330; off in production until Adam turns it on; accounts 0007 applied in dev)
 37. **[H] The rest of T33.**
     - Footprint: `accounts` (push subscriptions, invites), fe:platform (notifications), fe:pwa (push in the service worker). Flags: api, migrations (?).
-    - Status: in progress (2026-12-13, lane 2, Opus high)
+    - Status: done (2026-12-13; D-370; accounts 0008 applied in dev; production sends email only until Adam adds a VAPID key)
 38. **[X] T37 core:** the public snapshot builder, privacy-zone clipping, consent, and leak tests.
     - Footprint: `public`, `core.policy` (`travel_public`), `core.web` (public routes), `config` (URLs), `history` and `trips` (snapshot sources, read only). Flags: migrations, api (?).
     - Status: todo
@@ -451,7 +451,7 @@ P1. **[H] Parallel readiness (Adam, 2026-11-23; D-98).** Runs alone, in the main
     - Status: done (2026-12-12; D-310; `./dev android build|test`, debug APK from an empty cache; release key is Adam's step)
     - **44b [H] Companion token scopes (NEXT-44 B1 + B2, added 2026-12-12):** `trips_read` scope with `GET /api/v1/companion/trips` (id, title, dates; trips the account may add photos to; capped) and `GET /api/v1/companion/session`; API + RLS tests, §6.3 matrix, companion-upload.md. Before 45's trip picker.
       - Footprint: `accounts` (tokens), `trips` (companion list, read only), `core.policy` (?), docs. Flags: api, migrations.
-      - Status: todo
+      - Status: in progress (2026-12-13, lane 2, Opus high)
     - **44c [H] Companion `imports` scope (NEXT-44 B3, added 2026-12-12):** Timeline uploads from the phone; RLS openings for the import tables in a new migration.
       - Footprint: `accounts` (tokens), `history` (imports). Flags: api, migrations.
       - Status: todo
@@ -664,3 +664,4 @@ Nature: mech = mechanical, mod = moderate, hard. Size is S/M/L/XL with approxima
 - 2026-12-13: item 43h verified and merged (D-340; `./dev test-quick` 4430 + 467 in the main checkout, lint clean; e2e green in the lane, leftovers counted equal before and after). First Sonnet-high item: merged clean on first verification. 35 [H] to lane 1.
 - 2026-12-13: item 45 verified and merged (D-350; `./dev android test` green in the main checkout with dependency verification on, 114 tests; lint clean; android-only, so no quick suite). Second Sonnet-high item merged clean on first verification. 37 [H] to lane 2 (44b waits: it shares `trips` and `core.policy` with 35).
 - 2026-12-13: item 35 verified and merged (D-360; `./dev test-quick` 4567 + 475 in the main checkout, lint clean; e2e green in the lane). trips 0015 applied in dev. Amends D-240: handing a vehicle to a person with an account now goes through an offer. Delta review step 23. 44b can't pair with 37 (both `accounts`), so 46a-1 [M, Sonnet high] to lane 1, narrowed to the two most common flight apps.
+- 2026-12-13: item 37 verified and merged (D-370; `./dev test-quick` 4774 + 486 in the main checkout, lint clean; e2e green in the lane; the builder saw `TripEditPage.test.tsx` fail once under load, green on reruns and here: watch it). accounts 0008 applied in dev; OpenAPI regenerated after the rebase onto 35 (no diff). pywebpush/py-vapid are MPL-2.0, used unmodified. Delta review step 24. 44b [H] to lane 2.
