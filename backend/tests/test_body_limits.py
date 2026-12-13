@@ -96,6 +96,10 @@ def test_small_bodies_are_unaffected():
         ("POST", "/api/v1/trips", "default"),
         ("POST", "/", "default"),
         ("POST", "/auth/logout", "default"),
+        ("POST", "/request-access", "form"),
+        # The invite link's form is the same form (delta review M-5).
+        ("POST", "/invite/inv_c3ludGhldGljLWludml0ZS10b2tlbg", "form"),
+        ("POST", "/invite/x/y", "default"),
     ],
 )
 def test_each_endpoint_has_its_limit(settings, rf, method, path, limit):
@@ -103,8 +107,17 @@ def test_each_endpoint_has_its_limit(settings, rf, method, path, limit):
         "chunk": settings.TRAVEL_UPLOAD_CHUNK_BYTES,
         "tracker": settings.TRACKER_MAX_BODY_BYTES,
         "default": settings.DATA_UPLOAD_MAX_MEMORY_SIZE,
+        "form": settings.REQUEST_ACCESS_MAX_BODY_BYTES,
     }[limit]
     assert bodylimit.body_limit(rf.generic(method, path)) == expected
+
+
+def test_the_invite_route_matches_the_form_limit_pattern():
+    from django.urls import resolve
+
+    path = "/invite/inv_c3ludGhldGljLWludml0ZS10b2tlbg"
+    assert bodylimit.REQUEST_FORM_PATH.fullmatch(path)
+    assert resolve(path).url_name == "invite"
 
 
 def test_the_chunk_route_matches_the_limit_pattern():

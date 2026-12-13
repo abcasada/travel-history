@@ -10,7 +10,8 @@ body and answers 413 when the declared `Content-Length` is above the endpoint's 
   (`TRAVEL_UPLOAD_CHUNK_BYTES`, 32 MiB), read by `uploads.receive_chunk` with its own length and
   checksum checks;
 - the two tracker endpoints: `TRACKER_MAX_BODY_BYTES` (5 MiB), as the tracker views check;
-- the public request-access form: `REQUEST_ACCESS_MAX_BODY_BYTES` (16 KiB; item 36);
+- the public request-access form, also behind a personal invite link (`/invite/<token>`, item
+  37; delta review M-5): `REQUEST_ACCESS_MAX_BODY_BYTES` (16 KiB; item 36);
 - everything else: `DATA_UPLOAD_MAX_MEMORY_SIZE` (2.5 MiB; the largest JSON body, a drawn
   route of 10,000 points, stays well under 1 MiB).
 
@@ -31,8 +32,9 @@ from travel.core.exposure import INGEST_PATH
 # config/urls.py mounts the API at /api/v1/; travel.history.api's putChunk route and
 # travel.media.api's putPhotoChunk route.
 UPLOAD_CHUNK_PATH = re.compile(r"/api/v1/(?:photos/)?uploads/[^/]+/chunks/[^/]+")
-# The public request-access form (config/urls.py): a few short fields, anonymous (item 36).
-REQUEST_ACCESS_PATH = "/request-access"
+# The public request-access form (config/urls.py): a few short fields, anonymous (item 36),
+# at its own path and behind an invite link (item 37).
+REQUEST_FORM_PATH = re.compile(r"/request-access|/invite/[^/]+")
 
 
 def body_limit(request: HttpRequest) -> int:
@@ -42,7 +44,7 @@ def body_limit(request: HttpRequest) -> int:
         return settings.TRAVEL_UPLOAD_CHUNK_BYTES
     if INGEST_PATH.fullmatch(path):
         return settings.TRACKER_MAX_BODY_BYTES
-    if path == REQUEST_ACCESS_PATH:
+    if REQUEST_FORM_PATH.fullmatch(path):
         return settings.REQUEST_ACCESS_MAX_BODY_BYTES
     return settings.DATA_UPLOAD_MAX_MEMORY_SIZE
 
