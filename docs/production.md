@@ -226,7 +226,10 @@ keep running. Production's database is untouched until step 7.
    legs, stops, persons, routes, device tokens, tracker points) and the reference tables. Removed:
    every other account with every row that refers to it; the kept account's batches whose raw
    file starts with the `SYNTHETIC` fixture marker, with everything they imported; its e2e
-   leftovers (trips, places and device tokens named `E2E …`); and the contents of the sessions,
+   leftovers (trips, places and device tokens named `E2E …`); what was made in development and
+   never belongs in production (companion upload tokens with their upload sessions, push
+   subscriptions, invites not yet used, allowlist entries and access requests: delta review M-3;
+   the report lists the allowlisted addresses, to add the real ones again); and the contents of the sessions,
    the job queue, the rate-limit counters and the routing cache. Pruning follows PostgreSQL's
    foreign keys, not Django's `on_delete` (most user references are DO_NOTHING): a NOT NULL
    reference to a removed row removes its row, a nullable one is set to NULL (and reported),
@@ -236,7 +239,8 @@ keep running. Production's database is untouched until step 7.
    account, each of its batches' points (batch 33: 193,009), the policy count and the `app`
    function count must be identical, and only one account may remain. Any difference stops the
    copy with production unchanged. The rows the pruning removes from the kept account on purpose
-   (its SYNTHETIC batches, as the pruning reported them, and rows named `E2E …`) are left out on
+   (its SYNTHETIC batches, as the pruning reported them, rows named `E2E …`, and the rows made in
+   development above) are left out on
    both sides; anything else they cascade to (legs of an `E2E` trip, say) shows up as a
    difference and stops the copy.
 5. **Raw files** the remaining rows reference are copied from dev's `raw/` into production's
