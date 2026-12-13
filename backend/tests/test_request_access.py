@@ -231,16 +231,19 @@ def test_the_form_needs_its_csrf_token():
     assert len(stored()) == 1
 
 
-def test_every_post_takes_the_minimum_time(client, settings, monkeypatch):
+def test_every_thanks_takes_the_minimum_time(client, settings, monkeypatch):
     settings.REQUEST_ACCESS_MIN_SECONDS = 0.25
+    settings.REQUEST_ACCESS_POSTS_PER_IP = 2
     slept = []
     monkeypatch.setattr("travel.accounts.access_views.time.sleep", slept.append)
     post(client, website="bot")
     post(client)
     assert len(slept) == 2
     assert all(0.2 < seconds <= 0.25 for seconds in slept)
+    # Refusals that depend only on the visitor aren't held (a flood mustn't tie up workers).
+    assert post(client).status_code == 429
     client.get("/request-access")
-    assert len(slept) == 2  # the page itself isn't held
+    assert len(slept) == 2
 
 
 def test_nothing_from_the_request_reaches_the_logs(client, caplog):

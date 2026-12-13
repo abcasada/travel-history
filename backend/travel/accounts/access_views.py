@@ -11,7 +11,6 @@ a field to fix, the robot check failing, or too many posts from one address (429
 from __future__ import annotations
 
 import time
-from functools import wraps
 
 from django import forms
 from django.conf import settings
@@ -56,25 +55,6 @@ def _email_rate() -> ratelimit.Rate:
     return ratelimit.Rate(limit=settings.REQUEST_ACCESS_PER_EMAIL, period=86_400)
 
 
-def at_least(seconds_setting: str):
-    """Answer no sooner than the setting's number of seconds after the request arrived."""
-
-    def decorator(view):
-        @wraps(view)
-        def wrapper(request: HttpRequest, *args, **kwargs):
-            started = time.monotonic()
-            response = view(request, *args, **kwargs)
-            if request.method == "POST":
-                remaining = getattr(settings, seconds_setting) - (time.monotonic() - started)
-                if remaining > 0:
-                    time.sleep(remaining)
-            return response
-
-        return wrapper
-
-    return decorator
-
-
 def _form_page(request: HttpRequest, form: RequestAccessForm, *, error: str = "", status=200):
     return render(
         request,
@@ -89,14 +69,21 @@ def _form_page(request: HttpRequest, form: RequestAccessForm, *, error: str = ""
     )
 
 
-def _thanks(request: HttpRequest) -> HttpResponse:
-    return render(request, "request_access_thanks.html")
+def _thanks(request: HttpRequest, started: float) -> HttpResponse:
+    """The one answer to every accepted post, no sooner than `REQUEST_ACCESS_MIN_SECONDS` after
+    the post arrived. Only this answer is held: the others depend on nothing but the visitor's
+    own input or network, and holding a refusal would let a flood tie up workers."""
+    response = render(request, "request_access_thanks.html")
+    remaining = settings.REQUEST_ACCESS_MIN_SECONDS - (time.monotonic() - started)
+    if remaining > 0:
+        time.sleep(remaining)
+    return response
 
 
 @csp_override(TURNSTILE_CSP)
 @require_http_methods(["GET", "POST"])
-@at_least("REQUEST_ACCESS_MIN_SECONDS")
 def request_access_view(request: HttpRequest) -> HttpResponse:
+    started = time.monotonic()
     if not settings.TRAVEL_REQUEST_ACCESS:
         raise Http404
     if request.method == "GET":
@@ -113,7 +100,7 @@ def request_access_view(request: HttpRequest) -> HttpResponse:
         return response
     form = RequestAccessForm(request.POST)
     if request.POST.get(HONEYPOT_FIELD):
-        return _thanks(request)  # a bot: same answer, nothing stored or checked
+        return _thanks(request, started)  # a bot: same answer, nothing stored or checked
     if not form.is_valid():
         return _form_page(request, form, status=400)
     if not turnstile.verify(request.POST.get(turnstile.RESPONSE_FIELD)):
@@ -135,4 +122,4 @@ def request_access_view(request: HttpRequest) -> HttpResponse:
             ),
             client_ip=client_ip,
         )
-    return _thanks(request)
+    return _thanks(request, started)
