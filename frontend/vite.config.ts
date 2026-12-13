@@ -51,6 +51,9 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/api\//, /^\/auth\//],
         runtimeCaching: [],
         cleanupOutdatedCaches: true,
+        // Web Push (item 37): the push and notification-click handlers, public/push-sw.js
+        // (served as /app/push-sw.js, outside the login wall like sw.js). No caching in it.
+        importScripts: ["push-sw.js"],
       },
     }),
   ],

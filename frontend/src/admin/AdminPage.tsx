@@ -7,13 +7,20 @@ import {
   type AdminAccountOut,
   getListAdminAccountsQueryKey,
   getListAllowlistQueryKey,
+  getListInvitesQueryKey,
+  type InviteCreatedOut,
+  type InviteOut,
   useAddAllowlistEntry,
+  useCreateInvite,
+  useGetAdminSession,
   useLinkAccountPerson,
   useListAccessRequests,
   useListAdminAccounts,
   useListAllowlist,
+  useListInvites,
   useListPersons,
   useRemoveAllowlistEntry,
+  useRevokeInvite,
 } from "../api/generated";
 import { useMe } from "../auth/AuthGate";
 import { useUnsavedInput } from "../auth/unsaved";
@@ -37,8 +44,8 @@ function when(value: string) {
   return new Date(value).toLocaleString();
 }
 
-/** `/admin` (the Admin only): requests to join, the allowlist, and new accounts to link to the
- * person already on their trips (auth.md §7.3). */
+/** `/admin` (the Admin only): requests to join, the allowlist, personal invite links, and new
+ * accounts to link to the person already on their trips (auth.md §7.3). */
 export function AdminPage() {
   const me = useMe();
   if (me.role !== "admin") {
@@ -49,6 +56,7 @@ export function AdminPage() {
       <h2 className="text-lg font-semibold">Access requests</h2>
       <Requests />
       <Allowlist />
+      <Invites />
       <Accounts />
     </div>
   );
@@ -181,6 +189,231 @@ function AllowlistForm({ onAdded }: { onAdded: () => void }) {
         <MutationError error={add.error} what="the address" />
       )}
     </form>
+  );
+}
+
+export const INVITE_STATUS_LABELS: Record<string, string> = {
+  open: "Not used yet",
+  used: "Used",
+  expired: "Expired",
+};
+
+const INVITE_DAYS = [7, 14, 30, 60];
+
+function Invites() {
+  const invites = useListInvites();
+  const session = useGetAdminSession();
+  const queryClient = useQueryClient();
+  const refresh = () => queryClient.invalidateQueries({ queryKey: getListInvitesQueryKey() });
+  const revoke = useRevokeInvite({ mutation: { onSuccess: refresh } });
+  const [created, setCreated] = useState<InviteCreatedOut | null>(null);
+  return (
+    <Section title="Invite links">
+      <p className="mb-2 text-sm text-slate-600">
+        A personal link (or QR code) opens the request form already filled in. Sending it approves
+        the request without asking you, once; the link stops working after that or when it expires.
+      </p>
+      {session.data?.request_access === false && (
+        <p className="mb-2 rounded border border-amber-300 bg-amber-50 p-2 text-sm" role="note">
+          Request access is off on this server, so invite links answer "not found" until it is
+          turned on (docs/go-live.md).
+        </p>
+      )}
+      <QueryState query={invites} what="the invites">
+        {(rows) => (
+          <ul className="mb-2 divide-y rounded border">
+            {rows.length === 0 && <li className="p-2 text-sm text-slate-600">None yet.</li>}
+            {rows.map((invite) => (
+              <InviteRow
+                key={invite.id}
+                invite={invite}
+                busy={revoke.isPending}
+                onRevoke={() => revoke.mutate({ inviteId: invite.id })}
+              />
+            ))}
+          </ul>
+        )}
+      </QueryState>
+      {revoke.isError && <MutationError error={revoke.error} what="the invite" />}
+      {created ? (
+        <NewInvite created={created} onDone={() => setCreated(null)} />
+      ) : (
+        <InviteForm
+          onCreated={(value) => {
+            setCreated(value);
+            void refresh();
+          }}
+        />
+      )}
+    </Section>
+  );
+}
+
+function InviteRow({
+  invite,
+  busy,
+  onRevoke,
+}: {
+  invite: InviteOut;
+  busy: boolean;
+  onRevoke: () => void;
+}) {
+  return (
+    <li className="flex items-center justify-between gap-2 p-2 text-sm">
+      <span>
+        <span className="font-medium">{invite.name}</span>
+        {invite.email && <span className="text-slate-600"> · {invite.email}</span>}{" "}
+        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">
+          {INVITE_STATUS_LABELS[invite.status] ?? invite.status}
+        </span>{" "}
+        <span className="text-slate-600">
+          {invite.status === "used" && invite.used_at
+            ? `used ${when(invite.used_at)}`
+            : `until ${when(invite.expires_at)}`}
+        </span>
+        {invite.request_id !== null && (
+          <>
+            {" "}
+            <Link to={adminPaths.request(invite.request_id)} className="text-blue-800">
+              the request
+            </Link>
+          </>
+        )}
+      </span>
+      {invite.status !== "used" && (
+        <Button
+          variant="link"
+          aria-label={`Revoke the invite for ${invite.name}`}
+          disabled={busy}
+          onClick={onRevoke}
+        >
+          {invite.status === "open" ? "Revoke" : "Remove"}
+        </Button>
+      )}
+    </li>
+  );
+}
+
+function InviteForm({ onCreated }: { onCreated: (created: InviteCreatedOut) => void }) {
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [relationship, setRelationship] = useState("");
+  const [days, setDays] = useState("14");
+  const signIn = useFreshSignIn();
+  useUnsavedInput(name.trim() !== "" || email.trim() !== "");
+  const create = useCreateInvite({
+    mutation: {
+      onSuccess: (value) => {
+        setName("");
+        setEmail("");
+        setRelationship("");
+        onCreated(value);
+      },
+      onError: (error) => {
+        if (isReauthError(error)) signIn.refresh();
+      },
+    },
+  });
+  if (!signIn.loading && !signIn.fresh) return <ReauthNotice action="make an invite link" />;
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    create.mutate({
+      data: {
+        name: name.trim(),
+        email: email.trim() || null,
+        relationship: relationship.trim(),
+        days: Number(days),
+      },
+    });
+  };
+  const errors = fieldErrors(create.error);
+  return (
+    <form onSubmit={submit} aria-label="New invite link" className="space-y-2">
+      <div className="flex flex-wrap gap-2">
+        <input
+          className={`${inputClass} max-w-xs`}
+          aria-label="Their name"
+          placeholder="Their name"
+          value={name}
+          required
+          maxLength={150}
+          onChange={(e) => setName(e.target.value)}
+        />
+        <input
+          className={`${inputClass} max-w-xs`}
+          type="email"
+          aria-label="Their email (optional)"
+          placeholder="Email (optional; fixes the address)"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+        <input
+          className={`${inputClass} max-w-xs`}
+          aria-label="How they know the family (optional)"
+          placeholder="How they know the family (optional)"
+          value={relationship}
+          maxLength={150}
+          onChange={(e) => setRelationship(e.target.value)}
+        />
+        <select
+          className={`${inputClass} max-w-[10rem]`}
+          aria-label="Works for"
+          value={days}
+          onChange={(e) => setDays(e.target.value)}
+        >
+          {INVITE_DAYS.map((d) => (
+            <option key={d} value={d}>
+              {d} days
+            </option>
+          ))}
+        </select>
+        <Button type="submit" variant="primary" disabled={create.isPending || !name.trim()}>
+          Make a link
+        </Button>
+      </div>
+      {errors.email && <p className="text-xs text-red-700">{errors.email}</p>}
+      {create.isError && !errors.email && !isReauthError(create.error) && (
+        <MutationError error={create.error} what="the invite" />
+      )}
+    </form>
+  );
+}
+
+/** The link and its QR code, shown once (only the token's hash is stored). */
+function NewInvite({ created, onDone }: { created: InviteCreatedOut; onDone: () => void }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(created.url);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+  return (
+    <section
+      className="space-y-2 rounded border border-amber-400 bg-amber-50 p-3"
+      aria-label="The new invite link"
+    >
+      <p className="text-sm font-medium text-amber-900">
+        The link for {created.invite.name} is shown only now. Send it to them, or let them scan the
+        code; anyone with it can use it once.
+      </p>
+      <img src={created.qr} alt="Invite QR code" className="h-56 w-56 bg-white" />
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          readOnly
+          aria-label="Invite link"
+          className={`${inputClass} max-w-md font-mono text-xs`}
+          value={created.url}
+          onFocus={(e) => e.target.select()}
+        />
+        <Button onClick={() => void copy()}>{copied ? "Copied" : "Copy"}</Button>
+      </div>
+      <Button variant="primary" onClick={onDone}>
+        Done
+      </Button>
+    </section>
   );
 }
 

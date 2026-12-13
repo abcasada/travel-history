@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import { useMe } from "../auth/AuthGate";
+import { PushEntry } from "../shells/PushEntry";
 import { accountLinks, InstallEntry, LayoutSelect, SignOut } from "../shells/ShellMenu";
 import { statsPath } from "../stats/filter";
 
@@ -26,6 +27,7 @@ export function MePage() {
         <h3 className="mb-2 font-medium">This device</h3>
         <LayoutSelect />
         <InstallEntry />
+        <PushEntry />
       </section>
       <div className="mt-5 rounded border">
         <SignOut />

@@ -6,6 +6,7 @@ import { importPaths } from "../imports/paths";
 import { promptInstall, useInstallMethod } from "../platform/install";
 import { transfersPath } from "../transfers/paths";
 import { paths } from "../trips/paths";
+import { PushEntry } from "./PushEntry";
 import { type ShellOverride, useShellMode } from "./useShellMode";
 
 const LABELS: Record<ShellOverride, string> = {
@@ -48,7 +49,7 @@ function closeMenu(element: HTMLElement) {
 }
 
 /** Account menu (desktop shell): who is signed in, the account pages, the manual layout switch,
- * install, and sign-out. The mobile shell shows the same entries on its Me tab. */
+ * install, notifications on this device, and sign-out. The mobile shell shows the same entries on its Me tab. */
 export function ShellMenu() {
   const me = useMe();
   return (
@@ -69,6 +70,7 @@ export function ShellMenu() {
           </Link>
         ))}
         <InstallEntry />
+        <PushEntry />
         <SignOut />
       </div>
     </details>

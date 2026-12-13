@@ -7,6 +7,7 @@ import base64
 import json
 import os
 import subprocess
+import sys
 
 import pytest
 import requests
@@ -325,12 +326,12 @@ def test_gunicorns_access_log_redacts_the_path():
         "uri='/invite/inv_SYNTHETICsecret123', version=(1, 1), headers=[])\n"
         "resp = N(status='200 OK', response_length=10, sent=10, headers=[])\n"
         "import datetime\n"
-        "atoms = log.atoms(resp, req, {'RAW_URI': req.uri, 'PATH_INFO': req.path, 'REQUEST_METHOD': 'GET', "
-        "'SERVER_PROTOCOL': 'HTTP/1.1', 'REMOTE_ADDR': '127.0.0.1'}, "
+        "atoms = log.atoms(resp, req, {'RAW_URI': req.uri, 'PATH_INFO': req.path, "
+        "'REQUEST_METHOD': 'GET', 'SERVER_PROTOCOL': 'HTTP/1.1', 'REMOTE_ADDR': '127.0.0.1'}, "
         "datetime.timedelta(seconds=0))\n"
         "print(atoms['U'], atoms['r'])\n"
     )
     out = subprocess.run(  # noqa: S603 - fixed interpreter and script
-        ["python", "-c", script], capture_output=True, text=True, check=True
+        [sys.executable, "-c", script], capture_output=True, text=True, check=True
     ).stdout
     assert "SYNTHETICsecret" not in out and out.count("inv_[redacted]") == 2

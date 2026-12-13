@@ -4,6 +4,7 @@ import { BrowserRouter } from "react-router";
 import { ApiError } from "./api/client";
 import { AuthGate } from "./auth/AuthGate";
 import { AppStatus } from "./shells/AppStatus";
+import { PushSync } from "./shells/PushEntry";
 import { Shell } from "./shells/Shell";
 
 function makeQueryClient() {
@@ -31,6 +32,7 @@ export function App({ queryClient }: { queryClient?: QueryClient }) {
       <BrowserRouter basename="/app">
         <AuthGate>
           <Shell />
+          <PushSync />
         </AuthGate>
       </BrowserRouter>
       <AppStatus />
