@@ -91,19 +91,20 @@ def subscribe(request, payload: PushSubscriptionIn):
     if not webpush.keys_valid(payload.keys.p256dh, payload.keys.auth):
         raise HttpError(422, "not a valid push subscription")
     user = request.user
-    with connection.cursor() as cursor:
-        cursor.execute("SELECT app.release_push_endpoint(%s)", [payload.endpoint])
     fields = {
         "p256dh": payload.keys.p256dh,
         "auth": payload.keys.auth,
         "user_agent": request.headers.get("User-Agent", "")[:255],
         "failures": 0,
     }
+    # Endpoints are unique: if this account has it, no other account does.
     if PushSubscription.objects.filter(user_id=user.pk, endpoint=payload.endpoint).update(**fields):
         row = PushSubscription.objects.get(user_id=user.pk, endpoint=payload.endpoint)
         return Status(200, {"id": row.pk, "created": False})
     if PushSubscription.objects.filter(user_id=user.pk).count() >= settings.PUSH_MAX_PER_USER:
         raise HttpError(409, "too many devices with notifications; turn one off first")
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT app.release_push_endpoint(%s)", [payload.endpoint])
     try:
         with transaction.atomic():
             row = PushSubscription.objects.create(user=user, endpoint=payload.endpoint, **fields)
