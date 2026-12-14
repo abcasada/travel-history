@@ -4,7 +4,8 @@
 // icons, the iOS tags, the service worker's registration and precache, an offline reload (the
 // shell with an "offline" screen, not a browser error), recovery when the network returns, the
 // install entry, and that after sign-out the shell shows Sign in (the worker passes 401s
-// through) with no API response in any cache. Screenshots land in e2e/out/pwa-*.png.
+// through) with no API response in any cache; and the public trip page's map from the build
+// (item 39). Screenshots land in e2e/out/pwa-*.png.
 import { chromium } from "playwright-core";
 import { firstLogin } from "./firstlogin.mjs";
 const base = process.argv[2];
@@ -114,6 +115,47 @@ try {
     check(permission !== "granted", "no permission granted on load");
   } else {
     check((await pushButton.count()) === 0, "no notifications control without a VAPID key");
+  }
+
+  // The public trip page's map from the production build (item 39, D-440): a SYNTHETIC trip with
+  // a drawn route is shared as a link; a signed-out context sees the map drawn by the bundle
+  // from /app/assets/ under the page's strict CSP (scripts from this origin only, no inline
+  // script, no eval), with no CSP violation; the trip is deleted.
+  {
+    const token = (await context.cookies()).find((c) => c.name === "csrftoken")?.value ?? "";
+    const api = async (method, path, data) => {
+      const r = await page.request.fetch(`${base}${path}`, { method, data, headers: { "X-CSRFToken": token } });
+      if (!r.ok()) throw new Error(`${method} ${path}: ${r.status()}`);
+      return r.status() === 204 ? null : r.json();
+    };
+    const trip = await api("POST", "/api/v1/trips", {
+      title: `E2E public map ${Date.now()}`, start_date: "1997-06-01", end_date: "1997-06-02",
+    });
+    const visitorContext = await browser.newContext({ viewport: { width: 900, height: 800 } });
+    try {
+      const leg = await api("POST", `/api/v1/trips/${trip.id}/legs`, { mode: "drive" });
+      const drawn = [[-96.2, 37.69], [-95.9, 37.8], [-95.6, 37.95]];
+      await api("POST", `/api/v1/legs/${leg.id}/routes/edited`, {
+        pieces: [{ source: "drawn", coordinates: drawn }], waypoints: [drawn[0], drawn.at(-1)],
+      });
+      const shared = await api("PUT", `/api/v1/trips/${trip.id}/sharing`, { mode: "unlisted" });
+      const visitor = await visitorContext.newPage();
+      const violations = [];
+      visitor.on("console", (m) => { if (/Content Security Policy|Refused to/.test(m.text())) violations.push(m.text()); });
+      const response = await visitor.goto(`${base}${shared.path}`);
+      check(response.status() === 200, `public page status ${response.status()}`);
+      const policy = response.headers()["content-security-policy"] || "";
+      check(/script-src 'self'(;|$)/.test(policy) && !/unsafe/.test(policy), `public page CSP: ${policy}`);
+      check(/<script type="module" src="\/app\/assets\/publicmap-[^"]+\.js"><\/script>/.test(await response.text()), "the map bundle from /app/assets/");
+      await visitor.locator('#public-map[data-state="ready"]').waitFor({ timeout: 30000 });
+      check(await visitor.locator("#public-map canvas.maplibregl-canvas").count() === 1, "a map canvas");
+      check(await visitor.locator("[data-map-fallback]").isHidden(), "the SVG gives way to the map");
+      await visitor.screenshot({ path: "out/pwa-public-map.png" });
+      check(!violations.length, `public map CSP violations: ${violations.join(" | ").slice(0, 300)}`);
+    } finally {
+      await visitorContext.close();
+      await api("DELETE", `/api/v1/trips/${trip.id}`).catch((e) => problems.push(String(e)));
+    }
   }
 
   // Offline reload: the shell from the worker with a clear offline screen.

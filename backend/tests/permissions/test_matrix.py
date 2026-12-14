@@ -1120,6 +1120,7 @@ MATRIX = {
     "preview_alice_family_trip":                (T, T, F, F, F, F, F),
     "pick_alice_family_public_photos":          (F, T, F, F, F, F, F),
     "edit_own_public_profile":                  (T, T, T, T, T, F, F),
+    "show_times_on_alice_public_trip":          (F, T, F, F, F, F, F),
 }  # fmt: skip
 
 CASES = [
@@ -1166,6 +1167,11 @@ def _public_sharing_actions():
         "edit_own_public_profile": (
             own_profile,
             lambda f, u: policy.can_manage_public_profile(u),
+        ),
+        # Item 39 (D-440): times on the public page are the owner's choice.
+        "show_times_on_alice_public_trip": (
+            lambda f, a: updates(Trip, f.trips["public"].pk, public_show_times=True),
+            lambda f, u: policy.can_share_trip(u, f.trips["public"]),
         ),
     }
 

@@ -954,8 +954,9 @@ try {
 // Public sharing (item 38, D-420): a SYNTHETIC trip with private notes, a stop whose place has a
 // private name and address, and a leg with private labels is shared as an unlisted link from its
 // Sharing section (after the preview); a fresh, signed-out browser context opens the link and
-// sees the trip and its public note but none of the private sentinels; sharing is turned off,
-// the link answers 404 at once, and the trip is deleted.
+// sees the trip and its public note but none of the private sentinels, and the leg's drawn route
+// on the interactive map (item 39); sharing is turned off, the link answers 404 at once, and the
+// trip is deleted.
 const shareTitle = `E2E public ${Date.now()}`;
 const SENTINEL = "E2E-PRIVATE-SENTINEL";
 const shareTrip = await api("POST", "/api/v1/trips", {
@@ -973,11 +974,17 @@ try {
     place: { name: `E2E ${SENTINEL} inn`, address: `${SENTINEL} street`, lon: -96.2, lat: 37.69 },
     notes: `${SENTINEL} stop notes`,
   });
-  await api("POST", `/api/v1/trips/${shareTrip.id}/legs`, {
+  const shareLeg = await api("POST", `/api/v1/trips/${shareTrip.id}/legs`, {
     mode: "drive",
     origin_label: `E2E ${SENTINEL} from`,
     destination_label: "E2E to",
     notes: `${SENTINEL} leg notes`,
+  });
+  // A drawn route, so the public page has a line for its interactive map (item 39).
+  const drawn = [[-96.2, 37.69], [-95.9, 37.8], [-95.6, 37.95], [-95.3, 38.05]];
+  await api("POST", `/api/v1/legs/${shareLeg.id}/routes/edited`, {
+    pieces: [{ source: "drawn", coordinates: drawn }],
+    waypoints: [drawn[0], drawn.at(-1)],
   });
   await page.goto(`${base}/app/trips/${shareTrip.id}`);
   const sharing = page.getByRole("region", { name: "Public sharing" });
@@ -1003,6 +1010,14 @@ try {
   const html = await shown.text();
   if (!html.includes(shareTitle) || !html.includes("E2E public note")) throw new Error("the public page lacks the trip");
   if (html.includes(SENTINEL)) throw new Error("a private sentinel on the public page");
+  // The interactive map (item 39, D-440): drawn from the page's own map data, anonymously.
+  const mapData = await visitor.request.get(`${new URL(publicUrl).origin}${new URL(publicUrl).pathname}/map`);
+  if (mapData.status() !== 200) throw new Error(`the map data answered ${mapData.status()}`);
+  const lines = await mapData.json();
+  if (!lines.features?.length || JSON.stringify(lines).includes(SENTINEL)) throw new Error("bad map data");
+  if (mapData.headers()["set-cookie"]) throw new Error("the map data set a cookie");
+  await visitor.locator('#public-map[data-state="ready"]').waitFor({ timeout: 30000 });
+  await visitor.locator("#public-map canvas.maplibregl-canvas").waitFor();
   await visitor.screenshot({ path: "out/public-trip.png" });
   await api("PUT", `/api/v1/trips/${shareTrip.id}/sharing`, { mode: "off" });
   const after = await visitor.goto(publicUrl);
