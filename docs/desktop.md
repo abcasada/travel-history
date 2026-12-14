@@ -16,7 +16,7 @@ Everything runs in a container, as for the Android app. Nothing is installed on 
 ```
 
 The first run builds the image `travel-history-desktop:<hash>` (Rust 1.99.1 on Debian 12, the
-WebKitGTK 4.1 and GTK 3 headers, and the Tauri CLI 2.12.6 compiled in the image; about 15
+WebKitGTK 4.1 and GTK 3 headers, and the Tauri CLI 2.12.6 compiled in the image; about 22
 minutes once) and downloads the crates into `var/desktop/` (per checkout, git-ignored). Each run
 prints its time and peak memory. Measured figures are in
 [resource-budget.md](design/resource-budget.md) §21.12.

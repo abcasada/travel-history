@@ -320,3 +320,23 @@ Spot checks: downtown Wichita → "near Wichita, Kansas, United States" (Sedgwic
 Santa Monica pier (just off the 1:10m coast) → US-CA, Los Angeles County; Midtown Manhattan →
 "near New York City, New York, United States"; central Tokyo → "near Chūō, Tokyo, Japan" (a
 ward GeoNames lists as a populated place); mid-Atlantic → empty label.
+
+### 21.12 Measured: the desktop wrapper's build (2026-12-14, work-order item 46b)
+
+`./dev desktop …` on the Xeon W3565, beside the main dev stack, lane 2's stack and lane 1's
+tests, in one container capped at 3 GiB without swap with two compiler jobs (D-470). "Peak anon"
+is sampled every second from the container's `memory.stat`.
+
+| Run | Time | Peak anon |
+|---|---|---|
+| Image, once per Dockerfile change: apt (WebKitGTK and GTK headers) 252 s, Tauri CLI 2.12.6 compiled with two jobs 936 s, unpacking 116 s | 22 min | not capped (`docker build`) |
+| Release build from an empty target (504 crates; the first try stopped at the app crate's own compile error, which took 443 s; the rest is the app and the bundle) | about 8 min | 1,338 MiB |
+| Release build and `.deb`, deps compiled | 42 s | 627 MiB |
+| `./dev desktop check` (clippy over the app) from an empty debug target | 255 s | 1,093 MiB |
+| `./dev desktop test` (26 core tests, clippy, rustfmt), cold | 33 s | 350 MiB |
+
+- **Disk:** the image is 2.6 GB unpacked; `var/desktop/` holds the crate cache (267 MB) and the
+  release and debug targets (2.7 GB) per checkout; `./dev desktop clean` drops the targets. The
+  `.deb` is 3.0 MiB (an 8.5 MB binary).
+- **Headroom:** two jobs peak at about 1.3 GiB, well under the 3 GiB cap; `DESKTOP_JOBS=4` should
+  fit too but competes with a lane's tests for the four cores.

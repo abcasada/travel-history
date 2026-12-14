@@ -334,16 +334,39 @@ mod tests {
         };
         let none = HashSet::new();
         // Still growing between polls: not yet.
-        assert!(settled_new(&[a1.clone()], &[a2.clone()], &none, 0).is_empty());
+        assert!(settled_new(
+            std::slice::from_ref(&a1),
+            std::slice::from_ref(&a2),
+            &none,
+            0
+        )
+        .is_empty());
         // The same on two polls: announce it, once.
         assert_eq!(
-            settled_new(&[a2.clone()], &[a2.clone()], &none, 0),
+            settled_new(
+                std::slice::from_ref(&a2),
+                std::slice::from_ref(&a2),
+                &none,
+                0
+            ),
             vec![a2.clone()]
         );
         let announced: HashSet<String> = [a2.fingerprint()].into();
-        assert!(settled_new(&[a2.clone()], &[a2.clone()], &announced, 0).is_empty());
+        assert!(settled_new(
+            std::slice::from_ref(&a2),
+            std::slice::from_ref(&a2),
+            &announced,
+            0
+        )
+        .is_empty());
         // Older than the watch: offered on the page, never announced.
-        assert!(settled_new(&[a2.clone()], &[a2], &none, 3).is_empty());
+        assert!(settled_new(
+            std::slice::from_ref(&a2),
+            std::slice::from_ref(&a2),
+            &none,
+            3
+        )
+        .is_empty());
     }
 
     #[test]
