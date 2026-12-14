@@ -22,3 +22,25 @@ ignore = ["S101", "RUF012"]
 # Django/Ninja views receive `request` whether or not they use it.
 "**/views.py" = ["ARG001"]
 "**/api.py" = ["ARG001"]
+
+[tool.mypy]
+python_version = "3.13"
+plugins = ["mypy_django_plugin.main"]
+# Tests aren't checked: they build objects through factory_boy, whose calls mypy types as the
+# factory class (not the model), so most findings would be noise; the app code is what ships.
+files = ["travel", "config"]
+exclude = ["/migrations/"]
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+ignore_missing_imports = false
+cache_dir = "/tmp/.mypy_cache"
+
+[tool.django-stubs]
+django_settings_module = "config.settings"
+
+# Third-party libraries with no type information at all (no py.typed, no stubs package).
+[[tool.mypy.overrides]]
+module = ["ijson", "py_vapid", "pywebpush", "http_ece", "gunicorn.*"]
+ignore_missing_imports = true
