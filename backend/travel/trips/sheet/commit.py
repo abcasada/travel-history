@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import datetime as dt
 from dataclasses import dataclass, field
+from typing import Any
 
 from django.contrib.gis.geos import Point
 from django.db import connection, transaction
@@ -198,14 +199,17 @@ def apply(user, batch: ImportBatch, plan: p.TabPlan, options: Options) -> TabRes
             _mark(record, Outcome.CREATED, trip)
             result.outcome, result.trip_id = Outcome.CREATED, trip.pk
         elif plan.outcome == p.UPDATE:
+            assert plan.trip is not None
             Writer(user, batch, record, options).update(plan.trip)
             _link(user, record, plan.link, plan.trip)
             _mark(record, Outcome.UPDATED, plan.trip)
             result.outcome, result.trip_id = Outcome.UPDATED, plan.trip.pk
         elif plan.outcome == p.IDENTICAL:
+            assert plan.trip is not None
             _mark(record, Outcome.IDENTICAL, plan.trip)
             result.outcome, result.trip_id = Outcome.IDENTICAL, plan.trip.pk
         elif plan.outcome == p.REVIEW:
+            assert plan.trip is not None
             flag_for_review(batch, plan)
             _mark(record, Outcome.REVIEW, plan.trip)
             result.outcome, result.trip_id = Outcome.REVIEW, plan.trip.pk
@@ -225,6 +229,7 @@ def flag_for_review(batch: ImportBatch, plan: p.TabPlan) -> None:
     """Rule 7: one open `source_changed` flag per trip and content hash holds the batch, the
     record and the diff; resolving it may apply the sheet version later."""
     trip, record = plan.trip, plan.record
+    assert trip is not None  # only a REVIEW plan gets here, and it names its trip
     if ReviewFlag.objects.filter(
         trip=trip,
         reason=ReviewFlag.Reason.SOURCE_CHANGED,
@@ -472,6 +477,7 @@ class Writer:
 
     def leg_data(self, sheet: dict, stops: dict[str, Stop], *, full: bool) -> dict:
         data: dict = {}
+        value: Any
         for name in p.LEG_FIELDS:
             if name in ("origin", "destination"):
                 key = sheet.get(f"{name}_key")
@@ -573,9 +579,11 @@ class Writer:
         order = [leg.pk for leg in current if leg.pk not in new_ids]
         for pk in new_ids:
             position = len(order)
-            if starts[pk] is not None:
+            start = starts[pk]
+            if start is not None:
                 for index, other in enumerate(order):
-                    if starts[other] is not None and starts[other] > starts[pk]:
+                    other_start = starts[other]
+                    if other_start is not None and other_start > start:
                         position = index
                         break
             order.insert(position, pk)

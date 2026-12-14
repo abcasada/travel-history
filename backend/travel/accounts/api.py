@@ -117,12 +117,12 @@ class PersonOut(Schema):
 
 
 # Schema names come from class names; Person.Visibility would clash with the trips' Visibility.
-PersonVisibility = StrEnum("PersonVisibility", [(v.upper(), v) for v in Person.Visibility.values])
+PersonVisibility = StrEnum("PersonVisibility", [(v.upper(), v) for v in Person.Visibility.values])  # type: ignore[misc]  # functional StrEnum
 
 
 class PersonIn(Schema):
     display_name: str = Field(min_length=1, max_length=150)
-    visibility: PersonVisibility = PersonVisibility.FAMILY
+    visibility: PersonVisibility = PersonVisibility.FAMILY  # type: ignore[attr-defined]  # functional StrEnum
 
 
 class PersonPatchIn(Schema):

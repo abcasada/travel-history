@@ -182,7 +182,7 @@ def install(api: NinjaAPI) -> None:
     def handler(_request: HttpRequest, exc: RateLimited) -> JsonResponse:
         return too_many_requests(exc.decision)
 
-    api.add_exception_handler(RateLimited, handler)
+    api.add_exception_handler(RateLimited, handler)  # type: ignore[arg-type]  # Ninja types it wide
 
 
 def purge_expired(*, now: dt.datetime | None = None) -> int:

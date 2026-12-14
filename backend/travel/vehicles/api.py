@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import datetime as dt
 from enum import StrEnum
+from typing import NoReturn
 
 from django.http import HttpRequest
 from ninja import Field, Query, Router, Schema, Status
@@ -22,7 +23,7 @@ from .services import Period, VehicleError
 
 router = Router(tags=["vehicles"])
 
-OutsideOwnerKind = StrEnum(
+OutsideOwnerKind = StrEnum(  # type: ignore[misc]  # functional StrEnum
     "OutsideOwnerKind", [(v.upper(), v) for v in VehicleOwnership.OutsideOwnerKind.values]
 )
 
@@ -152,7 +153,7 @@ class VehicleMatchOut(Schema):
 # --- Presenters ------------------------------------------------------------------------------
 
 
-def _fail(error: VehicleError):
+def _fail(error: VehicleError) -> NoReturn:
     raise HttpError(error.status, error.message)
 
 
@@ -160,7 +161,7 @@ def _owner_name(period: VehicleOwnership | None) -> str:
     if period is None:
         return ""
     if period.owner_person_id is not None:
-        return period.owner_person.display_name
+        return period.owner_person.display_name  # type: ignore[union-attr]  # id is set
     return period.outside_owner_name
 
 
@@ -195,7 +196,7 @@ def _detail(user, vehicle: Vehicle) -> dict:
         "ownership": [
             {
                 "owner_person": (
-                    {"id": p.owner_person_id, "display_name": p.owner_person.display_name}
+                    {"id": p.owner_person_id, "display_name": p.owner_person.display_name}  # type: ignore[union-attr]
                     if p.owner_person_id
                     else None
                 ),

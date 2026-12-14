@@ -30,7 +30,7 @@ router = Router(tags=["tracking"])
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 # The tracker app a token is for (`DeviceToken.Kind`), under a name of its own in the schema.
-TrackerKind = StrEnum("TrackerKind", {kind.name: kind.value for kind in DeviceToken.Kind})
+TrackerKind = StrEnum("TrackerKind", {kind.name: kind.value for kind in DeviceToken.Kind})  # type: ignore[misc]  # functional StrEnum
 
 
 class DeviceTokenOut(Schema):

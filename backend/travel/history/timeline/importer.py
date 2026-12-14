@@ -331,6 +331,7 @@ def _flag_confirmed_trips(owner_id: int, superseded: list[tuple[int, int]], batc
 def import_timeline(batch: ImportBatch) -> dict:
     owner_id, batch_id = batch.owner_id, batch.pk
     raw = batch.raw_file
+    assert raw is not None  # importers run once the upload is archived
 
     def open_stream():
         return rawstore.open_original(raw)

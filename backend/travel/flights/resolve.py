@@ -21,6 +21,7 @@ from __future__ import annotations
 import datetime as dt
 import re
 from dataclasses import dataclass, field
+from typing import Any
 
 from django.db.models import Q
 
@@ -41,7 +42,7 @@ CLOSED = "closed"
 
 @dataclass
 class Resolution:
-    obj: object | None = None
+    obj: Any = None
     problem: str = ""  # unknown_*, ambiguous_*, airport_closed, bad_code
     detail: str = ""
     warnings: list[str] = field(default_factory=list)

@@ -850,14 +850,14 @@ def update_media(media: Media, data: dict[str, Any]) -> Media:
     if "leg_id" in data:
         if (
             data["leg_id"] is not None
-            and not Leg.objects.filter(pk=data["leg_id"], trip_id=media.trip_id).exists()
+            and not Leg.objects.filter(pk=data["leg_id"], trip_id=media.trip_id).exists()  # type: ignore[misc]
         ):
             raise invalid("unknown leg")
         media.leg_id = data["leg_id"]
     if "stop_id" in data:
         if (
             data["stop_id"] is not None
-            and not Stop.objects.filter(pk=data["stop_id"], trip_id=media.trip_id).exists()
+            and not Stop.objects.filter(pk=data["stop_id"], trip_id=media.trip_id).exists()  # type: ignore[misc]
         ):
             raise invalid("unknown stop")
         media.stop_id = data["stop_id"]

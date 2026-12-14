@@ -184,6 +184,7 @@ def import_rows(
 
 @importers.register(ImportBatch.Kind.FLIGHTS_TEMPLATE)
 def import_flight_template(batch: ImportBatch) -> dict:
+    assert batch.raw_file is not None  # importers run once the upload is archived
     with rawstore.open_original(batch.raw_file) as stream:
         handle = io.TextIOWrapper(stream, encoding="utf-8-sig", newline="")
         rows = read_template(handle)
@@ -192,6 +193,7 @@ def import_flight_template(batch: ImportBatch) -> dict:
 
 def import_flight_export(batch: ImportBatch) -> dict:
     """MyFlightRadar24 and Flighty exports (formats.py): the same path after the mapping."""
+    assert batch.raw_file is not None  # importers run once the upload is archived
     with rawstore.open_original(batch.raw_file) as stream:
         handle = io.TextIOWrapper(stream, encoding="utf-8-sig", newline="")
         parsed = formats.read(batch.kind, handle)

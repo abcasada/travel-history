@@ -44,3 +44,39 @@ django_settings_module = "config.settings"
 [[tool.mypy.overrides]]
 module = ["ijson", "py_vapid", "pywebpush", "http_ece", "gunicorn.*"]
 ignore_missing_imports = true
+
+# Pydantic length-bounded strings built by a helper (`_text(64) | None`) read as invalid types.
+[[tool.mypy.overrides]]
+module = ["travel.tracking.payloads"]
+disable_error_code = ["valid-type"]
+
+# Not yet narrowed: nullable model fields (a dated record's `date`, a trip's `owner_person`, an
+# `Optional` foreign key read after a check mypy can't follow) and `.get()` on a dict keyed by a
+# nullable `*_id`. Each module here still gets every other check. Narrow a module, then delete
+# it from this list (the ratchet; D-460).
+[[tool.mypy.overrides]]
+module = [
+  "travel.accounts.admin_api",
+  "travel.flights.grouping",
+  "travel.flights.matching",
+  "travel.history.coverage",
+  "travel.history.home_periods",
+  "travel.history.timeline.importer",
+  "travel.history.trip_comparison",
+  "travel.trips.api",
+  "travel.trips.candidates",
+  "travel.trips.detected",
+  "travel.trips.merge",
+  "travel.trips.sheet.parse",
+]
+disable_error_code = [
+  "arg-type",
+  "assignment",
+  "call-overload",
+  "index",
+  "misc",
+  "operator",
+  "return-value",
+  "type-var",
+  "union-attr",
+]

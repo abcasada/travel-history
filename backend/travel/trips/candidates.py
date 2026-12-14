@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import datetime as dt
 import zoneinfo
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 from django.db import connection
 from django.db.backends.postgresql.psycopg_any import DateTimeTZRange
@@ -136,7 +136,7 @@ def _local_date(when: dt.datetime | None, zone: str) -> dt.date | None:
         return when.astimezone(dt.UTC).date()
 
 
-def leg_dates(legs: list[Leg], stops: list[Stop] = ()) -> tuple[dt.date, dt.date] | None:
+def leg_dates(legs: list[Leg], stops: Sequence[Stop] = ()) -> tuple[dt.date, dt.date] | None:
     days = [
         day
         for leg in legs

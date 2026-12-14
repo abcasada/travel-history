@@ -30,12 +30,12 @@ def _schedule() -> None:
         # it while one runs, the queueing lock keeps at most one waiting; the advisory run lock
         # in jobs.run_per_user covers manual runs as well.
         app.periodic(
-            cron=job.cron,
+            cron=job.cron,  # type: ignore[arg-type]  # scheduled jobs have one
             periodic_id=f"user-job-{job.name}",
             task_kwargs={"job": job.name},
             lock=f"user-job-{job.name}",
             queueing_lock=f"user-job-{job.name}",
-        )(run_user_job)
+        )(run_user_job)  # type: ignore[arg-type]  # procrastinate infers the first arg as int
 
 
 _schedule()

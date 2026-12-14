@@ -316,9 +316,9 @@ def diff(content: dict, trip: Trip) -> dict:
             continue
         matched.add(leg.pk)
         changes = leg_changes(leg, sheet, stop_keys)
-        people = leg_people_change(sheet, on_legs.get(leg.pk, {}))
-        if people is not None:
-            changes["people"] = people
+        people_change = leg_people_change(sheet, on_legs.get(leg.pk, {}))
+        if people_change is not None:
+            changes["people"] = people_change
         if changes:
             out_legs["changed"].append(
                 {**_leg_ref(sheet), "leg_id": leg.pk, "changes": _changes_out(changes)}

@@ -67,6 +67,7 @@ case "$cmd" in
   lint)
     compose run --rm --no-deps tools ruff check .
     compose run --rm --no-deps tools ruff format --check .
+    compose run --rm --no-deps tools mypy
     node_run npx biome check src
     ;;
   typecheck)
@@ -237,7 +238,7 @@ case "$cmd" in
 ./dev test-frontend       type-check + Vitest
 ./dev test-quick [args]   like ./dev test, minus tests marked slow (for item ends; full suite at milestones)
 ./dev lint | fmt          ruff + Biome
-./dev typecheck [args]    mypy + django-stubs over backend/ (also run by ./dev lint)
+./dev typecheck [args]    mypy + django-stubs over backend/ (./dev lint runs it too)
 ./dev manage <cmd>        Django management command (runs as the OWNER role)
 ./dev vapid-keys          Web Push: write a VAPID key into .env (once)
 ./dev shell | psql        Django shell / psql (owner role)

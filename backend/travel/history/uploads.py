@@ -23,7 +23,7 @@ from .models import ImportBatch, RawFile, UploadSession
 STALE_AFTER = dt.timedelta(days=7)
 # Kinds with a tighter limit than TRAVEL_UPLOAD_MAX_BYTES. A trip spreadsheet is hand-typed;
 # anything bigger is a mistake or a zip bomb (§28.1).
-KIND_MAX_BYTES = {ImportBatch.Kind.TRIP_SHEET: 10 * 1024 * 1024}
+KIND_MAX_BYTES: dict[str, int] = {ImportBatch.Kind.TRIP_SHEET: 10 * 1024 * 1024}
 # What the companion's upload token may import (item 44c, D-430): location history, which needs
 # no review step in the browser. Trip spreadsheets stop at a preview, and flight files are
 # imported from the browser.
@@ -242,6 +242,7 @@ def process_upload(upload_id: str, owner_id: int) -> ImportBatch:
     with rls_context(owner_id):
         session = UploadSession.objects.get(pk=upload_id)
         batch = session.import_batch
+        assert batch is not None  # set when the session is created
         if _revoked_before_start(batch):
             # Never archived: the part file goes (rule 12 covers raw files, not these bytes).
             part_path(session).unlink(missing_ok=True)

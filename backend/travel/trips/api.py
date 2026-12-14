@@ -12,7 +12,7 @@ never email or OIDC identity (D-72, D-76).
 import datetime as dt
 import json
 from enum import StrEnum
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, NoReturn
 
 from django.http import FileResponse, HttpRequest
 from django.utils import timezone
@@ -646,7 +646,7 @@ class TagPatchIn(Schema):
 
 class PurposeIn(Schema):
     name: str = Field(min_length=1, max_length=64)
-    default_visibility: PurposeVisibility = PurposeVisibility.PARTICIPANTS
+    default_visibility: PurposeVisibility = PurposeVisibility.PARTICIPANTS  # type: ignore[attr-defined]  # functional StrEnum
     sort: int | None = Field(None, ge=0, le=32767, description="default: last")
 
 
@@ -741,7 +741,7 @@ class BulkTripsIn(Schema):
 # --- Lookups (both layers: row-level security hides rows, policy agrees) ---------------------
 
 
-def _fail(error: TripError):
+def _fail(error: TripError) -> NoReturn:
     raise HttpError(error.status, error.message)
 
 
@@ -1596,7 +1596,11 @@ def match_leg_to_roads(request, leg_id: int):
     reason = map_matching.ineligible_reason(leg)
     if reason:
         raise HttpError(422, reason)
-    if leg.current_route_id and leg.current_route.kind == Route.Kind.MAP_MATCHED:
+    if (
+        leg.current_route_id
+        and leg.current_route is not None
+        and leg.current_route.kind == Route.Kind.MAP_MATCHED
+    ):
         raise HttpError(409, "the current route is already matched to roads")
     try:
         map_matching.request(request.user, leg)

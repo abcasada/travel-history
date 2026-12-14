@@ -128,7 +128,7 @@ def review(user, flag: ReviewFlag) -> SheetReview:
                 .values_list("pk", flat=True)
                 .first()
             )
-    if out.state == CURRENT:
+    if out.state == CURRENT and out.record is not None:
         out.diff = p.diff(out.record.content, trip)
         out.leg_needs = leg_needs(out.record.content, out.diff, trip)
     return out
@@ -147,7 +147,12 @@ def newer_record(user, record: TripSheetRecord) -> TripSheetRecord | None:
         .order_by("-committed_at", "-pk")
         .first()
     )
-    if latest is None or latest.pk == record.pk or latest.committed_at <= record.committed_at:
+    if (
+        latest is None
+        or latest.pk == record.pk
+        or latest.committed_at is None  # excluded by the query
+        or latest.committed_at <= record.committed_at
+    ):
         return None
     return None if latest.content_hash == record.content_hash else latest
 
@@ -257,6 +262,7 @@ def apply(
             )
         check_choice(choice, rev)
         record, trip = rev.record, rev.trip
+        assert record is not None and rev.link is not None  # state CURRENT implies both
         batch = ImportBatch.objects.get(pk=record.import_batch_id)
         options = Options(create_people={record.pk} if create_people else set())
         try:

@@ -29,6 +29,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from typing import Any
 
 from .providers import NoMatch
 
@@ -50,7 +51,7 @@ Point = tuple[float, float, int, float | None]  # lon, lat, unix seconds, accura
 TraceFn = Callable[..., list[tuple[list[list[float]], int, int]]]
 
 
-def metres(a: Sequence[float], b: Sequence[float]) -> float:
+def metres(a: Sequence[Any], b: Sequence[Any]) -> float:
     """Haversine distance between two (lon, lat) positions."""
     lon1, lat1, lon2, lat2 = map(math.radians, (a[0], a[1], b[0], b[1]))
     h = (
@@ -170,8 +171,8 @@ class _Builder:
     def gps(self, index: int, reason: str) -> None:
         """Point `index` stays as recorded (part of a gap)."""
         p = [round(self.points[index][0], 6), round(self.points[index][1], 6)]
-        extends = self._open is not None and self._open.reason == reason
-        if not (extends and self._open.before >= index):
+        current = self._open
+        if not (current is not None and current.reason == reason and current.before >= index):
             self._close(index)
             self._open = Gap(after=index - 1, before=index + 1, reason=reason)
         assert self._open is not None

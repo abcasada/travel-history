@@ -32,7 +32,7 @@ class _BackChannelAdapter(HTTPAdapter):
         self.internal_base = internal_base.rstrip("/")
         self.public_host = urlsplit(public_base).netloc
 
-    def send(self, request, **kwargs):
+    def send(self, request, **kwargs):  # type: ignore[override]  # narrower than requests'
         if request.url.startswith(self.public_base):
             request.url = self.internal_base + request.url[len(self.public_base) :]
             request.headers["Host"] = self.public_host

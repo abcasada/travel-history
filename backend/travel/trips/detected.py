@@ -36,6 +36,7 @@ import datetime as dt
 import hashlib
 import logging
 import zoneinfo
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 
 from django.contrib.gis.geos import LineString, MultiLineString, Point
@@ -396,7 +397,7 @@ class Writer:
         trip: Trip | None,
         det: TripDetection | None,
         absorbed: list[Leg],
-        hosts: list[int] = (),
+        hosts: Sequence[int] = (),
     ) -> Trip:
         from travel.flights.models import FlightLink
 

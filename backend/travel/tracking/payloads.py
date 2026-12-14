@@ -224,7 +224,7 @@ class OverlandFeature(_Strict):
         if altitude is None and len(self.geometry.coordinates) == 3:
             altitude = self.geometry.coordinates[2]
         return Fix(
-            ts=ts,
+            ts=ts,  # type: ignore[arg-type]  # None was reported as an error above
             lat=lat,
             lon=lon,
             accuracy_m=_known(p.horizontal_accuracy),

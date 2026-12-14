@@ -12,10 +12,14 @@ import hashlib
 import json
 from collections import Counter
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any
 
 from travel.flights import normalize as n
 from travel.flights.resolve import resolve_aircraft, resolve_airline
 from travel.geo.gazetteer import fold
+
+if TYPE_CHECKING:
+    from travel.geo.models import Airport
 
 from .layout import STOP_COLUMNS, Block, Layout, find_blocks
 from .reader import RawTab, SheetFileError, read_tabs
@@ -154,8 +158,8 @@ class _Leg:
     depart: LocalTime | None = None
     arrive: LocalTime | None = None
     values: dict = field(default_factory=dict)
-    origin_airport: object | None = None
-    destination_airport: object | None = None
+    origin_airport: Airport | None = None
+    destination_airport: Airport | None = None
     start_utc: dt.datetime | None = None
     end_utc: dt.datetime | None = None
     key: str = ""
@@ -413,7 +417,7 @@ class TabParser:
         blank cell."""
         if cell is None or is_blank(cell.value):
             return None
-        result = []
+        result: list[dict[str, Any]] = []
         for name in split_list(cell.value):
             try:
                 person = self.dir.person(name)
@@ -681,7 +685,8 @@ class TabParser:
     def resolve_legs(self, legs: list[_Leg], start: dt.date | None) -> None:
         block = self.layout.legs
         for leg in legs:
-            local_day = (leg.depart or leg.arrive).date if (leg.depart or leg.arrive) else start
+            local = leg.depart or leg.arrive
+            local_day = local.date if local else start
             when = n.FlightDate(local_day, "day") if local_day else None
             is_flight = leg.mode == "flight"
             if not is_flight:
@@ -988,11 +993,11 @@ class TabParser:
                 continue
             local = leg.depart or leg.arrive
             ends = []
-            for stop, airport in (
+            for end_stop, airport in (
                 (leg.origin, leg.origin_airport),
                 (leg.destination, leg.destination_airport),
             ):
-                ends.append(stop.key if stop else (f"ap:{airport.pk}" if airport else ""))
+                ends.append(end_stop.key if end_stop else (f"ap:{airport.pk}" if airport else ""))
             day = local.date.isoformat() if local else ""
             base = f"leg|{leg.mode or ''}|{ends[0]}|{ends[1]}|{day}"
             seen[base] += 1

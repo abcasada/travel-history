@@ -15,8 +15,8 @@ from __future__ import annotations
 
 import datetime as dt
 import json
-from dataclasses import dataclass
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
 
 from django.db import DatabaseError, connection, transaction
@@ -187,10 +187,11 @@ def accept(user, ids: list[int]) -> dict:
 
 def _answer(user, ids: list[int], status: str) -> list[TransferOffer]:
     offers = _offers(user, ids)
-    allowed: dict[str, Callable[[Any, Any], bool]] = {
+    handlers: dict[str, Callable[[Any, Any], bool]] = {
         TransferOffer.Status.DECLINED: policy.can_decline_transfer_offer,
         TransferOffer.Status.WITHDRAWN: policy.can_withdraw_transfer_offer,
-    }[status]
+    }
+    allowed = handlers[status]
     for o in offers:
         if not allowed(user, o):
             who = "recipient declines" if status == "declined" else "offerer withdraws"

@@ -71,6 +71,7 @@ class Command(BaseCommand):
                     .order_by("created_at")
                     .first()
                 )
+                assert first is not None  # `existing` is the reused file of an open preview
                 self.stdout.write(f"identical file: showing the open preview, batch {first.pk}")
                 return first
             raw = existing or rawstore.store_file(

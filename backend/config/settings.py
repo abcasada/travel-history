@@ -18,10 +18,8 @@ DEBUG = env.bool("DJANGO_DEBUG", False)
 # always allowed hosts and trusted HTTPS origins, and always guarded (travel/core/exposure.py):
 # with TRAVEL_PUBLIC_SCOPE=tracker (until go-live) they reach only the tracker endpoints, "all"
 # opens the whole app (go-live, after Authentik with 2FA), and a DEBUG server answers nothing.
-TRAVEL_PUBLIC_HOSTS = [
-    host
-    for raw in env.list("TRAVEL_PUBLIC_HOSTS", [])  # type: ignore[var-annotated]  # untyped
-    if (host := raw.strip().lower().rstrip("."))
+TRAVEL_PUBLIC_HOSTS = [  # type: ignore[var-annotated]  # env.list is untyped
+    host for raw in env.list("TRAVEL_PUBLIC_HOSTS", []) if (host := raw.strip().lower().rstrip("."))
 ]
 TRAVEL_PUBLIC_SCOPE = env.str("TRAVEL_PUBLIC_SCOPE", "tracker")
 # The public name the app lives at; the other public names answer a permanent redirect to the

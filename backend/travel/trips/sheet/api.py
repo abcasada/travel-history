@@ -247,7 +247,7 @@ def trip_sheet_preview(request, batch_id: int):
     return {
         "batch_id": batch.pk,
         "status": batch.status,
-        "original_name": batch.raw_file.original_name if batch.raw_file_id else None,
+        "original_name": batch.raw_file.original_name if batch.raw_file else None,
         "can_commit": batch_open and any(t["can_commit"] for t in tabs),
         "workbook_issues": [_workbook_issue(i) for i in batch.summary.get("workbook_issues", [])],
         "tabs": tabs,

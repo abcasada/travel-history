@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import csv
 import io
+from collections.abc import Sequence
 
 from django.db import transaction
 
@@ -22,6 +23,7 @@ REPORT_COLUMNS = ("tab", "row", "column", "severity", "reason", "message", "hint
 
 
 def _read(batch: ImportBatch) -> bytes:
+    assert batch.raw_file is not None  # importers run once the upload is archived
     with rawstore.open_original(batch.raw_file) as stream:
         data = stream.read(MAX_FILE_BYTES + 1)
     if len(data) > MAX_FILE_BYTES:
@@ -75,7 +77,7 @@ def import_trip_sheet(batch: ImportBatch) -> importers.Result:
     return importers.Result(summarize(records, parsed.issues), ImportBatch.Status.PREVIEW)
 
 
-def report_rows(records: list[TripSheetRecord], workbook_issues: list[dict] = ()) -> list[dict]:
+def report_rows(records: list[TripSheetRecord], workbook_issues: Sequence[dict] = ()) -> list[dict]:
     rows = [{"tab": "", "row": "", "column": "", "hint": "", **issue} for issue in workbook_issues]
     for record in records:
         for issue in sorted(record.issues, key=lambda i: i.get("row") or 0):
@@ -86,7 +88,7 @@ def report_rows(records: list[TripSheetRecord], workbook_issues: list[dict] = ()
     return rows
 
 
-def report_csv(records: list[TripSheetRecord], workbook_issues: list[dict] = ()) -> str:
+def report_csv(records: list[TripSheetRecord], workbook_issues: Sequence[dict] = ()) -> str:
     """`tab,row,column,severity,reason,message,hint` (§28.7)."""
     out = io.StringIO()
     writer = csv.DictWriter(out, fieldnames=REPORT_COLUMNS, extrasaction="ignore")

@@ -140,7 +140,7 @@ def _page(template: str, context: dict, robots: str = NOINDEX) -> HttpResponse:
 def _trip_page(context: dict, robots: str = NOINDEX) -> HttpResponse:
     assets = map_assets() if context["map"] else None
     response = _page("public/trip.html", {**context, "map_assets": assets}, robots)
-    response._csp_config = trip_csp(assets)  # what django.views.decorators.csp sets
+    response._csp_config = trip_csp(assets)  # type: ignore[attr-defined]  # what django.views.decorators.csp sets
     return response
 
 
@@ -160,7 +160,7 @@ def format_dates(start: dt.date, end: dt.date, precision: str) -> str:
 
 
 def _trip_context(snap: PublicTripSnapshot) -> dict:
-    lines = [list(line.coords) for line in snap.geometry] if snap.geometry else []
+    lines = [list(line.coords) for line in snap.geometry] if snap.geometry else []  # type: ignore[attr-defined]
     photos = list(
         PublicMediaFile.objects.using(PUBLIC_ALIAS)
         .filter(snapshot_id=snap.pk)
@@ -262,7 +262,7 @@ def trip_map_data(request: HttpRequest, slug: str) -> HttpResponse:
         )
         if snap is None:
             return not_found()
-        lines = [list(line.coords) for line in snap.geometry] if snap.geometry else []
+        lines = [list(line.coords) for line in snap.geometry] if snap.geometry else []  # type: ignore[attr-defined]
         legs = list(snap.legs)
     features = []
     for leg in legs:
@@ -353,7 +353,7 @@ def _file(relative: str) -> HttpResponse:
     response = FileResponse(path.open("rb"), content_type="image/webp")
     response["Content-Disposition"] = "inline"
     response["X-Content-Type-Options"] = "nosniff"
-    return _headers(response, MEDIA_CACHE_CONTROL)
+    return _headers(response, MEDIA_CACHE_CONTROL)  # type: ignore[arg-type]  # a file response
 
 
 @require_safe

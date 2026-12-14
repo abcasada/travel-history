@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 from django.contrib.auth.base_user import AbstractBaseUser, BaseUserManager
 from django.contrib.postgres.fields import ArrayField
 from django.db import models
@@ -32,7 +34,7 @@ class User(AbstractBaseUser):
     person = models.OneToOneField(
         "accounts.Person", null=True, blank=True, on_delete=models.DB_SET_NULL, related_name="user"
     )
-    is_active = models.BooleanField(default=True)  # type: ignore[misc]  # shadows the base class's plain attribute
+    is_active = models.BooleanField(default=True)
     privacy_notice_ack_at = models.DateTimeField(null=True, blank=True)
     onboarding_done_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -41,7 +43,7 @@ class User(AbstractBaseUser):
 
     USERNAME_FIELD = "email"
     EMAIL_FIELD = "email"
-    REQUIRED_FIELDS: list[str] = []
+    REQUIRED_FIELDS: ClassVar[list[str]] = []
 
     class Meta:
         constraints = [

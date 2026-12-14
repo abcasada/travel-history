@@ -169,7 +169,7 @@ def _clock(raw: str) -> dt.time:
         if hour > 23 or minute > 59 or second > 59:
             raise n.ValueProblem(f"unrecognised time {raw!r}")
         return dt.time(hour, minute, second)
-    return n.parse_time(raw)
+    return n.parse_time(raw)  # type: ignore[return-value]  # raw is never blank here
 
 
 def local_time(value, number_format: str = "") -> LocalTime | None:
@@ -264,7 +264,7 @@ def to_utc(local: LocalTime, zone: str) -> dt.datetime:
             hint="check the time; the hour was skipped when daylight saving began",
         )
     if first.utcoffset() != second.utcoffset():
-        options = [_offset_text(c.utcoffset()) for c in (first, second)]
+        options = [_offset_text(c.utcoffset() or dt.timedelta()) for c in (first, second)]
         raise CellProblem(
             "ambiguous_time",
             f"{local.iso()} happened twice in {zone}",
@@ -348,7 +348,7 @@ class Issue:
     reason: str
     message: str
     hint: str = ""
-    candidates: list[str] = field(default_factory=list)
+    candidates: list[str] = field(default_factory=list)  # type: ignore[operator]  # `field` above
 
     def as_dict(self) -> dict:
         return {

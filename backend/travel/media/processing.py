@@ -85,7 +85,7 @@ def capture_time(exif: Image.Exif) -> CaptureTime | None:
     if match is None:
         return None
     try:
-        local = dt.datetime(*(int(part) for part in match.groups()))
+        local = dt.datetime(*(int(part) for part in match.groups()))  # type: ignore[arg-type]
     except ValueError:  # 0000:00:00 00:00:00 and the like
         return None
     offset = None
@@ -186,16 +186,16 @@ def process(path: Path, max_pixels: int) -> Processed:
             img.seek(0)
             img.load()
             if img.mode in ("P", "PA", "1") or img.mode.startswith("I"):
-                img = _to_srgb(img, None if img.mode.startswith("I") else icc)
+                img = _to_srgb(img, None if img.mode.startswith("I") else icc)  # type: ignore[assignment]
                 icc = None
             img.thumbnail((DISPLAY_EDGE, DISPLAY_EDGE), Image.Resampling.LANCZOS)
-            img = _to_srgb(img, icc)
+            img = _to_srgb(img, icc)  # type: ignore[assignment]  # ImageFile -> Image
         except PhotoError:
             raise
         except (OSError, ValueError, SyntaxError, EOFError):
             raise PhotoError("the photo file is damaged or incomplete") from None
         if orientation in TRANSPOSE:
-            img = img.transpose(TRANSPOSE[orientation])
+            img = img.transpose(TRANSPOSE[orientation])  # type: ignore[assignment]
         clean = _bare(img)
     thumb = clean.copy()
     thumb.thumbnail((THUMB_EDGE, THUMB_EDGE), Image.Resampling.LANCZOS)
