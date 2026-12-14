@@ -2,12 +2,15 @@
 of the synthetic family (tests/permissions/conftest.py), through the API and as `travel_app`
 (rule 3), and what the two database roles may touch:
 
-1. `PUT /trips/{id}/sharing`, `GET …/sharing/preview`, `PUT …/sharing/photos` and
-   `GET/PUT /public-profile` per actor.
+1. `PUT /trips/{id}/sharing` (with item 39's `show_times`), `GET …/sharing/preview`,
+   `PUT …/sharing/photos` and `GET/PUT /public-profile` (with item 39's bio, avatar and
+   indexing opt-in) per actor.
 2. In SQL: only the trip's owner makes it public or changes its mode (`app.public_guard_trip`);
    `app.public_preview`/`app.public_status` refuse anyone but core editors;
    `app.set_public_photos` the owner only; a participant row inserted with consent needs the
-   participant's managing user; only the trip's owner picks a photo.
+   participant's managing user; only the trip's owner picks a photo; only the owner turns
+   times on (`app.public_guard_trip_times`); a profile's avatar is its own user's photo
+   (`app.public_guard_profile_avatar`).
 3. `travel_app` can read or write no `public_*` table (only the builder's SQL does);
    `travel_public` reads the three snapshot tables and nothing else.
 """
@@ -45,6 +48,7 @@ API_CASES = {
     "share": ("PUT", "", {"mode": "unlisted"}, (403, 200, 403, 403, 403, 401, 401)),
     "preview": ("GET", "/preview", None, (200, 200, 403, 403, 403, 401, 401)),
     "photos": ("PUT", "/photos", "bob_photo", (403, 200, 403, 403, 403, 401, 401)),
+    "times": ("PUT", "", {"show_times": True}, (403, 200, 403, 403, 403, 401, 401)),
 }
 
 
@@ -61,6 +65,12 @@ def test_sharing_endpoints_per_actor(client, scenario, settings, case, actor):
     if case == "share":
         shared = _trip_state(f.trips["family"].pk) == ("public", "unlisted")
         assert shared is (response.status_code == 200)
+    if case == "times":
+        with as_owner():
+            shown = Trip.objects.get(pk=f.trips["family"].pk).public_show_times
+        assert shown is (response.status_code == 200)
+        if shown:
+            assert response.json()["show_times"] is True
 
 
 def test_a_trip_the_caller_cant_see_answers_404(client, scenario, settings):
@@ -181,6 +191,66 @@ def test_profile_addresses_are_checked_and_unique(client, scenario, settings):
     assert call(client, "PUT", f"{API}/public-profile", PROFILE).status_code == 409
 
 
+def _own_photo(user, trip, thumb="x/own-thumb.webp"):
+    with as_owner():
+        return Media.objects.create(
+            trip=trip, author=user, display_path="x/own.webp", thumb_path=thumb
+        )
+
+
+@pytest.mark.parametrize(
+    ("actor", "status"),
+    [("admin", 200), ("alice", 200), ("bob", 200), ("victor", 200), ("ivan", 401), ("anon", 401)],
+)
+def test_profile_bio_avatar_and_indexing_per_actor(client, scenario, settings, actor, status):
+    """Every active account edits its own profile's bio, picture and indexing, Viewers too
+    (§6.3 "Public profile": own); the picture must be one of their own photos."""
+    settings.TRAVEL_PUBLIC_SHARING = True
+    f = scenario
+    user = getattr(f, actor, None)
+    own = _own_photo(user, f.trips["family"]) if user is not None else None
+    as_actor(client, f, actor)
+    body = {
+        **PROFILE,
+        "bio": "A few words",
+        "avatar_media_id": own.pk if own else None,
+        "allow_indexing": True,
+    }
+    response = call(client, "PUT", f"{API}/public-profile", body)
+    assert response.status_code == status, response.content[:300]
+    if status != 200:
+        return
+    out = response.json()
+    assert out["bio"] == "A few words" and out["avatar_media_id"] == own.pk
+    assert out["allow_indexing"] is True and out["indexing_allowed_at"] is not None
+    # Someone else's photo (bob's on the family trip) is never one's picture.
+    others = f.alice_private_photo if actor == "bob" else f.bob_photo
+    refused = call(client, "PUT", f"{API}/public-profile", {**body, "avatar_media_id": others.pk})
+    assert refused.status_code == 422
+    off = call(client, "PUT", f"{API}/public-profile", {**body, "allow_indexing": False}).json()
+    assert off["allow_indexing"] is False and off["indexing_allowed_at"] is None
+
+
+def test_an_unprocessed_or_unseen_photo_is_no_picture(client, scenario, settings):
+    settings.TRAVEL_PUBLIC_SHARING = True
+    f = scenario
+    as_actor(client, f, "alice")
+    unprocessed = _own_photo(f.alice, f.trips["family"], thumb="")
+    for media_id in (unprocessed.pk, 987654321):
+        body = {**PROFILE, "avatar_media_id": media_id}
+        assert call(client, "PUT", f"{API}/public-profile", body).status_code == 422
+    too_long = {**PROFILE, "bio": "x" * 1001}
+    assert call(client, "PUT", f"{API}/public-profile", too_long).status_code == 422
+
+
+def test_indexing_allowed_at_records_when_it_was_turned_on(client, scenario, settings):
+    settings.TRAVEL_PUBLIC_SHARING = True
+    as_actor(client, scenario, "alice")
+    first = call(client, "PUT", f"{API}/public-profile", {**PROFILE, "allow_indexing": True})
+    again = call(client, "PUT", f"{API}/public-profile", {**PROFILE, "allow_indexing": True})
+    assert first.json()["indexing_allowed_at"] == again.json()["indexing_allowed_at"]
+
+
 # --- 2. The same rules in SQL, as travel_app -----------------------------------------------------
 
 
@@ -264,6 +334,40 @@ def test_only_the_trips_owner_picks_a_photo(scenario, actor, allowed):
     else:
         assert updates(Media, f.bob_photo.pk, public_selected=True) is allowed
         assert updates(Media, f.bob_photo.pk, public_consent=True) is True
+
+
+@pytest.mark.parametrize(
+    ("actor", "allowed"),
+    [("admin", False), ("alice", True), ("bob", False), ("carol", False), ("victor", False)],
+)
+def test_only_the_owner_turns_times_on_in_sql(scenario, actor, allowed):
+    """Q-11: dates only unless the trip's owner ticks times; anyone who may edit the trip may
+    turn them off again (narrowing)."""
+    f = scenario
+    set_context(getattr(f, actor).pk)
+    trip = f.trips["public"]
+    assert updates(Trip, trip.pk, public_show_times=True) is allowed
+    with as_owner():
+        Trip.objects.filter(pk=trip.pk).update(public_show_times=True)
+    set_context(getattr(f, actor).pk)
+    assert updates(Trip, trip.pk, public_show_times=False) is (actor in ("admin", "alice"))
+
+
+@pytest.mark.parametrize("actor", ["alice", "bob", "victor"])
+def test_a_profile_takes_only_its_own_users_photo_in_sql(scenario, actor):
+    from travel.accounts.models import PublicProfile
+
+    f = scenario
+    user = getattr(f, actor)
+    own = _own_photo(user, f.trips["family"])
+    others = _own_photo(f.carol, f.trips["family"])
+    set_context(user.pk)
+    profile = PublicProfile.objects.create(user=user, slug=f"synthetic-{actor}", display_name="S")
+    assert updates(PublicProfile, profile.pk, avatar_id=own.pk) is True
+    assert updates(PublicProfile, profile.pk, avatar_id=others.pk) is False
+    # Another user's profile row isn't even visible (own-only RLS).
+    set_context(f.carol.pk)
+    assert updates(PublicProfile, profile.pk, avatar_id=others.pk) is False
 
 
 # --- 3. What each database role may touch ---------------------------------------------------------

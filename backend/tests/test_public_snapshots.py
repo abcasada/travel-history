@@ -181,6 +181,7 @@ SENTINELS = {
     "raw_lat": f"{RAW_LAT:.4f}",
     "home_lon": f"{HOME.x:.4f}",
     "other_trip": "SNTL-OTHER-TRIP",
+    "avatar_caption": "SNTL-AVATAR-CAPTION",
 }
 # What the page must show (so the test isn't vacuous).
 SHOWN = ("Carol Consents", "PUBLIC-OK-NOTE", "Shared description", "Sentinel Town")
@@ -209,7 +210,7 @@ def leaky_trip(tmp_path, settings):
             purpose=purpose,
             public_description="Shared description",
         )
-        TripFactory(owner=alice, visibility="private", title=s["other_trip"])
+        other = TripFactory(owner=alice, visibility="private", title=s["other_trip"])
         ParticipantFactory(trip=trip, person=bob.person, added_by=alice)
         ParticipantFactory(trip=trip, person=kid, added_by=alice)
         ParticipantFactory(trip=trip, person=carol.person, added_by=alice, public_consent=True)
@@ -330,14 +331,28 @@ def leaky_trip(tmp_path, settings):
             public_selected=True,
             public_consent=True,
         )
+        # The profile picture: another re-encode of a JPEG full of metadata, alice's own photo
+        # on her private trip (whose title must not follow it).
+        source.write_bytes(photo_data.jpeg())
+        done = processing.process(source, 64_000_000)
+        display, thumb = store.write_photo(other.pk, uuid.uuid4().hex, done.display, done.thumb)
+        avatar = Media.objects.create(
+            trip=other, author=alice, display_path=display, thumb_path=thumb,
+            caption=s["avatar_caption"],
+        )  # fmt: skip
         PublicProfile.objects.create(
-            user=alice, slug="synthetic-alice", display_name="Synthetic Alice", enabled=True
+            user=alice,
+            slug="synthetic-alice",
+            display_name="Synthetic Alice",
+            bio="PUBLIC-BIO <b>bold</b>",
+            avatar=avatar,
+            enabled=True,
         )
         Trip.objects.filter(pk=trip.pk).update(public_mode="listed")
     builder.process_queue()
     with as_owner():
         trip.refresh_from_db()
-    return trip, picked
+    return trip, picked, avatar
 
 
 def _responses(client, trip):
@@ -346,6 +361,7 @@ def _responses(client, trip):
         f"/t/{trip.public_slug}",
         "/u/synthetic-alice",
         f"/u/synthetic-alice/{trip.public_slug}",
+        f"/t/{trip.public_slug}/map",
     ):
         response = client.get(path)
         assert response.status_code == 200, path
@@ -358,11 +374,17 @@ def _responses(client, trip):
         response = client.get(f"/pm/{files[0]}/{size}")
         assert response.status_code == 200
         bodies.append((size, b"".join(response.streaming_content).decode("latin-1")))
+    with as_owner(), connection.cursor() as cursor:
+        cursor.execute("SELECT avatar_id FROM public_publicprofilesnapshot")
+        avatar_id = cursor.fetchone()[0]
+    response = client.get(f"/pm/{avatar_id}/avatar")
+    assert response.status_code == 200 and response["Content-Type"] == "image/webp"
+    bodies.append(("avatar", b"".join(response.streaming_content).decode("latin-1")))
     return bodies
 
 
 def test_no_sentinel_reaches_a_snapshot_or_a_public_page(client, pages_on, leaky_trip):
-    trip, picked = leaky_trip
+    trip, picked, avatar = leaky_trip
     rows = all_public_rows()
     pages = _responses(client, trip)
     for name, sentinel in SENTINELS.items():
@@ -374,10 +396,55 @@ def test_no_sentinel_reaches_a_snapshot_or_a_public_page(client, pages_on, leaky
             assert marker not in body, f"{marker} (photo metadata) in {path}"
         assert picked.display_path not in body, path
         assert picked.thumb_path not in body, path
+        assert avatar.thumb_path not in body and avatar.display_path not in body, path
+        # Times are off (the default, Q-11): the stop's local and UTC times appear nowhere.
+        if path not in ("thumb", "display", "avatar"):
+            assert "21:30" not in body and "02:30" not in body, path
     trip_page = pages[0][1]
     for shown in SHOWN:
         assert shown in trip_page
     assert "2024-05-02" in trip_page  # the stop's local date, not its UTC one
+    profile_page = pages[1][1]
+    assert "PUBLIC-BIO &lt;b&gt;bold&lt;/b&gt;" in profile_page  # the bio, escaped
+    assert "/avatar" in profile_page
+    assert "arrive_time" not in rows and "depart_time" not in rows
+
+
+def test_times_appear_only_when_the_owner_ticks_them(client, pages_on, leaky_trip):
+    trip, _picked, _avatar = leaky_trip
+    with as_owner():
+        Trip.objects.filter(pk=trip.pk).update(public_show_times=True)
+    builder.process_queue()
+    stops = snapshot(trip.pk)["stops"]
+    assert stops == [{"label": "Sentinel Town, Kansas, United States", "date": "2024-05-02",
+                      "arrive_time": "21:30"}]  # fmt: skip
+    assert "2024-05-02 21:30" in client.get(f"/t/{trip.public_slug}").content.decode()
+    with as_owner():
+        Trip.objects.filter(pk=trip.pk).update(public_show_times=False)
+    builder.process_queue()
+    assert "arrive_time" not in snapshot(trip.pk)["stops"][0]
+
+
+def test_the_avatar_follows_its_photo(pages_on, leaky_trip):
+    """The picture is withdrawn when its photo goes or stops being the user's own."""
+    _trip, _picked, avatar = leaky_trip
+
+    def avatar_row():
+        with as_owner(), connection.cursor() as cursor:
+            cursor.execute("SELECT avatar_id, avatar_path FROM public_publicprofilesnapshot")
+            return cursor.fetchone()
+
+    assert avatar_row()[1] == avatar.thumb_path
+    with as_owner():
+        carol = user_with_person(display_name="Carol")
+        Media.objects.filter(pk=avatar.pk).update(author=carol)
+    assert avatar_row() == (None, "")
+    with as_owner():
+        Media.objects.filter(pk=avatar.pk).update(author=avatar.author)
+    assert avatar_row()[1] == avatar.thumb_path
+    with as_owner():
+        Media.objects.filter(pk=avatar.pk).delete()
+    assert avatar_row() == (None, "")
 
 
 def test_snapshot_columns_are_exactly_the_allowlist():

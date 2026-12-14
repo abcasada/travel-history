@@ -96,6 +96,8 @@ def trip_csp(assets: MapAssets | None) -> dict:
         csp["style-src"] = ["'self'", "'unsafe-inline'"]
         csp["connect-src"] = [*csp["connect-src"], "ws:", "wss:"]
     return csp
+
+
 MEDIA_CACHE_CONTROL = "private, max-age=600"
 
 

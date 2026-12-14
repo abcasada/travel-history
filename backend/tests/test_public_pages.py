@@ -1,6 +1,9 @@
-"""The public renderer (permissions.md §6.5; item 38, D-420): when pages answer at all (D-96,
-D-105: only once the scope is `all`, never on a DEBUG server's public host names), the headers
-they carry, no cookies, rate limits, and which address shows which page."""
+"""The public renderer (permissions.md §6.5; items 38 and 39, D-420, D-440): when pages answer
+at all (D-96, D-105: only once the scope is `all`, never on a DEBUG server's public host names),
+the headers they carry, no cookies, rate limits, which address shows which page, the map's
+script and data, and indexing."""
+
+import json
 
 import pytest
 from django.contrib.gis.geos import LineString, MultiLineString, Point
@@ -59,6 +62,9 @@ def test_scope_tracker_answers_nothing(client, published, settings):
     settings.TRAVEL_PUBLIC_SCOPE = "tracker"
     assert page(client, trip, HTTP_HOST=PUBLIC_HOST).status_code == 404
     assert page(client, trip).status_code == 404  # e.g. the SSH port-forward to localhost
+    map_data = f"/t/{trip.public_slug}/map"
+    assert client.get(map_data, HTTP_HOST=PUBLIC_HOST).status_code == 404
+    assert client.get(map_data).status_code == 404
 
 
 def test_sharing_switched_off_answers_nothing(client, published, settings):
@@ -170,3 +176,128 @@ def test_the_renderer_reads_as_travel_public():
             cursor.execute("SELECT current_user")
             assert cursor.fetchone()[0] == "travel_public"
     assert current_role() == before
+
+
+# --- The interactive map (item 39, D-440) --------------------------------------------------------
+
+
+def _fake_build(tmp_path, settings):
+    """A built SPA's Vite manifest: the map entry imports a shared chunk carrying the CSS."""
+    vite = tmp_path / "app" / ".vite"
+    vite.mkdir(parents=True)
+    (vite / "manifest.json").write_text(
+        json.dumps(
+            {
+                "src/public/map.ts": {
+                    "file": "assets/publicmap-abc123.js",
+                    "isEntry": True,
+                    "imports": ["_shared-x.js"],
+                },
+                "_shared-x.js": {"file": "assets/shared-x.js", "css": ["assets/shared-x.css"]},
+                "index.html": {"file": "assets/index-y.js", "css": ["assets/index-y.css"]},
+            }
+        )
+    )
+    settings.SPA_ROOT = tmp_path
+
+
+def test_with_a_build_the_map_script_comes_only_from_this_origin(
+    client, published, settings, tmp_path
+):
+    _fake_build(tmp_path, settings)
+    _alice, trip = published
+    response = page(client, trip)
+    body = response.content.decode()
+    assert '<script type="module" src="/app/assets/publicmap-abc123.js"></script>' in body
+    assert '<link rel="stylesheet" href="/app/assets/shared-x.css">' in body
+    assert "index-y" not in body  # only the map entry's own chunks
+    assert body.count("<script") == 1  # no inline script
+    assert f'data-src="/t/{trip.public_slug}/map"' in body
+    assert "<svg" in body  # still there for visitors without script
+    csp = dict(
+        part.strip().split(" ", 1) for part in response["Content-Security-Policy"].split(";")
+    )
+    assert csp["default-src"] == "'none'"
+    assert csp["script-src"] == "'self'"
+    assert "unsafe" not in response["Content-Security-Policy"]
+    assert csp["connect-src"] == f"'self' {settings.BASEMAP_ORIGIN}"
+    assert csp["frame-ancestors"] == "'none'" and csp["base-uri"] == "'none'"
+    assert response["X-Robots-Tag"] == "noindex, nofollow"
+
+
+def test_a_trip_without_lines_or_a_profile_page_runs_no_script(
+    client, published, settings, tmp_path
+):
+    _fake_build(tmp_path, settings)
+    alice, _trip = published
+    with as_owner():
+        PublicProfile.objects.create(user=alice, slug="synthetic-a", display_name="A", enabled=True)
+        bare = TripFactory(owner=alice, visibility="public", public_mode="unlisted")
+    builder.process_queue()
+    for path in (f"/t/{bare.public_slug}", "/u/synthetic-a"):
+        response = client.get(path)
+        assert response.status_code == 200
+        assert "<script" not in response.content.decode()
+        assert "script-src" not in response["Content-Security-Policy"]
+
+
+def test_without_a_build_a_debug_server_points_at_vite(client, published, settings, tmp_path):
+    settings.SPA_ROOT = tmp_path  # nothing built
+    settings.DEBUG = True
+    _alice, trip = published
+    response = page(client, trip, HTTP_HOST="localhost")
+    dev_script = '<script type="module" src="/app/src/public/map.ts"></script>'
+    assert dev_script in response.content.decode()
+    settings.DEBUG = False
+    assert "<script" not in page(client, trip).content.decode()
+
+
+def test_the_map_data_is_the_snapshots_lines_and_their_mode_only(client, published):
+    alice, trip = published
+    with as_owner():
+        client.force_login(alice)
+    response = client.get(f"/t/{trip.public_slug}/map")
+    assert response.status_code == 200
+    assert response["Content-Type"] == "application/geo+json"
+    assert response["X-Robots-Tag"] == "noindex, nofollow"
+    assert response["Cache-Control"] == "no-store"
+    assert not response.cookies
+    data = response.json()
+    assert data["type"] == "FeatureCollection"
+    (feature,) = data["features"]
+    assert feature["properties"] == {"mode": "drive"}
+    assert feature["geometry"]["coordinates"] == [[-97.0, 37.7], [-96.0, 37.7]]
+    assert set(data) == {"type", "features"}
+    assert client.get("/t/" + "A" * 22 + "/map").status_code == 404
+    with as_owner():
+        Trip.objects.filter(pk=trip.pk).update(visibility="family", public_mode="")
+    assert client.get(f"/t/{trip.public_slug}/map").status_code == 404
+
+
+# --- Indexing (item 39, D-440) -------------------------------------------------------------------
+
+
+def test_indexing_follows_the_profiles_opt_in(client, published):
+    alice, trip = published
+    with as_owner():
+        PublicProfile.objects.create(user=alice, slug="synthetic-a", display_name="A", enabled=True)
+        Trip.objects.filter(pk=trip.pk).update(public_mode="listed")
+    builder.process_queue()
+    listed = f"/u/synthetic-a/{trip.public_slug}"
+    for path in ("/u/synthetic-a", listed, f"/t/{trip.public_slug}"):
+        response = client.get(path)
+        assert response["X-Robots-Tag"] == "noindex, nofollow", path
+        assert '<meta name="robots" content="noindex, nofollow">' in response.content.decode()
+    with as_owner():
+        PublicProfile.objects.filter(user=alice).update(allow_indexing=True)
+    for path in ("/u/synthetic-a", listed):
+        response = client.get(path)
+        assert response["X-Robots-Tag"] == "index, follow, noarchive", path
+        meta = '<meta name="robots" content="index, follow, noarchive">'
+        assert meta in response.content.decode()
+    # The unlisted address, the map data and photos stay out of search engines.
+    assert page(client, trip)["X-Robots-Tag"] == "noindex, nofollow"
+    assert client.get(f"/t/{trip.public_slug}/map")["X-Robots-Tag"] == "noindex, nofollow"
+    with as_owner():
+        PublicProfile.objects.filter(user=alice).update(allow_indexing=False)
+    assert client.get("/u/synthetic-a")["X-Robots-Tag"] == "noindex, nofollow"

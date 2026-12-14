@@ -63,7 +63,12 @@ function addLines(map: MapLibre, data: Lines) {
     paint: {
       "line-color": MODE_COLOR,
       "line-width": 3.5,
-      "line-dasharray": ["case", ["==", ["get", "mode"], "flight"], ["literal", [2, 1.5]], ["literal", [1]]],
+      "line-dasharray": [
+        "case",
+        ["==", ["get", "mode"], "flight"],
+        ["literal", [2, 1.5]],
+        ["literal", [1]],
+      ],
     },
   });
 }
@@ -71,7 +76,10 @@ function addLines(map: MapLibre, data: Lines) {
 export async function mountPublicMap(container: HTMLElement): Promise<void> {
   const src = container.dataset.src;
   if (!src?.startsWith("/t/")) return;
-  const response = await fetch(src, { credentials: "omit", headers: { Accept: "application/geo+json" } });
+  const response = await fetch(src, {
+    credentials: "omit",
+    headers: { Accept: "application/geo+json" },
+  });
   if (!response.ok) return;
   const data = (await response.json()) as Lines;
   const bounds = linesBounds(data);
