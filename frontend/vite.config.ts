@@ -66,6 +66,8 @@ export default defineConfig({
       "/healthz": { target: backend },
       // Public trip pages and their photos (item 38): Django's own pages, as in production.
       "^/(t|u|pm)/": { target: backend },
+      // The self-hosted basemap's archives, glyphs and sprites (item 46c): same origin, ranges pass through.
+      "/basemap": { target: backend },
     },
   },
   // MapLibre alone is ~800 kB minified; it is one cacheable chunk, not a sign of bloat.
