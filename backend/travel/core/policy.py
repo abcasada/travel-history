@@ -171,6 +171,18 @@ def can_manage_public_profile(user) -> bool:
     return is_family(user)
 
 
+def can_use_as_avatar(user, media) -> bool:
+    """A public profile's picture: one of the user's own uploaded photos, already processed
+    (its stripped thumbnail re-encode is what is published, D-220; item 39, D-440).
+    `app.public_guard_profile_avatar` agrees in SQL."""
+    return (
+        can_manage_public_profile(user)
+        and media.author_id == user.pk
+        and media.source == "local"
+        and bool(media.thumb_path)
+    )
+
+
 def can_set_trip_purpose(user, trip: Trip, purpose: Purpose) -> bool:
     """Purposes are per user: a trip takes only its owner's (so another user's purpose names
     never surface on a trip). For a new trip, pass an unsaved Trip owned by the creator."""

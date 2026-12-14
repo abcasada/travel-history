@@ -402,13 +402,16 @@ SILENCED_SYSTEM_CHECKS = ["security.W021", "security.W008"]
 # which this setting doesn't cover.
 DATA_UPLOAD_MAX_MEMORY_SIZE = env.int("DATA_UPLOAD_MAX_MEMORY_SIZE", 2621440)
 
+# The basemap's host (OpenFreeMap; frontend/src/config.ts names its style): the only third
+# party the app's pages and the public trip map (item 39) load anything from.
+BASEMAP_ORIGIN = "https://tiles.openfreemap.org"
 SECURE_CSP = {
     "default-src": ["'self'"],
     "script-src": ["'self'"],
     "style-src": ["'self'", "'unsafe-inline'"],  # MapLibre sets inline styles
-    "img-src": ["'self'", "data:", "blob:", "https://tiles.openfreemap.org"],
-    "connect-src": ["'self'", "https://tiles.openfreemap.org"],
-    "font-src": ["'self'", "https://tiles.openfreemap.org"],
+    "img-src": ["'self'", "data:", "blob:", BASEMAP_ORIGIN],
+    "connect-src": ["'self'", BASEMAP_ORIGIN],
+    "font-src": ["'self'", BASEMAP_ORIGIN],
     "worker-src": ["'self'", "blob:"],
     "frame-ancestors": ["'none'"],
     "base-uri": ["'self'"],

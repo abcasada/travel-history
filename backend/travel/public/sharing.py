@@ -13,10 +13,12 @@ from typing import Any
 
 from django.conf import settings
 from django.db import DatabaseError, IntegrityError, transaction
+from django.utils import timezone
 
 from travel.accounts.models import PublicProfile
 from travel.core import policy
 from travel.core.choices import Visibility
+from travel.media.models import Media
 from travel.trips.models import Trip, new_public_slug
 from travel.trips.services import TripError, guarded_write
 
@@ -77,6 +79,7 @@ def sharing_out(user, trip: Trip) -> dict[str, Any]:
         "path": f"/t/{trip.public_slug}" if mode != "off" else None,
         "profile_path": _profile_path(user, trip),
         "description": trip.public_description,
+        "show_times": trip.public_show_times,
         "published_at": state.get("published_at"),
         "pending": bool(state.get("pending")),
         "failed": bool(state.get("failed")),
@@ -90,6 +93,7 @@ def set_sharing(
     *,
     mode: str | None = None,
     description: str | None = None,
+    show_times: bool | None = None,
     new_link: bool = False,
 ) -> Trip:
     """Change a trip's public sharing; the page is rebuilt (or withdrawn) before this returns."""
@@ -104,6 +108,8 @@ def set_sharing(
         if len(description) > DESCRIPTION_MAX:
             raise TripError(422, f"the description is longer than {DESCRIPTION_MAX} characters")
         trip.public_description = description
+    if show_times is not None:
+        trip.public_show_times = show_times
     if turning_on:
         trip.visibility = Visibility.PUBLIC
         trip.public_mode = mode
@@ -118,6 +124,7 @@ def set_sharing(
                 "visibility",
                 "public_mode",
                 "public_description",
+                "public_show_times",
                 "public_slug",
                 "updated_at",
             ]
@@ -149,35 +156,80 @@ def set_public_photos(user, trip: Trip, media_ids: list[int]) -> int:
 
 # --- Public profile --------------------------------------------------------------------------
 
+BIO_MAX = 1000
+
 
 def profile_out(user) -> dict[str, Any]:
     profile = own_profile(user)
     if profile is None:
-        return {"enabled": False, "slug": "", "display_name": "", "path": None}
+        return {
+            "enabled": False,
+            "slug": "",
+            "display_name": "",
+            "bio": "",
+            "avatar_media_id": None,
+            "allow_indexing": False,
+            "indexing_allowed_at": None,
+            "path": None,
+        }
     return {
         "enabled": profile.enabled,
         "slug": profile.slug,
         "display_name": profile.display_name,
+        "bio": profile.bio,
+        "avatar_media_id": profile.avatar_id,
+        "allow_indexing": profile.allow_indexing,
+        "indexing_allowed_at": profile.indexing_allowed_at,
         "path": f"/u/{profile.slug}" if profile.enabled else None,
     }
 
 
-def set_profile(user, *, enabled: bool, slug: str, display_name: str) -> dict[str, Any]:
+def _avatar(user, media_id: int | None) -> Media | None:
+    if media_id is None:
+        return None
+    # Looked up under the caller's RLS: a photo they can't see is no photo at all.
+    media = Media.objects.filter(pk=media_id).first()
+    if media is None or not policy.can_use_as_avatar(user, media):
+        raise TripError(422, "the profile picture must be one of your own photos")
+    return media
+
+
+def set_profile(
+    user,
+    *,
+    enabled: bool,
+    slug: str,
+    display_name: str,
+    bio: str = "",
+    avatar_media_id: int | None = None,
+    allow_indexing: bool = False,
+) -> dict[str, Any]:
     if not policy.can_manage_public_profile(user):
         raise TripError(403, "not allowed")
     slug = slug.strip().lower()
     display_name = display_name.strip()
+    bio = bio.strip()
     if enabled or slug:
         if not PROFILE_SLUG.match(slug) or slug in RESERVED_PROFILE_SLUGS:
             raise TripError(422, "the address takes 3 to 40 lower-case letters, digits and hyphens")
     if enabled and not display_name:
         raise TripError(422, "a public profile needs a name")
+    if len(bio) > BIO_MAX:
+        raise TripError(422, f"the bio is longer than {BIO_MAX} characters")
     if enabled and not settings.TRAVEL_PUBLIC_SHARING:
         raise TripError(409, OFF_ON_SERVER)
+    avatar = _avatar(user, avatar_media_id)
     profile = own_profile(user) or PublicProfile(user_id=user.pk)
     profile.enabled = enabled
     profile.slug = slug or profile.slug
     profile.display_name = display_name
+    profile.bio = bio
+    profile.avatar = avatar
+    if allow_indexing and not profile.allow_indexing:
+        profile.indexing_allowed_at = timezone.now()  # when the owner opted in (D-440)
+    elif not allow_indexing:
+        profile.indexing_allowed_at = None
+    profile.allow_indexing = allow_indexing
     try:
         with transaction.atomic():
             if not profile.slug:
@@ -186,4 +238,8 @@ def set_profile(user, *, enabled: bool, slug: str, display_name: str) -> dict[st
             profile.save()
     except IntegrityError:
         raise TripError(409, "that address is taken") from None
+    except DatabaseError as error:
+        if getattr(error.__cause__, "sqlstate", "") == "42501":
+            raise TripError(422, "the profile picture must be one of your own photos") from None
+        raise
     return profile_out(user)

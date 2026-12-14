@@ -69,7 +69,15 @@ export default defineConfig({
     },
   },
   // MapLibre alone is ~800 kB minified; it is one cacheable chunk, not a sign of bloat.
-  build: { outDir: "dist", sourcemap: true, chunkSizeWarningLimit: 1200 },
+  build: {
+    outDir: "dist",
+    sourcemap: true,
+    chunkSizeWarningLimit: 1200,
+    // A second entry: the public trip page's map (src/public/map.ts, item 39), which Django's
+    // public pages load from the manifest (travel/public/assets.py), outside the SPA.
+    manifest: true,
+    rolldownOptions: { input: { main: "index.html", publicmap: "src/public/map.ts" } },
+  },
   test: {
     environment: "jsdom",
     globals: true,

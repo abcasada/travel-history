@@ -3,19 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex, nofollow">
+<meta name="robots" content="{{ robots }}">
 <meta name="referrer" content="no-referrer">
 <title>{{ trip.title }}</title>
 <style>{{ css|safe }}</style>
+{% if map_assets %}{% for href in map_assets.styles %}<link rel="stylesheet" href="{{ href }}">
+{% endfor %}<script type="module" src="{{ map_assets.script }}"></script>{% endif %}
 </head>
 <body>
 <main>
 <h1>{{ trip.title }}</h1>
 <p class="muted">{{ trip.dates }}{% if trip.participants %} · with {{ trip.participants|join:", " }}{% endif %}</p>
 {% if trip.description %}<p>{{ trip.description|linebreaksbr }}</p>{% endif %}
-{% if map %}<figure>{{ map|safe }}<figcaption>Routes near homes are left out.{% for credit in trip.attribution %} {{ credit }}{% endfor %}</figcaption></figure>{% endif %}
+{% if map %}<figure>{% if map_assets %}<div id="public-map" class="map" data-src="/t/{{ slug }}/map" role="region" aria-label="Interactive route map" hidden></div>{% endif %}<div data-map-fallback>{{ map|safe }}</div><figcaption>Routes near homes are left out.{% for credit in trip.attribution %} {{ credit }}{% endfor %}</figcaption></figure>{% endif %}
 {% if trip.stops %}<h2>Stops</h2>
-<ol>{% for stop in trip.stops %}<li>{{ stop.label }}{% if stop.date %} <span class="muted">{{ stop.date }}</span>{% endif %}</li>{% endfor %}</ol>{% endif %}
+<ol>{% for stop in trip.stops %}<li>{{ stop.label }}{% if stop.date %} <span class="muted">{{ stop.date }}{% if stop.times %} {{ stop.times }}{% endif %}</span>{% endif %}</li>{% endfor %}</ol>{% endif %}
 {% if photos %}<h2>Photos</h2>
 <div class="photos">{% for photo in photos %}<a href="/pm/{{ photo.id }}/display"><img src="/pm/{{ photo.id }}/thumb" alt="Trip photo" loading="lazy"></a>{% endfor %}</div>{% endif %}
 {% if trip.notes %}<h2>Notes</h2>

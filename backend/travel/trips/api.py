@@ -156,6 +156,9 @@ class TripSharingOut(Schema):
         description="/u/<profile>/<slug> while listed and the caller's profile is on"
     )
     description: str = Field(description="the owner's words for the public page")
+    show_times: bool = Field(
+        description="stops show their local times as well as dates (off: dates only)"
+    )
     published_at: dt.datetime | None = Field(description="when the public page was last built")
     pending: bool = Field(description="a change waits for the next build (seconds)")
     failed: bool = Field(description="the last build failed: the page is withdrawn")

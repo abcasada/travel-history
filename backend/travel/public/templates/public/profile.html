@@ -3,13 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex, nofollow">
+<meta name="robots" content="{{ robots }}">
 <meta name="referrer" content="no-referrer">
 <title>{{ profile.display_name }}</title>
 <style>{{ css|safe }}</style>
 </head>
 <body>
 <main>
+{% if profile.avatar %}<img class="avatar" src="/pm/{{ profile.avatar }}/avatar" alt="">{% endif %}
 <h1>{{ profile.display_name }}</h1>
 {% if profile.bio %}<p>{{ profile.bio|linebreaksbr }}</p>{% endif %}
 {% if trips %}<ul>{% for trip in trips %}<li><a href="/u/{{ profile.slug }}/{{ trip.slug }}">{{ trip.title }}</a> <span class="muted">{{ trip.dates }}</span></li>{% endfor %}</ul>

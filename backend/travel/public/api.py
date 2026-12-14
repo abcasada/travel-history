@@ -33,6 +33,10 @@ class TripSharingIn(Schema):
     description: str | None = Field(
         None, max_length=sharing.DESCRIPTION_MAX, description="the words on the public page"
     )
+    show_times: bool | None = Field(
+        None,
+        description="stops also show their local times (off: dates only, the default)",
+    )
     new_link: bool = Field(
         False, description="give the page a new address; the old link stops working"
     )
@@ -47,6 +51,8 @@ class PublicPreviewLegOut(Schema):
 class PublicPreviewStopOut(Schema):
     label: str = Field(description="town, region, country: never the place's own name")
     date: dt.date | None
+    arrive_time: str | None = Field(None, description="local HH:MM, only with show_times")
+    depart_time: str | None = Field(None, description="local HH:MM, only with show_times")
 
 
 class PublicPreviewNoteOut(Schema):
@@ -100,12 +106,23 @@ class PublicProfileIn(Schema):
     enabled: bool
     slug: str = Field("", max_length=40, description="the address: /u/<slug>")
     display_name: str = Field("", max_length=150)
+    bio: str = Field("", max_length=sharing.BIO_MAX, description="a few words about you")
+    avatar_media_id: int | None = Field(
+        None, description="one of your own photos as the profile picture (its thumbnail)"
+    )
+    allow_indexing: bool = Field(
+        False, description="let search engines index the profile and its listed trips"
+    )
 
 
 class PublicProfileOut(Schema):
     enabled: bool
     slug: str
     display_name: str
+    bio: str
+    avatar_media_id: int | None = Field(description="shown through the private /media/{id}")
+    allow_indexing: bool
+    indexing_allowed_at: dt.datetime | None = Field(description="when indexing was allowed")
     path: str | None = Field(description="/u/<slug> while enabled")
 
 
@@ -122,6 +139,7 @@ def put_sharing(request: HttpRequest, trip_id: int, payload: TripSharingIn):
             trip,
             mode=payload.mode,
             description=payload.description,
+            show_times=payload.show_times,
             new_link=payload.new_link,
         )
     except TripError as error:
@@ -168,6 +186,9 @@ def put_public_profile(request: HttpRequest, payload: PublicProfileIn):
             enabled=payload.enabled,
             slug=payload.slug,
             display_name=payload.display_name,
+            bio=payload.bio,
+            avatar_media_id=payload.avatar_media_id,
+            allow_indexing=payload.allow_indexing,
         )
     except TripError as error:
         _fail(error)

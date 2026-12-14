@@ -13,7 +13,8 @@
    and not computable from anything public. A piece shorter than its trims is dropped.
 3. Times: with the trip's `public_show_times` (owner opt-in, off by default, Q-11) each stop
    outside the zones also shows its local arrival and departure time, when they are exact.
-   Leg times are never published (a leg's mode is only line styling, D-36).
+   Leg times are never published (a leg's mode is only line styling, D-36). Only the trip's
+   owner (an Admin or Member) turns them on, also in SQL; anyone may turn them off.
 4. `public.public_builder_version()` is 2: the sweep and `migrate` rebuild every snapshot.
 """
 
@@ -290,6 +291,24 @@ END $$;
 CREATE TRIGGER media_avatar_changed AFTER UPDATE ON media_media
 FOR EACH ROW EXECUTE FUNCTION app.public_avatar_media_changed();
 
+-- Times on the public page are the owner's choice, like publishing itself (Q-11; D-440).
+CREATE FUNCTION app.public_guard_trip_times() RETURNS trigger
+LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
+BEGIN
+  IF current_user = 'travel_owner' THEN
+    RETURN NEW;
+  END IF;
+  IF NEW.public_show_times
+     AND (TG_OP = 'INSERT' OR NOT OLD.public_show_times)
+     AND NOT (NEW.owner_id = app.user_id() AND app.can_create()) THEN
+    RAISE EXCEPTION 'only the trip''s owner shows times on its public page'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER trip_public_times_guard BEFORE INSERT OR UPDATE ON trips_trip
+FOR EACH ROW EXECUTE FUNCTION app.public_guard_trip_times();
+
 REVOKE EXECUTE ON FUNCTION public.public_trim_key() FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION public.public_trim_m(bytea, bigint, bigint, integer, text) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION public.public_trim_ends(geometry, geometry, bytea, bigint, bigint)
@@ -297,6 +316,8 @@ REVOKE EXECUTE ON FUNCTION public.public_trim_ends(geometry, geometry, bytea, bi
 """
 
 BACKWARD = r"""
+DROP TRIGGER trip_public_times_guard ON trips_trip;
+DROP FUNCTION app.public_guard_trip_times();
 DROP TRIGGER media_avatar_changed ON media_media;
 DROP FUNCTION app.public_avatar_media_changed();
 DROP TRIGGER publicprofile_avatar_guard ON accounts_publicprofile;
