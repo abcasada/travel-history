@@ -31,6 +31,16 @@ pytestmark = pytest.mark.django_db(databases=["default", "ratelimit"])
 ACTORS = ("admin", "alice", "bob", "carol", "victor", "ivan", "anon")
 
 
+def pin_homes():
+    """The family's homes are addresses only; sharing needs every home pinned (S-2, D-450)."""
+    from django.contrib.gis.geos import Point
+
+    from travel.history.models import HomePeriod
+
+    with as_owner():
+        HomePeriod.objects.filter(point__isnull=True).update(point=Point(-97.3, 37.7, srid=4326))
+
+
 def sharing_path(f, suffix=""):
     return f"{API}/trips/{f.trips['family'].pk}/sharing{suffix}"
 
@@ -58,6 +68,7 @@ def test_sharing_endpoints_per_actor(client, scenario, settings, case, actor):
     settings.TRAVEL_PUBLIC_SHARING = True
     f = scenario
     method, suffix, body, expected = API_CASES[case]
+    pin_homes()
     if body == "bob_photo":
         body = {"media_ids": [f.bob_photo.pk]}
     response = call(as_actor(client, f, actor), method, sharing_path(f, suffix), body)
@@ -85,6 +96,7 @@ def test_a_trip_the_caller_cant_see_answers_404(client, scenario, settings):
 def test_owner_turns_sharing_on_changes_it_and_turns_it_off(client, scenario, settings):
     settings.TRAVEL_PUBLIC_SHARING = True
     f = scenario
+    pin_homes()
     trip = f.trips["family"]
     as_actor(client, f, "alice")
     body = call(client, "PUT", sharing_path(f), {"mode": "unlisted", "description": "Hi"}).json()
@@ -533,6 +545,7 @@ def test_turning_sharing_on_again_and_unlisting_give_a_new_link(client, scenario
     """N-5, through the API: off → on and listed → unlisted each make a new address."""
     settings.TRAVEL_PUBLIC_SHARING = True
     f = scenario
+    pin_homes()
     as_actor(client, f, "alice")
     paths = []
     for mode in ("listed", "unlisted", "off", "unlisted"):
@@ -550,6 +563,7 @@ def test_a_participants_home_without_a_pin_refuses_sharing(client, scenario, set
 
     settings.TRAVEL_PUBLIC_SHARING = True
     f = scenario
+    pin_homes()
     with as_owner():
         TripParticipant.objects.get_or_create(
             trip=f.trips["family"], person=f.bob.person, defaults={"added_by": f.alice}

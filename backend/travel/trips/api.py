@@ -144,13 +144,17 @@ class TripAccessOut(Schema):
 
 class TripSharingOut(Schema):
     """Public sharing (item 38, D-420); only for the trip's core editors (§6.3: the owner, or
-    the Admin, who may read but not change it)."""
+    the Admin, who may read but not change it) and its owner whatever their role (who may turn
+    it off, D-450)."""
 
     mode: Literal["off", "unlisted", "listed"] = Field(
         description="off; an unlisted link; or listed on the owner's public profile"
     )
     available: bool = Field(description="public sharing is on on this server")
     can_change: bool = Field(description="the caller may change it (the trip's owner)")
+    can_withdraw: bool = Field(
+        description="the caller may turn it off (the trip's owner, whatever their role)"
+    )
     path: str | None = Field(description="the public page, /t/<slug>; null while off")
     profile_path: str | None = Field(
         description="/u/<profile>/<slug> while listed and the caller's profile is on"
@@ -162,7 +166,13 @@ class TripSharingOut(Schema):
     published_at: dt.datetime | None = Field(description="when the public page was last built")
     pending: bool = Field(description="a change waits for the next build (seconds)")
     failed: bool = Field(description="the last build failed: the page is withdrawn")
-    radius_m: int = Field(description="privacy zones: routes are cut this far around homes")
+    radius_m: int = Field(
+        description="privacy zones: routes are cut at least this far around every pinned home"
+    )
+    unprotected_homes: int = Field(
+        description="homes without a map pin of people on the trip: none of them is a privacy "
+        "zone, so nothing is published (and sharing can't be turned on) until each has a pin"
+    )
 
 
 class TripOut(Schema):

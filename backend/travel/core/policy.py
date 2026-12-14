@@ -151,9 +151,10 @@ def can_set_trip_visibility(user, trip: Trip, visibility: str) -> bool:
 
 def can_view_trip_sharing(user, trip: Trip) -> bool:
     """Public mode, unlisted-link slug, publication status and the public page's preview: the
-    trip's core editors (§6.3; `app.public_preview` and `app.public_status` agree). The slug is
-    a capability URL, so nobody else needs it (trips API, D-81)."""
-    return can_edit_trip_core(user, trip)
+    trip's core editors, and its owner whatever their role, who may always take the page down
+    (§6.3; `app.public_preview` and `app.public_status` agree; D-450). The slug is a
+    capability URL, so nobody else needs it (trips API, D-81)."""
+    return can_edit_trip_core(user, trip) or can_unshare_trip(user, trip)
 
 
 def can_share_trip(user, trip: Trip) -> bool:
@@ -163,6 +164,13 @@ def can_share_trip(user, trip: Trip) -> bool:
     `app.set_public_photos` agree in SQL). The Admin edits others' trips but never publishes
     them; making a public trip non-public through its visibility stays a core edit."""
     return can_create(user) and trip.owner_id == user.pk and trip.status == "confirmed"
+
+
+def can_unshare_trip(user, trip: Trip) -> bool:
+    """Take one's own trip's public page down (only that): its owner, whatever their role, so a
+    Member who became a Viewer isn't left with a page only the Admin can withdraw (delta review
+    2026-12-14 N-3, D-450; `app.public_unshare` agrees in SQL)."""
+    return is_family(user) and trip.owner_id == user.pk
 
 
 def can_manage_public_profile(user) -> bool:

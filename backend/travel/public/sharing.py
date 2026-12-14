@@ -2,8 +2,10 @@
 D-420): the rules the API applies before the snapshot builder takes over.
 
 Every decision is a `travel.core.policy` function and again in PostgreSQL: only the trip's owner
-(an Admin or Member) makes it public (`app.public_guard_trip`); the preview and status come from
-`app.public_preview` / `app.public_status`, which refuse anyone but the trip's core editors.
+(an Admin or Member) makes it public, describes it or changes its link (`app.public_guard_trip`);
+the owner, whatever their role, takes it down (`app.public_unshare`); the preview and status come
+from `app.public_preview` / `app.public_status`, which refuse anyone but the trip's core editors
+and its owner.
 """
 
 from __future__ import annotations
@@ -76,6 +78,7 @@ def sharing_out(user, trip: Trip) -> dict[str, Any]:
         "mode": mode,
         "available": settings.TRAVEL_PUBLIC_SHARING,
         "can_change": policy.can_share_trip(user, trip),
+        "can_withdraw": policy.can_unshare_trip(user, trip),
         "path": f"/t/{trip.public_slug}" if mode != "off" else None,
         "profile_path": _profile_path(user, trip),
         "description": trip.public_description,
@@ -84,7 +87,17 @@ def sharing_out(user, trip: Trip) -> dict[str, Any]:
         "pending": bool(state.get("pending")),
         "failed": bool(state.get("failed")),
         "radius_m": settings.TRAVEL_PRIVACY_ZONE_RADIUS_M,
+        "unprotected_homes": int(state.get("unprotected_homes") or 0),
     }
+
+
+def _unprotected(count: int) -> str:
+    homes = "1 home" if count == 1 else f"{count} homes"
+    verb = "has" if count == 1 else "have"
+    return (
+        f"{homes} of people on this trip {verb} no map pin, so the page couldn't keep away from "
+        "them: give every home a pin on the Homes page first"
+    )
 
 
 def set_sharing(
@@ -96,14 +109,32 @@ def set_sharing(
     show_times: bool | None = None,
     new_link: bool = False,
 ) -> Trip:
-    """Change a trip's public sharing; the page is rebuilt (or withdrawn) before this returns."""
+    """Change a trip's public sharing; the page is rebuilt (or withdrawn) before this returns.
+
+    The owner who may no longer share (a Viewer now) may still turn it off, and only that
+    (N-3, D-450). A link is new whenever sharing is turned on again or a listed trip becomes
+    unlisted (N-5; `app.public_guard_trip` makes it)."""
     if not policy.can_share_trip(user, trip):
+        only_off = (
+            mode == "off" and description is None and show_times is None and not new_link
+        )
+        if only_off and policy.can_unshare_trip(user, trip):
+            with guarded_write():
+                builder.unshare(trip.pk)
+            trip.refresh_from_db(fields=["visibility", "public_mode", "updated_at"])
+            return trip
         raise TripError(403, "only the trip's owner shares it")
     if mode is not None and mode not in MODES:
         raise TripError(422, "mode must be off, unlisted or listed")
     turning_on = mode in ("unlisted", "listed")
     if turning_on and not settings.TRAVEL_PUBLIC_SHARING:
         raise TripError(409, OFF_ON_SERVER)
+    if turning_on and mode_of(trip) == "off":
+        # A home without a pin makes no privacy zone; the builder wouldn't publish anyway
+        # (S-2, D-450), so say why now rather than leave a page that never appears.
+        unprotected = int((builder.status(trip.pk) or {}).get("unprotected_homes") or 0)
+        if unprotected:
+            raise TripError(409, _unprotected(unprotected))
     if description is not None:
         if len(description) > DESCRIPTION_MAX:
             raise TripError(422, f"the description is longer than {DESCRIPTION_MAX} characters")
@@ -130,6 +161,8 @@ def set_sharing(
             ]
         )
         builder.rebuild(trip.pk)
+    # The database may have made a new link (turned on again, or no longer listed).
+    trip.refresh_from_db(fields=["public_slug"])
     return trip
 
 

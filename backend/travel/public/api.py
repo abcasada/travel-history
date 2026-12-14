@@ -86,6 +86,10 @@ class PublicPreviewOut(Schema):
     media: list[PublicPreviewPhotoOut]
     attribution: list[str]
     radius_m: int
+    unprotected_homes: int = Field(
+        description="homes without a map pin of people on the trip (never which or whose): "
+        "nothing is published while there are any"
+    )
     legs_total: int
     notes_total: int
     photos_total: int

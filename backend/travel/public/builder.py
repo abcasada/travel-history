@@ -30,6 +30,11 @@ def rebuild(trip_id: int, using: str = "default") -> None:
     _scalar("SELECT app.public_rebuild(%s)", [trip_id], using)
 
 
+def unshare(trip_id: int, using: str = "default") -> bool:
+    """Take the trip's public page down as its owner, whatever their role (N-3, D-450)."""
+    return bool(_scalar("SELECT app.public_unshare(%s)", [trip_id], using))
+
+
 def process_queue(using: str = "default", batch: int = QUEUE_BATCH) -> int:
     """Build every trip queued by the triggers, a batch per transaction. Returns how many."""
     total = 0
@@ -43,7 +48,8 @@ def process_queue(using: str = "default", batch: int = QUEUE_BATCH) -> int:
 
 def queue_stale(using: str = "default") -> int:
     """Queue snapshots built with another radius or builder version, failed builds and
-    snapshots of trips no longer public (the hourly sweep)."""
+    snapshots of trips no longer public, and build whenever any trip is still marked (its job
+    may be lost, D-450): the hourly sweep."""
     return _scalar("SELECT app.public_queue_stale()", [], using)
 
 

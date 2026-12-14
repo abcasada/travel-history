@@ -52,6 +52,12 @@ HOME = Point(-97.3375, LAT, srid=4326)  # Wichita
 MIDWAY = Point(-96.8, LAT, srid=4326)
 AWAY = Point(-96.2, LAT, srid=4326)
 FAR = Point(-95.6, LAT, srid=4326)
+RADIUS = 1000
+# A zone is centred up to a third of the radius off the home and is that much wider, so the home
+# keeps at least the radius on every side; an end is then trimmed 100 to 300 m more (D-450).
+NEAREST_END = RADIUS + 100 - 10
+FURTHEST_END = RADIUS + 2 * RADIUS / 3 + 300 + 10
+
 # Where the raw history point sits: a coordinate that must never surface.
 RAW_LON, RAW_LAT = -98.765432, 38.123456
 
@@ -487,11 +493,12 @@ def test_a_route_from_home_is_cut_at_the_radius(from_home):
     _alice, trip = from_home
     snap = snapshot(trip.pk)
     start = first_point(snap)
-    # The radius, then a further 100 to 300 m trimmed off the end at the zone's edge (D-440).
-    assert 1090 <= metres_between(start, (HOME.x, HOME.y)) <= 1310
+    # At least the radius (the zone is moved and widened, D-450), then a further 100 to 300 m
+    # trimmed off the end at the zone's edge (D-440).
+    assert NEAREST_END <= metres_between(start, (HOME.x, HOME.y)) <= FURTHEST_END
     for part in lines_of(snap):
         for point in part:
-            assert metres_between(point, (HOME.x, HOME.y)) >= 1090
+            assert metres_between(point, (HOME.x, HOME.y)) >= NEAREST_END
     assert state(trip.pk) == (False, 1000, False)
 
 
@@ -502,7 +509,7 @@ def test_changing_the_radius_setting_rebuilds(from_home):
     assert queued_jobs() >= 1
     builder.process_queue()
     start = first_point(snapshot(trip.pk))
-    assert 2590 <= metres_between(start, (HOME.x, HOME.y)) <= 2810
+    assert 2590 <= metres_between(start, (HOME.x, HOME.y)) <= 2500 * 5 / 3 + 310
     assert state(trip.pk) == (False, 2500, False)
     with as_owner():
         assert builder.sync_settings(2500) == 0  # unchanged: nothing to rebuild
@@ -538,7 +545,7 @@ def test_a_pass_by_any_participants_home_is_cut_out():
     for part in lines_of(snap):
         for point in part:
             # cut out, and both new ends trimmed back too (D-440)
-            assert metres_between(point, (MIDWAY.x, MIDWAY.y)) >= 1090
+            assert metres_between(point, (MIDWAY.x, MIDWAY.y)) >= NEAREST_END
     assert snap["stops"] == []
 
 
@@ -570,7 +577,7 @@ def test_adding_a_home_rebuilds_the_trip(from_home):
     assert state(trip.pk)[0] is True
     builder.process_queue()
     last = lines_of(snapshot(trip.pk))[-1][-1]
-    assert 1090 <= metres_between(last, (AWAY.x, AWAY.y)) <= 1310
+    assert NEAREST_END <= metres_between(last, (AWAY.x, AWAY.y)) <= FURTHEST_END
 
 
 def _set_trim_key(key: bytes) -> None:
@@ -592,7 +599,7 @@ def test_trimmed_ends_are_stable_and_keyed(from_home):
         _set_trim_key(key)
         builder.rebuild(trip.pk)
         distances.append(round(metres_between(first_point(snapshot(trip.pk)), (HOME.x, HOME.y))))
-    assert all(1090 <= d <= 1310 for d in distances)
+    assert all(NEAREST_END <= d <= FURTHEST_END for d in distances)
     assert len(set(distances)) > 1  # another key, another trim
 
 
@@ -895,13 +902,6 @@ def test_listed_trips_make_the_profile_unlisted_ones_dont():
 
 # --- 5. Second delta review, 2026-12-14 (item 42d, D-450) --------------------------------------
 
-RADIUS = 1000
-# A zone is centred up to a third of the radius off the home and is that much wider, so the home
-# keeps at least the radius on every side; an end is then trimmed 100 to 300 m more (D-450).
-NEAREST_END = RADIUS + 100 - 10
-FURTHEST_END = RADIUS + 2 * RADIUS / 3 + 300 + 10
-
-
 def toward(origin: Point, bearing: float, metres: float) -> Point:
     """The point `metres` from `origin` on `bearing` (degrees; flat, fine for a few km)."""
     north = metres * math.cos(math.radians(bearing)) / 111_320
@@ -977,6 +977,7 @@ def test_a_home_without_a_map_pin_keeps_the_page_down():
         alice = user_with_person(display_name="Alice")
         bob = user_with_person(display_name="Bob")
         trip = public_trip(alice)
+        ParticipantFactory(trip=trip, person=alice.person, added_by=alice)
         ParticipantFactory(trip=trip, person=bob.person, added_by=alice)
         leg_with_route(trip, alice, 1, line(HOME, MIDWAY, AWAY))
         home = HomePeriod.objects.create(
