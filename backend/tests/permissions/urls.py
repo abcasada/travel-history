@@ -33,4 +33,5 @@ def visible_accounts(request):
 
 
 # Under a public prefix so anonymous requests reach the view (the login wall would redirect).
-urlpatterns = [path("t/probe", visible_trips), path("t/accounts", visible_accounts)]
+# Not /t/, /u/ or /pm/: public pages drop every cookie, so a signed-in probe would be anonymous.
+urlpatterns = [path("icons/probe", visible_trips), path("icons/accounts", visible_accounts)]

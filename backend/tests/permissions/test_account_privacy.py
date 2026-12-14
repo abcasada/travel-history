@@ -163,7 +163,7 @@ def test_me_returns_the_callers_own_identity(client, family, actor):
 @pytest.mark.urls("tests.permissions.urls")
 def test_member_request_sees_own_account_and_family_names(client, family):
     login(client, family.bob)
-    data = client.get("/t/accounts").json()
+    data = client.get("/icons/accounts").json()
     assert data["accounts"] == [
         {"pk": family.bob.pk, "email": family.bob.email, "oidc_sub": family.bob.oidc_sub}
     ]
@@ -174,7 +174,7 @@ def test_member_request_sees_own_account_and_family_names(client, family):
 @pytest.mark.urls("tests.permissions.urls")
 def test_admin_request_sees_every_account(client, family):
     login(client, family.admin)
-    data = client.get("/t/accounts").json()
+    data = client.get("/icons/accounts").json()
     assert [row["pk"] for row in data["accounts"]] == pks(everyone(family))
     emails = {row["pk"]: row["email"] for row in data["accounts"]}
     assert emails[family.alice.pk] == family.alice.email
@@ -185,5 +185,5 @@ def test_admin_request_sees_every_account(client, family):
 def test_anonymous_or_deactivated_request_sees_no_accounts(client, family, actor):
     if actor:
         login(client, getattr(family, actor))
-    data = client.get("/t/accounts").json()
+    data = client.get("/icons/accounts").json()
     assert data == {"accounts": [], "directory": []}
