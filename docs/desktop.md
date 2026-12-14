@@ -24,7 +24,11 @@ prints its time and peak memory. Measured figures are in
 Memory: the container is capped at 3 GiB without swap (`DESKTOP_BUILD_MEMORY`) with two compiler
 jobs (`DESKTOP_JOBS`). Check `free -m` first when a lane is running tests: keep 2 GiB available.
 
-Other commands: `./dev desktop check` compiles the app without packaging, `./dev desktop fmt`
+`./dev desktop smoke [server-url]` starts the built app under Xvfb in a throwaway container,
+first on its setup page, then on the server (default: this checkout's Vite dev server), and
+fails if it exits; screenshots in `e2e/out/desktop-*.png`.
+
+Other commands: `./dev desktop check` runs clippy over the app (compiling it without packaging), `./dev desktop fmt`
 formats the Rust code, `./dev desktop cargo <args>` runs any cargo command, `./dev desktop clean`
 deletes the build output (keeps the crate cache), `./dev desktop image` builds only the image.
 
@@ -99,6 +103,12 @@ the sign-in cookie and page cache in WebKitGTK's store under
   --locked`, then `cargo tauri build --bundles dmg` in `desktop/app`. Unsigned, macOS shows
   "can't be opened" the first time: right-click → Open. Signing and notarising need an Apple
   Developer account (Adam's decision; not needed for his own Mac).
+
+Checked on Linux in the build container (2026-12-14, under Xvfb against a lane's dev stack):
+the setup page and its address check, the restart onto the server, Sign in through the mock
+provider in the window and back, the map (MapLibre on WebKitGTK, software GL), the account's
+pages, and the watched folder end to end (a synthetic export listed, `notes.txt` left out,
+Import read it through the app and the server imported it, then it was no longer offered).
 
 Checks to make on each new platform (they can't be tested in the build container): the Sign in
 round trip through Authentik, a link to another site opening the normal browser,

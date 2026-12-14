@@ -24,6 +24,8 @@ usage() {
 ./dev desktop test       unit tests of desktop/core (origin, navigation, watched-folder scope),
                          clippy over it and rustfmt over desktop/
 ./dev desktop check      clippy over the Tauri app (compiles it without bundling)
+./dev desktop smoke [server-url]  start the built app under Xvfb: the setup page, then the
+                         server (default: this checkout's Vite dev server); screenshots in e2e/out/
 ./dev desktop fmt        format desktop/ with rustfmt
 ./dev desktop cargo <args>  any cargo command in desktop/
 ./dev desktop image      build the image only
@@ -77,6 +79,19 @@ case "$cmd" in
       && cargo fmt --all --check'
     ;;
   check)  run -- cargo clippy --locked -p travel-desktop "$@" -- -D warnings ;;
+  smoke)
+    binary="$cache/target/release/travel-history"
+    [ -x "$binary" ] || die "no build yet: ./dev desktop build"
+    vite="$(env_file_value .env TRAVEL_VITE_PORT)"
+    server="${1:-http://127.0.0.1:${vite:-5173}}"
+    mkdir -p e2e/out
+    ensure_image
+    # Root in a throwaway container: it installs Xvfb there. Host network: the dev stack's
+    # ports are on 127.0.0.1.
+    docker run --rm --network host --memory 2g -e SERVER="$server" -e OWNER="$(id -u):$(id -g)" \
+      -v "$cache/target/release:/app:ro" -v "$REPO_ROOT/desktop/smoke:/smoke:ro" \
+      -v "$REPO_ROOT/e2e/out:/out" "$tag" bash /smoke/run.sh
+    ;;
   fmt)    run -- cargo fmt --all ;;
   cargo)  run -- cargo "$@" ;;
   image)  ensure_image ;;
