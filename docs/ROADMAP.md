@@ -396,7 +396,7 @@ P1. **[H] Parallel readiness (Adam, 2026-11-23; D-98).** Runs alone, in the main
     - RLS, public routes, tokens, rate limits, headers, secrets, dependencies, leak tests;
     - the integrity of trip-detection locking (T20), the merge tool (T35), and transfers (T36).
     - Footprint: read-only (reviewer). Flags: none.
-    - Status: todo
+    - Status: done (2026-12-14; replaced by the delta reviews docs/review/2026-12-13-delta.md and 2026-12-14-delta-2.md on top of 41a)
     - **→ Pause:** the findings summary.
 42b. **[H] Delta-review fixes, part 1** (added 2026-12-13 from docs/review/2026-12-13-delta.md): D-2 (flight re-import loses rule-7 flags after a transfer/join), M-1 (future-dated vehicle period skips the offer), M-2 (photo sweep vs merge race), M-3 (dev copy carries dev credentials), M-4 (lost-phone runbook), M-5 (invite form body limit), M-10 (push worker path check).
     - Footprint: `flights`, `vehicles`, `media`, `core` (devcopy, bodylimit), fe:pwa, docs. Flags: migrations (?).
@@ -454,10 +454,10 @@ P1. **[H] Parallel readiness (Adam, 2026-11-23; D-98).** Runs alone, in the main
    - Status: done (2026-11-24; D-107–D-111)
 42. **[H] Blocker fixes.**
     - Footprint: from item 41's findings. Flags: set when dispatched.
-    - Status: todo
+    - Status: done (2026-12-14; no blockers found; the fixes went in 42b, 42c and 42d)
 43. **[M] Other fixes.**
     - Footprint: from item 41's findings. Flags: set when dispatched.
-    - Status: todo
+    - Status: done (2026-12-14; folded into 42b, 42c and 42d)
 44. **[H] T39 session 1:** Android architecture plus a patterns doc.
     - Footprint: `android` (new top-level dir), docs/design (patterns doc). Flags: none. Can run beside items 33–39 once 32b is done.
     - Status: done (2026-12-12; D-310; `./dev android build|test`, debug APK from an empty cache; release key is Adam's step)
