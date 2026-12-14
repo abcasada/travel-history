@@ -225,6 +225,46 @@ def test_with_a_build_the_map_script_comes_only_from_this_origin(
     assert response["X-Robots-Tag"] == "noindex, nofollow"
 
 
+def _csp(response) -> dict:
+    return dict(
+        part.strip().split(" ", 1) for part in response["Content-Security-Policy"].split(";")
+    )
+
+
+def test_a_page_embeds_the_self_hosted_basemap_only_with_the_public_switch(
+    client, published, settings, tmp_path
+):
+    """D-480: visitors' maps use the app's own basemap only when TRAVEL_BASEMAP_PUBLIC is on
+    too; with the fallback "none" the page no longer allows the hosted basemap's host."""
+    from tests.test_basemap import archive_bytes, install_assets
+
+    _fake_build(tmp_path / "spa", settings)
+    root = tmp_path / "basemap"
+    root.mkdir()
+    (root / "region.pmtiles").write_bytes(archive_bytes())
+    install_assets(root)
+    settings.BASEMAP_DIR = root
+    settings.BASEMAP_SELF_HOSTED = True
+    _alice, trip = published
+
+    settings.BASEMAP_PUBLIC = False
+    plain = page(client, trip)
+    assert "data-basemap" not in plain.content.decode()
+    assert _csp(plain)["connect-src"] == f"'self' {settings.BASEMAP_ORIGIN}"
+
+    settings.BASEMAP_PUBLIC = True
+    on = page(client, trip)
+    body = on.content.decode()
+    assert "data-basemap=" in body and "&quot;base&quot;: &quot;/pm/basemap&quot;" in body
+    assert _csp(on)["connect-src"] == f"'self' {settings.BASEMAP_ORIGIN}"  # fallback "hosted"
+    assert "unsafe" not in on["Content-Security-Policy"]
+
+    settings.BASEMAP_FALLBACK = "none"
+    sealed = page(client, trip)
+    assert _csp(sealed)["connect-src"] == "'self'"
+    assert _csp(sealed)["img-src"] == "'self' data: blob:"
+
+
 def test_a_trip_without_lines_or_a_profile_page_runs_no_script(
     client, published, settings, tmp_path
 ):

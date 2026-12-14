@@ -250,6 +250,28 @@ export interface BakeoffOut {
   summary: BakeoffSummaryOut;
 }
 
+export interface BasemapArchiveOut {
+  /** west, south, east, north in degrees */
+  bounds: number[];
+  bytes: number;
+  maxzoom: number;
+  minzoom: number;
+  name: string;
+}
+
+export interface BasemapOut {
+  /** path prefix of the archives, glyphs and sprites (same origin) */
+  base: string;
+  /** the Protomaps build the archives were cut from, or empty */
+  build: string;
+  /** true when TRAVEL_BASEMAP is on and an archive and the assets are installed */
+  enabled: boolean;
+  /** "hosted": OpenFreeMap outside the extract; "none": never */
+  fallback: string;
+  region: BasemapArchiveOut | null;
+  world: BasemapArchiveOut | null;
+}
+
 export interface BulkRefusalOut {
   reason: string;
   trip_id: number;
@@ -11269,6 +11291,109 @@ export function useSearchAirports<TData = Awaited<ReturnType<typeof searchAirpor
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getSearchAirportsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetBasemapUrl = () => {
+
+
+
+
+  return `/api/v1/reference/basemap`
+}
+
+/**
+ * Which self-hosted basemap files the map can use (docs/basemap.md). `enabled: false`
+ * means the map uses the hosted basemap, as it always did.
+ * @summary Get Basemap
+ */
+export const getBasemap = async ( options?: Parameters<typeof apiFetch>[1]): Promise<BasemapOut> => {
+
+  return apiFetch<BasemapOut>(getGetBasemapUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetBasemapQueryKey = () => {
+    return [
+    `/api/v1/reference/basemap`
+    ] as const;
+    }
+
+
+export const getGetBasemapQueryOptions = <TData = Awaited<ReturnType<typeof getBasemap>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBasemap>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetBasemapQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getBasemap>>> = ({ signal }) => getBasemap({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBasemap>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetBasemapQueryResult = NonNullable<Awaited<ReturnType<typeof getBasemap>>>
+export type GetBasemapQueryError = unknown
+
+
+export function useGetBasemap<TData = Awaited<ReturnType<typeof getBasemap>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBasemap>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getBasemap>>,
+          TError,
+          Awaited<ReturnType<typeof getBasemap>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetBasemap<TData = Awaited<ReturnType<typeof getBasemap>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBasemap>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getBasemap>>,
+          TError,
+          Awaited<ReturnType<typeof getBasemap>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetBasemap<TData = Awaited<ReturnType<typeof getBasemap>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBasemap>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Basemap
+ */
+
+export function useGetBasemap<TData = Awaited<ReturnType<typeof getBasemap>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBasemap>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetBasemapQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

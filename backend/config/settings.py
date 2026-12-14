@@ -403,8 +403,21 @@ SILENCED_SYSTEM_CHECKS = ["security.W021", "security.W008"]
 DATA_UPLOAD_MAX_MEMORY_SIZE = env.int("DATA_UPLOAD_MAX_MEMORY_SIZE", 2621440)
 
 # The basemap's host (OpenFreeMap; frontend/src/config.ts names its style): the only third
-# party the app's pages and the public trip map (item 39) load anything from.
+# party the app's pages and the public trip map (item 39) load anything from, and the fallback
+# outside a self-hosted extract (below).
 BASEMAP_ORIGIN = "https://tiles.openfreemap.org"
+# Self-hosted regional basemap (item 46c, D-480, docs/basemap.md): PMTiles archives, fonts and
+# sprites under /bulk/reference/basemap, served from this origin at /basemap/ (members only),
+# so no new CSP host. Off until Adam turns it on; OpenFreeMap stays the default.
+BASEMAP_SELF_HOSTED = env.bool("TRAVEL_BASEMAP", False)
+BASEMAP_DIR = Path(env.str("TRAVEL_BASEMAP_DIR", str(BULK_DIR / "reference" / "basemap")))
+# Outside the extract: "hosted" falls back to OpenFreeMap (the viewport then goes to it, as
+# today), "none" never asks a third party (the map is empty there beyond the world layer).
+BASEMAP_FALLBACK = env.str("TRAVEL_BASEMAP_FALLBACK", "hosted")
+# Public trip pages (anonymous visitors) use the self-hosted basemap only when this is on too:
+# it opens /pm/basemap/ (rate-limited, no login) on the internet.
+BASEMAP_PUBLIC = env.bool("TRAVEL_BASEMAP_PUBLIC", False)
+PUBLIC_BASEMAP_RATE_PER_IP = env.int("PUBLIC_BASEMAP_RATE_PER_IP", 1200)  # per minute
 SECURE_CSP = {
     "default-src": ["'self'"],
     "script-src": ["'self'"],
@@ -456,6 +469,8 @@ LOGGING = {
 }
 
 # --- Exposure checks -------------------------------------------------------------------------
+if BASEMAP_FALLBACK not in ("hosted", "none"):
+    raise ImproperlyConfigured("TRAVEL_BASEMAP_FALLBACK must be 'hosted' or 'none'")
 if TRAVEL_PUBLIC_SCOPE not in ("tracker", "all"):
     raise ImproperlyConfigured("TRAVEL_PUBLIC_SCOPE must be 'tracker' or 'all'")
 if IDENTITY_PROVISIONER not in ("stub", "manual"):

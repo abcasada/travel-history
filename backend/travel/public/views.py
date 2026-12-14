@@ -17,6 +17,7 @@ from __future__ import annotations
 import base64
 import datetime as dt
 import hashlib
+import json
 import re
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -25,12 +26,14 @@ from functools import wraps
 from django.conf import settings
 from django.db import connections, transaction
 from django.http import FileResponse, HttpRequest, HttpResponse, JsonResponse
+from django.http.response import HttpResponseBase
 from django.template.loader import render_to_string
 from django.views.decorators.csp import csp_override
 from django.views.decorators.http import require_safe
 
 from travel.core import ratelimit
 from travel.core.exposure import not_found as bare_not_found
+from travel.geo import basemap
 from travel.media import store
 
 from . import svg
@@ -83,13 +86,16 @@ def trip_csp(assets: MapAssets | None) -> dict:
     (D-440). The DEBUG dev fallback also lets Vite's dev server inject its styles."""
     if assets is None:
         return PUBLIC_CSP
-    basemap = settings.BASEMAP_ORIGIN
+    # With the self-hosted basemap on for visitors (D-480) the page asks the hosted one only
+    # where the extract ends, and never when the fallback is "none".
+    own = basemap.info(public=True)
+    hosts = [] if own["enabled"] and own["fallback"] == "none" else [settings.BASEMAP_ORIGIN]
     csp = {
         **PUBLIC_CSP,
         "script-src": ["'self'"],
         "style-src": ["'self'", *PUBLIC_CSP["style-src"]],
-        "img-src": ["'self'", "data:", "blob:", basemap],
-        "connect-src": ["'self'", basemap],
+        "img-src": ["'self'", "data:", "blob:", *hosts],
+        "connect-src": ["'self'", *hosts],
         "worker-src": ["'self'", "blob:"],
     }
     if assets.dev:
@@ -107,6 +113,10 @@ def _page_rate() -> ratelimit.Rate:
 
 def _media_rate() -> ratelimit.Rate:
     return ratelimit.Rate(limit=settings.PUBLIC_MEDIA_RATE_PER_IP, period=60)
+
+
+def _basemap_rate() -> ratelimit.Rate:
+    return ratelimit.Rate(limit=settings.PUBLIC_BASEMAP_RATE_PER_IP, period=60)
 
 
 @contextmanager
@@ -139,7 +149,16 @@ def _page(template: str, context: dict, robots: str = NOINDEX) -> HttpResponse:
 
 def _trip_page(context: dict, robots: str = NOINDEX) -> HttpResponse:
     assets = map_assets() if context["map"] else None
-    response = _page("public/trip.html", {**context, "map_assets": assets}, robots)
+    own = basemap.info(public=True)
+    response = _page(
+        "public/trip.html",
+        {
+            **context,
+            "map_assets": assets,
+            "basemap_json": json.dumps(own) if own["enabled"] else "",
+        },
+        robots,
+    )
     response._csp_config = trip_csp(assets)  # type: ignore[attr-defined]  # what django.views.decorators.csp sets
     return response
 
@@ -354,6 +373,23 @@ def _file(relative: str) -> HttpResponse:
     response["Content-Disposition"] = "inline"
     response["X-Content-Type-Options"] = "nosniff"
     return _headers(response, MEDIA_CACHE_CONTROL)  # type: ignore[arg-type]  # a file response
+
+
+@require_safe
+@ratelimit.limit("public-basemap", _basemap_rate)
+def basemap_file(request: HttpRequest, relative: str) -> HttpResponseBase:
+    """The self-hosted basemap for visitors of a public trip page (D-480): only when public
+    pages are on and TRAVEL_BASEMAP_PUBLIC is set (the files are public map data, but this is an
+    unauthenticated range server on the internet, so it is rate-limited and off by default)."""
+    if not pages_on() or not basemap.info(public=True)["enabled"]:
+        return not_found()
+    path = basemap.resolve(relative)
+    if path is None:
+        return not_found()
+    response = basemap.serve(request, path, cache_control="public, max-age=300")
+    response["X-Robots-Tag"] = NOINDEX
+    response["Referrer-Policy"] = "no-referrer"
+    return response
 
 
 @require_safe

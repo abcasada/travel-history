@@ -5,6 +5,7 @@ from travel.accounts import access_views
 from travel.accounts import views as auth_views
 from travel.core import spa
 from travel.core import views as core_views
+from travel.geo import basemap_views
 from travel.tracking import views as tracking_views
 
 urlpatterns = [
@@ -23,6 +24,8 @@ urlpatterns = [
     re_path(r"^api/v1/ingest/owntracks/?$", tracking_views.owntracks, name="ingest-owntracks"),
     re_path(r"^api/v1/ingest/overland/?$", tracking_views.overland, name="ingest-overland"),
     path("api/v1/", api.urls),
+    # The self-hosted basemap (item 46c): ranges of PMTiles archives, glyphs, sprites; members only.
+    path("basemap/<path:relative>", basemap_views.basemap_file, name="basemap-file"),
     # Public pages (permissions.md §6.5): their own URLconf, reading only the snapshot tables as
     # travel_public; 404 unless public pages are on (travel.public.sharing.pages_on).
     path("", include("travel.public.urls")),

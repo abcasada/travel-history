@@ -15,7 +15,7 @@
 <h1>{{ trip.title }}</h1>
 <p class="muted">{{ trip.dates }}{% if trip.participants %} · with {{ trip.participants|join:", " }}{% endif %}</p>
 {% if trip.description %}<p>{{ trip.description|linebreaksbr }}</p>{% endif %}
-{% if map %}<figure>{% if map_assets %}<div id="public-map" class="map" data-src="/t/{{ slug }}/map" role="region" aria-label="Interactive route map" hidden></div>{% endif %}<div data-map-fallback>{{ map|safe }}</div><figcaption>Routes near homes are left out.{% for credit in trip.attribution %} {{ credit }}{% endfor %}</figcaption></figure>{% endif %}
+{% if map %}<figure>{% if map_assets %}<div id="public-map" class="map" data-src="/t/{{ slug }}/map"{% if basemap_json %} data-basemap="{{ basemap_json }}"{% endif %} role="region" aria-label="Interactive route map" hidden></div>{% endif %}<div data-map-fallback>{{ map|safe }}</div><figcaption>Routes near homes are left out.{% for credit in trip.attribution %} {{ credit }}{% endfor %}</figcaption></figure>{% endif %}
 {% if trip.stops %}<h2>Stops</h2>
 <ol>{% for stop in trip.stops %}<li>{{ stop.label }}{% if stop.date %} <span class="muted">{{ stop.date }}{% if stop.times %} {{ stop.times }}{% endif %}</span>{% endif %}</li>{% endfor %}</ol>{% endif %}
 {% if photos %}<h2>Photos</h2>

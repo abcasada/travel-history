@@ -778,6 +778,97 @@
         "title": "BakeoffSummaryOut",
         "type": "object"
       },
+      "BasemapArchiveOut": {
+        "properties": {
+          "bounds": {
+            "description": "west, south, east, north in degrees",
+            "items": {
+              "type": "number"
+            },
+            "title": "Bounds",
+            "type": "array"
+          },
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "maxzoom": {
+            "title": "Maxzoom",
+            "type": "integer"
+          },
+          "minzoom": {
+            "title": "Minzoom",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "minzoom",
+          "maxzoom",
+          "bounds",
+          "bytes"
+        ],
+        "title": "BasemapArchiveOut",
+        "type": "object"
+      },
+      "BasemapOut": {
+        "properties": {
+          "base": {
+            "description": "path prefix of the archives, glyphs and sprites (same origin)",
+            "title": "Base",
+            "type": "string"
+          },
+          "build": {
+            "description": "the Protomaps build the archives were cut from, or empty",
+            "title": "Build",
+            "type": "string"
+          },
+          "enabled": {
+            "description": "true when TRAVEL_BASEMAP is on and an archive and the assets are installed",
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "fallback": {
+            "description": "\"hosted\": OpenFreeMap outside the extract; \"none\": never",
+            "title": "Fallback",
+            "type": "string"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BasemapArchiveOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "world": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BasemapArchiveOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "enabled",
+          "base",
+          "fallback",
+          "build",
+          "region",
+          "world"
+        ],
+        "title": "BasemapOut",
+        "type": "object"
+      },
       "BulkRefusalOut": {
         "properties": {
           "reason": {
@@ -16616,6 +16707,37 @@
         "summary": "Search Airports",
         "tags": [
           "flights"
+        ]
+      }
+    },
+    "/api/v1/reference/basemap": {
+      "get": {
+        "description": "Which self-hosted basemap files the map can use (docs/basemap.md). `enabled: false`\nmeans the map uses the hosted basemap, as it always did.",
+        "operationId": "getBasemap",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BasemapOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Get Basemap",
+        "tags": [
+          "reference"
         ]
       }
     },

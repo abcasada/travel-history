@@ -7,7 +7,7 @@ from ninja.errors import HttpError
 
 from travel.core import policy, ratelimit
 
-from . import gazetteer
+from . import basemap, gazetteer
 from .models import Airline
 from .reverse import reverse_geocode
 
@@ -161,3 +161,34 @@ def search_airlines(request, params: Query[AirlineSearchIn]):
         {f: getattr(a, f) for f in ("id", "name", "iata", "icao", "country", "active")}
         for a in rows
     ]
+
+
+# --- The self-hosted basemap (item 46c, D-480) -----------------------------------------------
+
+
+class BasemapArchiveOut(Schema):
+    name: str
+    minzoom: int
+    maxzoom: int
+    bounds: list[float] = Field(description="west, south, east, north in degrees")
+    bytes: int
+
+
+class BasemapOut(Schema):
+    enabled: bool = Field(
+        description="true when TRAVEL_BASEMAP is on and an archive and the assets are installed"
+    )
+    base: str = Field(description="path prefix of the archives, glyphs and sprites (same origin)")
+    fallback: str = Field(description='"hosted": OpenFreeMap outside the extract; "none": never')
+    build: str = Field(description="the Protomaps build the archives were cut from, or empty")
+    region: BasemapArchiveOut | None
+    world: BasemapArchiveOut | None
+
+
+@router.get("/reference/basemap", response=BasemapOut, operation_id="getBasemap")
+def get_basemap(request):
+    """Which self-hosted basemap files the map can use (docs/basemap.md). `enabled: false`
+    means the map uses the hosted basemap, as it always did."""
+    if not policy.is_family(request.user):
+        raise HttpError(403, "not allowed")
+    return basemap.info()
