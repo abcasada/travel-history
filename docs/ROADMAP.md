@@ -232,7 +232,7 @@ Tiers (D-301, 2026-12-12): [S] Sonnet medium (builder-medium), [M] Sonnet high (
     - Status: done (2026-12-14; D-420; public 0002 applied in dev; sharing off in production until Adam turns it on)
 39. **[H] The rest of T37.**
     - Footprint: `public`, backend templates, fe:trips (sharing settings) (?). Flags: migrations (?), api (?).
-    - Status: in progress (2026-12-14, lane 1, Opus high)
+    - Status: done (2026-12-14; D-440; accounts 0011, public 0003 applied in dev)
 **Family go-live slice (40a–40e, 41a, 42a; planned 2026-11-18).**
 - **Goal:** Adam and a few family members sign in at https://travel.adamcasada.com through Authentik with 2FA and add trips.
 - **Adam's decisions:**
@@ -684,3 +684,4 @@ Nature: mech = mechanical, mod = moderate, hard. Size is S/M/L/XL with approxima
 - 2026-12-14: item 38 verified and merged (D-420; `./dev test-quick` 5032 + 509 in the main checkout, lint clean; e2e green in the lane; OpenAPI regenerated after the rebase onto 44c (no diff)). public 0002 applied in dev. Delta review step 27. 39 [H] to lane 1; 43i [S, Sonnet medium] to lane 2 beside it: both touch `trips`, but in disjoint files (39 the sharing API, 43i only the transfer-offer notification hook), so I allowed the pair with explicit file boundaries.
 - 2026-12-14: item 43i verified and merged (`./dev test-quick` 5042 + 509 in the main checkout, lint clean). First Sonnet-medium item: clean on first verification. 40 re-tiered [S] (docs only) and sent to lane 2.
 - 2026-12-14: item 40 verified and merged (docs only; lint clean; the commands it names exist: `./dev vapid-keys` / `manage vapid_keys`, Django's `sendtestemail`, the hook's gitleaks image and `.gitleaks.toml`). Lane 2 idle: every remaining todo is Adam-gated (40c-2, 40c-3, 40e, item 4 after go-live), the final review 41 (after 39), or optional (46a rest awaits Adam's answer; 46b, 46c needs his storage OK, 46d overlaps every backend item).
+- 2026-12-14: item 39 verified and merged (D-440; `./dev test-quick` 5082 + 516 in the main checkout, lint clean; e2e green in the lane; OpenAPI regenerated after the rebase (no diff); go-live.md conflict with 40 resolved into 40's section D). accounts 0011, public 0003 applied in dev. Delta review step 28. Every buildable item before go-live is done. Re-plan of 41 [R] (full review): replaced by a second delta review (4d7cf9c..HEAD, read-only, worktree) on top of 41a and the first delta review, which together covered everything before; dispatched now. 42/43 (fixes from 41) follow from its findings.
