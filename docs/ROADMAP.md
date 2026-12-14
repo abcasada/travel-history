@@ -479,7 +479,7 @@ P1. **[H] Parallel readiness (Adam, 2026-11-23; D-98).** Runs alone, in the main
       - Status: in progress (2026-12-14, lane 2; run at [H]: remote-content IPC surface)
     - **46c [M] T42:** a regional PMTiles basemap. Check its storage against resource-budget.md first; ask Adam if it would exceed the budget.
       - Footprint: fe:map (basemap), compose files (tile serving) (?), docs. Flags: none.
-      - Status: todo
+      - Status: in progress (2026-12-14, lane 1; develops with a Kansas extract, larger downloads need Adam's OK)
     - **46d [M] T45:** backend type checking (mypy + django-stubs).
       - Footprint: every backend app and `config`, `dev` (lint). Flags: none. It overlaps every backend item, so it pairs only with frontend-only or Android items.
       - Status: done (2026-12-14; D-460; `./dev typecheck`, also in `./dev lint`; 12 modules on a documented ignore list to narrow over time)
