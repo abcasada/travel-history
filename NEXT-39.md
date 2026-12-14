@@ -39,7 +39,12 @@ merge if taken).
 
 ## Results (lane 1, 2026-12-14)
 
-- (filled in when the runs finish)
+- `./dev test-quick`: backend 5071 passed, 1 failed:
+  `test_routing_api.py::test_busy_fallback_answers_503_with_retry_after` (a timing test
+  outside this item; its file reran clean, 25/25); frontend 73 files / 516 Vitest + tsc, EXIT=0.
+- `./dev lint`: EXIT=0. `./dev e2e`: EXIT=0 (smoke incl. the anonymous public map, access,
+  PWA incl. the production-build map with no CSP violation; e2e/out/public-trip.png,
+  e2e/out/pwa-public-map.png). The SYNTHETIC trips are deleted by the scripts.
 
 ## For the merge
 
