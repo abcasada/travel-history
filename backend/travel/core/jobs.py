@@ -131,10 +131,13 @@ REGISTRY: dict[str, UserJob] = {
             body="travel.trips.map_matching.backfill",
             cron="57 4 * * *",
         ),
+        # Not a per-user job after all: public snapshots are rebuilt by triggers and the hourly
+        # `public.sweep` task, as the owner role's SQL (item 38, D-420). Kept as the registry's
+        # placeholder example.
         UserJob(
             "public_snapshots",
             (Role.ADMIN.value, Role.MEMBER.value),
-            planned="phase 8 public pages (§6.5), if a periodic rebuild is needed",
+            planned="none: travel.public.tasks (item 38, D-420)",
         ),
     )
 }
