@@ -5,9 +5,9 @@ make the whole app reachable at `https://travel.adamcasada.com`, behind Authenti
 factor. Item 40e carries them out after your "go". Nothing in this file has been done yet. The
 tunnel, DNS and Authentik changes are yours, in their dashboards. Request access is built
 (item 36) but stays off at go-live: you add family members yourself ("Adding a family member");
-["Request access (later)"](#request-access-later) lists what turning it on needs. Public trip
-pages (item 38) are built and stay off too until you turn sharing on: see
-["Public sharing (later)"](#public-sharing-later).
+["Optional extras after go-live"](#optional-extras-after-go-live) lists what turning it on needs
+(email, Web Push, request access, public sharing: each off until you decide). Public trip
+pages (item 38) are built and stay off too.
 
 ## Before you start
 
@@ -31,6 +31,24 @@ All of these must be true:
 The order below keeps every step safe on its own. While the scope is still `tracker`, pointing
 the tunnel at production shows nothing but the two tracker endpoints. The scope flip is the
 moment the app appears, and flipping it back is the fastest way out.
+
+## 0. Pre-exposure checks (Claude runs; do them before you say "go")
+
+From the delta review ([2026-12-13](review/2026-12-13-delta.md), "Not done"). Run all three on a
+**clean, pushed main checkout of the commit you will deploy**, in this order. Each must pass;
+paste a failure to Claude instead of fixing it by hand.
+
+1. **The full test suite:** `./dev test` (backend, then frontend; a long run, stop other stacks
+   and lanes first). Expect everything green, not just the quick suite.
+2. **The go-live rehearsal:** `./dev golive-smoke local`. Expect `PASS`; it removes its own
+   stack afterwards.
+3. **Secret scan of the whole history** (the pre-commit hook scans only what is staged):
+   `docker run --rm -v "$PWD:$PWD" -w "$PWD" --user "$(id -u):$(id -g)" zricethezav/gitleaks:v8.30.1 git --redact --no-banner --config .gitleaks.toml .`
+   Expect "no leaks found". Any finding: stop, don't push or expose anything, tell Claude.
+
+The same review also leaves two notes for item 40e: record the 2026-11-01 to 11-17 dev-server
+exposure in the threat model and decisions log (F-5), and settle the second-factor claim
+against your real Authentik token (F-4, done in 40c-2).
 
 ## 1. Authentik checks
 
@@ -189,85 +207,139 @@ Do this once per person, after go-live:
 The command refuses a person that already has an account and an account that already has a
 person ([auth.md §7.8](design/auth.md)).
 
-## Request access (later)
+## Optional extras after go-live
 
-The public "Request access" form (item 36, D-330) is built and **off** in production
-(`TRAVEL_REQUEST_ACCESS=false` in `.env.prod`). Until you turn it on, nobody can ask; you add
-people as above. Turning it on is yours, in this order, all **pending**:
+Four things stay **off** until you turn them on, each on its own. Do them in this order, because
+later ones need earlier ones: email (A) is needed by request access (C); push (B) is
+independent; public sharing (D) needs only go-live.
 
-1. **Email (Resend, auth.md §7.4):** sign up, add the domain `adamcasada.com`, and add the DNS
-   records the Resend dashboard shows (the `send.` MX and SPF, the `resend._domainkey` DKIM, and
-   the `_dmarc` record if there is none; auth.md §7.4's table, DNS only, not proxied). Create an
-   API key with sending access only. In `.env.prod`: `SMTP_HOST=smtp.resend.com`,
-   `SMTP_PORT=587`, `SMTP_USER=resend`, `SMTP_PASSWORD=<the API key>`,
-   `SMTP_FROM=noreply@adamcasada.com`. Authentik can use the same settings (§7.2 item 7).
-2. **Cloudflare Turnstile:** in the Cloudflare dashboard, Turnstile → Add widget, hostname
-   `travel.adamcasada.com`, mode Managed. Copy the site key and the secret key into `.env.prod`
-   as `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`.
-3. **Switch on:** `TRAVEL_REQUEST_ACCESS=true` in `.env.prod`, keep `IDENTITY_PROVISIONER=manual`
-   and `TRAVEL_PUBLIC_BASE_URL=https://travel.adamcasada.com`, then `./dev prod deploy` (or
-   `./dev prod up`). The server refuses to start with the test Turnstile keys, without an SMTP
-   host, or without an `https://` base URL, and says which.
-4. **Check:** open `https://travel.adamcasada.com/request-access` in a private window, send a
-   request with your own second address, and confirm the "a new request to join" email reaches
-   your Admin account's address. Approve it at the link (you sign in again first); the page then
-   lists the Authentik steps (an invitation for that name and address, group `travel-users`).
-   After their first sign-in, link their account to their person under **Access requests**.
+Who does what: **Adam** = your accounts, DNS, keys and your phone. **Claude** = anything that is
+a command on the server; you can also paste the command yourself. Every secret goes only into
+`~/apps/travel-history-prod/.env.prod` (mode 0600) on the server: never into chat, git or a
+screenshot. After every `.env.prod` change, run `./dev prod up` (or `./dev prod deploy`) so
+`web` and `worker` pick it up.
 
-To turn it off again: `TRAVEL_REQUEST_ACCESS=false` and `./dev prod up`. An Authentik API token
-(auth.md §7.2 step 6) would let approvals create the invitation themselves; that is a later item.
+### A. Email (Resend)
 
-**Personal invite links** (item 37) come with the switch: under **Access requests**, "Invite
-links" makes a link and QR code for one person (sign in again first); opening it shows the form
-filled in, and sending it approves the request as you, once. While the switch is off the links
-answer "not found", and before the scope flip (§4) the public host answers them with 404 too.
+Used for the "new request to join" mail to Admins and later for other notices. Background and
+the full DNS table: [auth.md §7.4](design/auth.md). Do not copy values from here: take them
+from the Resend dashboard.
 
-## Public sharing (later)
+1. **Adam, Resend:** sign up at resend.com. Check: you reach the dashboard.
+2. **Adam, Resend:** **Domains → Add domain**, `adamcasada.com`, then leave the page open.
+   It lists the DNS records to add (usually an MX and a TXT on `send.`, and a DKIM TXT on
+   `resend._domainkey`).
+3. **Adam, Cloudflare:** **DNS → Records**, add each record exactly as Resend shows it. Cautions:
+   - set **Proxy status: DNS only** (grey cloud) on every one;
+   - **never add a second SPF record** on a name that has one (two SPF records break both);
+     Resend's SPF is on `send.`, so the apex needs no change;
+   - the DMARC record `_dmarc` (`v=DMARC1; p=none; rua=mailto:dmarc@adamcasada.com`): if one
+     already exists, **edit it**, don't add another; if there is none, add it.
+4. **Adam, Resend:** press **Verify DNS records** (it can take a few minutes up to a few hours).
+   Check: the domain shows **Verified**.
+5. **Adam, Resend:** **API Keys → Create**, permission **Sending access** only, domain
+   `adamcasada.com`. Copy the key once.
+6. **Adam, server:** in `.env.prod` set
+   `SMTP_HOST=smtp.resend.com`, `SMTP_PORT=587`, `SMTP_USER=resend`,
+   `SMTP_PASSWORD=<the API key>`, `SMTP_USE_TLS=true`, `SMTP_FROM=noreply@adamcasada.com`.
+   Then `./dev prod up`.
+7. **Claude or Adam, test email:** `./dev prod manage sendtestemail you@example.com` (your own
+   address). Check: it arrives within a minute (look in spam once); in the Resend dashboard
+   **Emails** it shows *Delivered*. No error text means Django accepted it; a refusal prints the
+   SMTP error class, not the key.
 
-Public trip pages (item 38, D-420; permissions.md §6.5) are built and **off** in production
-(`TRAVEL_PUBLIC_SHARING=false` in `.env.prod`): nobody can share a trip, and `/t/…`, `/u/…` and
-`/pm/…` answer 404. Even switched on they answer only once the scope is `all` (§4), so nothing
-public exists before go-live. Yours, **pending**, after go-live:
+Authentik can use the same SMTP values ([auth.md §7.2 item 7](design/auth.md)); that is set in
+Authentik's own settings, not here.
 
-1. **Radius:** routes on public pages are cut `TRAVEL_PRIVACY_ZONE_RADIUS_M` metres (default
-   1000, at least 200) around every home of everyone on the trip (Q-11). Change it in
-   `.env.prod` if you like; every `./dev prod deploy` (its `migrate`) copies it into the
-   database and rebuilds every public page with the new radius.
-2. **Switch on:** `TRAVEL_PUBLIC_SHARING=true` in `.env.prod`, then `./dev prod deploy` (or
-   `./dev prod up`).
-3. **Check:** on one of your own trips, open **Public sharing** on the trip page, press
-   **Preview** (it shows exactly what will be public: names only of people who agreed, routes
-   cut around homes, stops by town, no times), choose **Anyone with the link**, save, and open
-   the link in a private window: the trip, no sign-in, and nothing private. Choose **Not
-   public** and the link answers "not found" at once.
-4. **Profiles:** **On my public profile** lists a trip on `/u/<your address>` once you turn the
-   profile on in the same section. Pages ask search engines not to list them.
+### B. Phone notifications (Web Push)
 
-To turn it off again: `TRAVEL_PUBLIC_SHARING=false` and `./dev prod up`; existing pages stop
-answering at once (their snapshots stay and come back if you turn it on again; turning a trip's
-sharing off deletes its snapshot).
-
-## Phone notifications (Web Push, pending)
-
-Built in item 37 (D-370): new requests to join can reach your phone or desktop as a
+Built in item 37 (D-370). New requests to join (and transfer offers) can reach your phone as a
 notification, beside the email. Production sends email only until it has a VAPID key (the key
-the server signs pushes with). Yours, **pending**:
+the server signs pushes with).
 
-1. On the server, in the main checkout: `./dev manage vapid_keys`. It prints one line,
-   `VAPID_PRIVATE_KEY=…`. Add it to `~/apps/travel-history-prod/.env.prod` (mode 0600; keep a
-   copy in your password manager: replacing the key later means every device turns
-   notifications on again). Nothing else is needed: the contact the push services see is
-   `TRAVEL_PUBLIC_BASE_URL`, and `NOTIFY_CHANNELS` defaults to email plus Web Push once the key
-   exists.
-2. `./dev prod deploy` (or `./dev prod up`).
-3. Once the app is reachable over HTTPS (after the scope flip): open it on your phone (Android:
-   Chrome; iPhone: install it to the Home Screen first, iOS 16.4 or later), sign in, and in the
-   account menu (the **Me** tab on a phone) choose **Turn on notifications on this device**, allow
-   them, then **Send a test notification**. Repeat on each device you want them on.
+1. **Claude or Adam, generate the key:** on the server, in the main checkout,
+   `./dev manage vapid_keys`. It prints one line, `VAPID_PRIVATE_KEY=…`. (`./dev vapid-keys`
+   without the underscore is the development one and writes into the dev `.env`: don't use it
+   for production.)
+2. **Adam, server:** paste that line into `.env.prod`. Keep a copy in your password manager:
+   replacing the key later means every device must turn notifications on again. Nothing else
+   is needed: `NOTIFY_CHANNELS` stays empty (email plus Web Push once a key exists), and the
+   contact the push services see is `TRAVEL_PUBLIC_BASE_URL`.
+3. `./dev prod up`.
+4. **Adam, phone** (after the scope flip, over HTTPS): Android: open the app in Chrome. iPhone:
+   Safari, **Share → Add to Home Screen** first (iOS 16.4 or later), then open it from the
+   Home Screen. Sign in, then **Me** tab (desktop: account menu) → **Turn on notifications on
+   this device** → **Allow** → **Send a test notification**. Check: the notification
+   "Travel History" appears within seconds. Repeat on each device.
+5. If the switch isn't offered, the server has no key (step 2/3) or the page isn't HTTPS or
+   installed (iPhone).
 
-The notifications carry no names: "A new request to join" and the page to open, which asks you
-to sign in again before you can approve. They travel through Google's, Apple's, Mozilla's or
-Microsoft's push service (whichever your browser uses), encrypted so the service can't read them.
+Notifications carry no names, only "A new request to join" and the page to open (which asks you
+to sign in again). They travel through Google's, Apple's, Mozilla's or Microsoft's push service,
+encrypted. To turn push off for everyone: remove the line from `.env.prod`, `./dev prod up`.
+
+<a id="request-access-later"></a>
+
+### C. Request access (optional, off by default)
+
+The public "Request access" form (item 36, D-330) is **off** in production
+(`TRAVEL_REQUEST_ACCESS=false`). Until you turn it on, nobody can ask; you add people
+yourself ([Adding a family member](#adding-a-family-member)). Needs A (email) first.
+
+1. **Adam, Cloudflare:** dashboard → **Turnstile → Add widget**. Name it anything, hostname
+   `travel.adamcasada.com`, mode **Managed**. Copy the **site key** and the **secret key**.
+   (Not Cloudflare's test keys: they start `1x000…`, and production refuses them.)
+2. **Adam, server:** in `.env.prod` set `TURNSTILE_SITE_KEY=<site key>` and
+   `TURNSTILE_SECRET_KEY=<secret key>`, `TRAVEL_REQUEST_ACCESS=true`,
+   `IDENTITY_PROVISIONER=manual`, and `TRAVEL_PUBLIC_BASE_URL=https://travel.adamcasada.com`.
+3. `./dev prod up`. **What production checks at start:** it refuses to start (and the log says
+   which) if request access is on and any of these holds: the Turnstile keys are missing or are
+   the test keys; `SMTP_HOST` is empty; `TRAVEL_PUBLIC_BASE_URL` doesn't start with `https://`;
+   `IDENTITY_PROVISIONER` isn't `manual`. If `./dev prod smoke` fails after the change, run
+   `./dev prod logs web` and fix the named setting.
+4. **Check:** open `https://travel.adamcasada.com/request-access` in a private window, send a
+   request with a second address of yours (the Turnstile box should appear and pass), and
+   confirm the "a new request to join" email (and push, if B is done) reaches you. Open the
+   link, sign in again, approve; the page then lists the Authentik steps (an invitation for
+   that name and address, group `travel-users`). After their first sign-in, link their account
+   to their person under **Access requests**.
+
+**Turn it off:** `TRAVEL_REQUEST_ACCESS=false` in `.env.prod`, `./dev prod up`. The form then
+answers "not found". Pending requests stay in the database.
+
+**Personal invite links** (item 37) come with the switch: under **Access requests**, **Invite
+links** makes a link and QR code for one person (sign in again first); opening it shows the
+form filled in, and sending it approves the request as you, once. While the switch is off they
+answer "not found".
+
+### D. Public sharing (optional, off by default)
+
+Public trip pages (item 38, D-420; [permissions.md §6.5](design/permissions.md)) are **off**
+(`TRAVEL_PUBLIC_SHARING=false`): nobody can share a trip, and `/t/…`, `/u/…` and `/pm/…` answer
+404. Only after go-live: it works only with `TRAVEL_PUBLIC_SCOPE=all` (§4), so nothing is
+public before then.
+
+1. **Adam, decide the radius** (optional): `TRAVEL_PRIVACY_ZONE_RADIUS_M` in `.env.prod`
+   (metres, default 1000; below 200 the server refuses to start). Routes on public pages are cut
+   this far around every home of everyone on the trip. **Changing it rebuilds every public
+   page**: the next `./dev prod deploy` copies the value into the database and regenerates all
+   snapshots, so a smaller radius shows more of each route; check a page afterwards.
+2. **Adam, server:** `TRAVEL_PUBLIC_SHARING=true` in `.env.prod`, then `./dev prod deploy` (or
+   `./dev prod up`).
+3. **Check, as the owner:** on one of your trips, **Public sharing** → **Preview** (exactly
+   what will be public: names only of people who agreed, routes cut around homes, towns
+   instead of places, no times) → **Anyone with the link** → save.
+4. **Check, anonymously:** copy the link and open it in a **private window** (or on a phone
+   that isn't signed in). Expect the trip with no sign-in, no street addresses, no times, no
+   names of people who didn't agree, nothing near home. Search the page for your own street
+   name once. Set the trip back to **Not public** and reload: it must answer "not found" at
+   once.
+5. **Profiles:** **On my public profile** puts a trip on `/u/<your address>` once the profile
+   is on in the same section. Pages ask search engines not to list them.
+
+**Turn it off:** `TRAVEL_PUBLIC_SHARING=false`, `./dev prod up`: every public page answers 404
+at once (snapshots stay and return if you turn it on again; setting one trip back to private
+deletes its snapshot).
 
 ## Removing someone's access
 
