@@ -6,6 +6,7 @@
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import {
+  getGetPublicPreviewQueryKey,
   getGetTripDuplicatesQueryKey,
   getGetTripMapQueryKey,
   getGetTripQueryKey,
@@ -36,6 +37,7 @@ export function invalidateTrip(client: QueryClient, tripId?: number) {
           [...getListNotesQueryKey(tripId)],
           [...getListTripMediaQueryKey(tripId)],
           [...getGetTripDuplicatesQueryKey(tripId)],
+          [...getGetPublicPreviewQueryKey(tripId)],
         ];
   return Promise.all(all.map((queryKey) => client.invalidateQueries({ queryKey })));
 }

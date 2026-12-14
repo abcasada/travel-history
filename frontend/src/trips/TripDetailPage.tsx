@@ -30,6 +30,7 @@ import { NotesSection } from "./NotesSection";
 import { ParticipantsEditor } from "./ParticipantsEditor";
 import { PhotosSection } from "./PhotosSection";
 import { paths } from "./paths";
+import { SharingSection } from "./SharingSection";
 import { TripTags } from "./TripTags";
 
 /** Reads `:tripId` from the route; anything that isn't a positive integer is "not found". */
@@ -193,6 +194,7 @@ function TripDetail({ trip }: { trip: TripDetailOut }) {
       </Section>
       <PhotosSection trip={trip} />
       <NotesSection trip={trip} />
+      <SharingSection trip={trip} />
     </article>
   );
 }

@@ -1842,13 +1842,95 @@ export interface ProposedRoute {
   legs: RouteLegOut[];
 }
 
-export type PublicMode = typeof PublicMode[keyof typeof PublicMode];
+export interface PublicPhotosIn {
+  /**
+     * the trip's photos the public page may show; others unpicked
+     * @maxItems 500
+     */
+  media_ids: number[];
+}
 
+export interface PublicPhotosOut {
+  selected: number;
+}
 
-export const PublicMode = {
-  unlisted: 'unlisted',
-  listed: 'listed',
-} as const;
+export interface PublicPreviewLegOut {
+  count: number;
+  /** index of the leg's first line in `geometry` */
+  first: number;
+  mode: string;
+}
+
+export interface PublicPreviewNoteOut {
+  /** only when the author agreed to show their name */
+  author: string | null;
+  body: string;
+}
+
+/**
+ * GeoJSON MultiLineString: every published leg, simplified and cut around homes
+ */
+export type PublicPreviewOutGeometry = { [key: string]: unknown } | null;
+
+export interface PublicPreviewPhotoOut {
+  height: number | null;
+  /** shown through the private /media/{id}/thumb */
+  media_id: number;
+  width: number | null;
+}
+
+export interface PublicPreviewStopOut {
+  date: string | null;
+  /** town, region, country: never the place's own name */
+  label: string;
+}
+
+/**
+ * Exactly what the snapshot builder would publish now (`app.public_preview`), plus how much
+ * of the trip it leaves out.
+ */
+export interface PublicPreviewOut {
+  attribution: string[];
+  date_precision: string;
+  description: string;
+  end_date: string;
+  /** GeoJSON MultiLineString: every published leg, simplified and cut around homes */
+  geometry: PublicPreviewOutGeometry;
+  legs: PublicPreviewLegOut[];
+  legs_total: number;
+  media: PublicPreviewPhotoOut[];
+  /** null: not shared yet */
+  mode: string | null;
+  notes: PublicPreviewNoteOut[];
+  notes_total: number;
+  /** names of the people who agreed */
+  participants: string[];
+  photos_total: number;
+  radius_m: number;
+  start_date: string;
+  stops: PublicPreviewStopOut[];
+  stops_total: number;
+  title: string;
+}
+
+export interface PublicProfileIn {
+  /** @maxLength 150 */
+  display_name?: string;
+  enabled: boolean;
+  /**
+     * the address: /u/<slug>
+     * @maxLength 40
+     */
+  slug?: string;
+}
+
+export interface PublicProfileOut {
+  display_name: string;
+  enabled: boolean;
+  /** /u/<slug> while enabled */
+  path: string | null;
+  slug: string;
+}
 
 export type PurposeVisibility = typeof PurposeVisibility[keyof typeof PurposeVisibility];
 
@@ -2669,6 +2751,8 @@ export interface TripAccessOut {
   set_cover: boolean;
   /** "I was on this leg" for the caller's own person */
   set_my_legs: boolean;
+  /** share it publicly, change how, or stop (its owner, an Admin or Member; item 38) */
+  share: boolean;
   /** offer this trip to another account (its owner, Viewers too; item 35) */
   transfer: boolean;
 }
@@ -2721,15 +2805,42 @@ export interface TripComparisonOut {
 }
 
 /**
- * Public-page settings; only for those who may change them (owner, or the Admin).
+ * off; an unlisted link; or listed on the owner's public profile
+ */
+export type TripSharingOutMode = typeof TripSharingOutMode[keyof typeof TripSharingOutMode];
+
+
+export const TripSharingOutMode = {
+  off: 'off',
+  unlisted: 'unlisted',
+  listed: 'listed',
+} as const;
+
+/**
+ * Public sharing (item 38, D-420); only for the trip's core editors (§6.3: the owner, or
+ * the Admin, who may read but not change it).
  */
 export interface TripSharingOut {
-  privacy_zone_enabled: boolean;
-  privacy_zone_radius_m: number;
-  public_description: string;
-  public_mode: string;
-  public_show_times: boolean;
-  public_slug: string;
+  /** public sharing is on on this server */
+  available: boolean;
+  /** the caller may change it (the trip's owner) */
+  can_change: boolean;
+  /** the owner's words for the public page */
+  description: string;
+  /** the last build failed: the page is withdrawn */
+  failed: boolean;
+  /** off; an unlisted link; or listed on the owner's public profile */
+  mode: TripSharingOutMode;
+  /** the public page, /t/<slug>; null while off */
+  path: string | null;
+  /** a change waits for the next build (seconds) */
+  pending: boolean;
+  /** /u/<profile>/<slug> while listed and the caller's profile is on */
+  profile_path: string | null;
+  /** when the public page was last built */
+  published_at: string | null;
+  /** privacy zones: routes are cut this far around homes */
+  radius_m: number;
 }
 
 export type TripStatus = typeof TripStatus[keyof typeof TripStatus];
@@ -2852,12 +2963,6 @@ export interface TripIn {
   end_date: string;
   notes?: string | null;
   photo_limit_per_contributor?: number | null;
-  privacy_zone_enabled?: boolean | null;
-  privacy_zone_radius_m?: number | null;
-  public_description?: string | null;
-  /** public trips only */
-  public_mode?: PublicMode | null;
-  public_show_times?: boolean | null;
   purpose_id?: number | null;
   start_date: string;
   /**
@@ -2865,7 +2970,7 @@ export interface TripIn {
      * @maxLength 200
      */
   title: string;
-  /** default: the purpose's default visibility, else participants */
+  /** default: the purpose's default visibility, else participants; never public (share it afterwards) */
   visibility?: Visibility | null;
 }
 
@@ -2948,15 +3053,35 @@ export interface TripPatchIn {
   end_date?: string | null;
   notes?: string | null;
   photo_limit_per_contributor?: number | null;
-  privacy_zone_enabled?: boolean | null;
-  privacy_zone_radius_m?: number | null;
-  public_description?: string | null;
-  public_mode?: PublicMode | null;
-  public_show_times?: boolean | null;
   purpose_id?: number | null;
   start_date?: string | null;
   title?: string | null;
+  /** public only as it is already (sharing is turned on with PUT /trips/{id}/sharing); another value stops a public trip's sharing */
   visibility?: Visibility | null;
+}
+
+/**
+ * off; an unlisted link; or listed on the owner's public profile. Turning it off leaves the trip visible to the family
+ */
+export type TripSharingInMode = typeof TripSharingInMode[keyof typeof TripSharingInMode] | null;
+
+
+export const TripSharingInMode = {
+  off: 'off',
+  unlisted: 'unlisted',
+  listed: 'listed',
+} as const;
+
+/**
+ * Only the fields sent are changed.
+ */
+export interface TripSharingIn {
+  /** the words on the public page */
+  description?: string | null;
+  /** off; an unlisted link; or listed on the owner's public profile. Turning it off leaves the trip visible to the family */
+  mode?: TripSharingInMode;
+  /** give the page a new address; the old link stops working */
+  new_link?: boolean;
 }
 
 export interface TripSheetCommitIn {
@@ -10085,6 +10210,195 @@ export const useSetPreference = <TError = unknown,
       return useMutation(getSetPreferenceMutationOptions(options), queryClient);
     }
 
+export const getGetPublicProfileUrl = () => {
+
+
+
+
+  return `/api/v1/public-profile`
+}
+
+/**
+ * @summary Get Public Profile
+ */
+export const getPublicProfile = async ( options?: Parameters<typeof apiFetch>[1]): Promise<PublicProfileOut> => {
+
+  return apiFetch<PublicProfileOut>(getGetPublicProfileUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPublicProfileQueryKey = () => {
+    return [
+    `/api/v1/public-profile`
+    ] as const;
+    }
+
+
+export const getGetPublicProfileQueryOptions = <TData = Awaited<ReturnType<typeof getPublicProfile>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicProfile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPublicProfileQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicProfile>>> = ({ signal }) => getPublicProfile({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPublicProfile>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPublicProfileQueryResult = NonNullable<Awaited<ReturnType<typeof getPublicProfile>>>
+export type GetPublicProfileQueryError = unknown
+
+
+export function useGetPublicProfile<TData = Awaited<ReturnType<typeof getPublicProfile>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicProfile>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicProfile>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicProfile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPublicProfile<TData = Awaited<ReturnType<typeof getPublicProfile>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicProfile>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicProfile>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicProfile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPublicProfile<TData = Awaited<ReturnType<typeof getPublicProfile>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicProfile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Public Profile
+ */
+
+export function useGetPublicProfile<TData = Awaited<ReturnType<typeof getPublicProfile>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicProfile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPublicProfileQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSetPublicProfileUrl = () => {
+
+
+
+
+  return `/api/v1/public-profile`
+}
+
+/**
+ * @summary Put Public Profile
+ */
+export const setPublicProfile = async (publicProfileIn: PublicProfileIn, options?: Parameters<typeof apiFetch>[1]): Promise<PublicProfileOut> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<PublicProfileOut>(getSetPublicProfileUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(publicProfileIn)
+  }
+);}
+
+
+
+
+
+export const getSetPublicProfileMutationKey = () => ['setPublicProfile'] as const;
+
+export const getSetPublicProfileMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setPublicProfile>>, TError,SetPublicProfileMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setPublicProfile>>, TError,SetPublicProfileMutationVariables, TContext> => {
+
+const mutationKey = getSetPublicProfileMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setPublicProfile>>, SetPublicProfileMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  setPublicProfile(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetPublicProfileMutationResult = NonNullable<Awaited<ReturnType<typeof setPublicProfile>>>
+    export type SetPublicProfileMutationBody = PublicProfileIn
+    export type SetPublicProfileMutationError = unknown
+    export type SetPublicProfileMutationVariables = {data: PublicProfileIn}
+
+    /**
+ * @summary Put Public Profile
+ */
+export const useSetPublicProfile = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setPublicProfile>>, TError,SetPublicProfileMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setPublicProfile>>,
+        TError,
+        SetPublicProfileMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetPublicProfileMutationOptions(options), queryClient);
+    }
+
 export const getListPurposesUrl = () => {
 
 
@@ -17077,6 +17391,285 @@ export const useCreatePhotoUpload = <TError = unknown,
       > => {
       return useMutation(getCreatePhotoUploadMutationOptions(options), queryClient);
     }
+
+export const getSetTripSharingUrl = (tripId: number,) => {
+
+
+
+
+  return `/api/v1/trips/${tripId}/sharing`
+}
+
+/**
+ * @summary Put Sharing
+ */
+export const setTripSharing = async (tripId: number,
+    tripSharingIn: TripSharingIn, options?: Parameters<typeof apiFetch>[1]): Promise<TripSharingOut> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<TripSharingOut>(getSetTripSharingUrl(tripId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(tripSharingIn)
+  }
+);}
+
+
+
+
+
+export const getSetTripSharingMutationKey = () => ['setTripSharing'] as const;
+
+export const getSetTripSharingMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setTripSharing>>, TError,SetTripSharingMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setTripSharing>>, TError,SetTripSharingMutationVariables, TContext> => {
+
+const mutationKey = getSetTripSharingMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setTripSharing>>, SetTripSharingMutationVariables> = (props) => {
+          const {tripId,data} = props ?? {};
+
+          return  setTripSharing(tripId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetTripSharingMutationResult = NonNullable<Awaited<ReturnType<typeof setTripSharing>>>
+    export type SetTripSharingMutationBody = TripSharingIn
+    export type SetTripSharingMutationError = unknown
+    export type SetTripSharingMutationVariables = {tripId: number;data: TripSharingIn}
+
+    /**
+ * @summary Put Sharing
+ */
+export const useSetTripSharing = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setTripSharing>>, TError,SetTripSharingMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setTripSharing>>,
+        TError,
+        SetTripSharingMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetTripSharingMutationOptions(options), queryClient);
+    }
+
+export const getSetPublicPhotosUrl = (tripId: number,) => {
+
+
+
+
+  return `/api/v1/trips/${tripId}/sharing/photos`
+}
+
+/**
+ * @summary Put Public Photos
+ */
+export const setPublicPhotos = async (tripId: number,
+    publicPhotosIn: PublicPhotosIn, options?: Parameters<typeof apiFetch>[1]): Promise<PublicPhotosOut> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<PublicPhotosOut>(getSetPublicPhotosUrl(tripId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(publicPhotosIn)
+  }
+);}
+
+
+
+
+
+export const getSetPublicPhotosMutationKey = () => ['setPublicPhotos'] as const;
+
+export const getSetPublicPhotosMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setPublicPhotos>>, TError,SetPublicPhotosMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setPublicPhotos>>, TError,SetPublicPhotosMutationVariables, TContext> => {
+
+const mutationKey = getSetPublicPhotosMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setPublicPhotos>>, SetPublicPhotosMutationVariables> = (props) => {
+          const {tripId,data} = props ?? {};
+
+          return  setPublicPhotos(tripId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetPublicPhotosMutationResult = NonNullable<Awaited<ReturnType<typeof setPublicPhotos>>>
+    export type SetPublicPhotosMutationBody = PublicPhotosIn
+    export type SetPublicPhotosMutationError = unknown
+    export type SetPublicPhotosMutationVariables = {tripId: number;data: PublicPhotosIn}
+
+    /**
+ * @summary Put Public Photos
+ */
+export const useSetPublicPhotos = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setPublicPhotos>>, TError,SetPublicPhotosMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setPublicPhotos>>,
+        TError,
+        SetPublicPhotosMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetPublicPhotosMutationOptions(options), queryClient);
+    }
+
+export const getGetPublicPreviewUrl = (tripId: number,) => {
+
+
+
+
+  return `/api/v1/trips/${tripId}/sharing/preview`
+}
+
+/**
+ * @summary Get Preview
+ */
+export const getPublicPreview = async (tripId: number, options?: Parameters<typeof apiFetch>[1]): Promise<PublicPreviewOut> => {
+
+  return apiFetch<PublicPreviewOut>(getGetPublicPreviewUrl(tripId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPublicPreviewQueryKey = (tripId: number,) => {
+    return [
+    `/api/v1/trips/${tripId}/sharing/preview`
+    ] as const;
+    }
+
+
+export const getGetPublicPreviewQueryOptions = <TData = Awaited<ReturnType<typeof getPublicPreview>>, TError = unknown>(tripId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicPreview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPublicPreviewQueryKey(tripId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicPreview>>> = ({ signal }) => getPublicPreview(tripId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: tripId !== null && tripId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPublicPreview>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPublicPreviewQueryResult = NonNullable<Awaited<ReturnType<typeof getPublicPreview>>>
+export type GetPublicPreviewQueryError = unknown
+
+
+export function useGetPublicPreview<TData = Awaited<ReturnType<typeof getPublicPreview>>, TError = unknown>(
+ tripId: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicPreview>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicPreview>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicPreview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPublicPreview<TData = Awaited<ReturnType<typeof getPublicPreview>>, TError = unknown>(
+ tripId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicPreview>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicPreview>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicPreview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPublicPreview<TData = Awaited<ReturnType<typeof getPublicPreview>>, TError = unknown>(
+ tripId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicPreview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Preview
+ */
+
+export function useGetPublicPreview<TData = Awaited<ReturnType<typeof getPublicPreview>>, TError = unknown>(
+ tripId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicPreview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPublicPreviewQueryOptions(tripId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getListStopsUrl = (tripId: number,) => {
 

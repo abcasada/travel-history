@@ -6693,13 +6693,350 @@
         "title": "ProposedRoute",
         "type": "object"
       },
-      "PublicMode": {
-        "enum": [
-          "unlisted",
-          "listed"
+      "PublicPhotosIn": {
+        "properties": {
+          "media_ids": {
+            "description": "the trip's photos the public page may show; others unpicked",
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 500,
+            "title": "Media Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "media_ids"
         ],
-        "title": "PublicMode",
-        "type": "string"
+        "title": "PublicPhotosIn",
+        "type": "object"
+      },
+      "PublicPhotosOut": {
+        "properties": {
+          "selected": {
+            "title": "Selected",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "selected"
+        ],
+        "title": "PublicPhotosOut",
+        "type": "object"
+      },
+      "PublicPreviewLegOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "first": {
+            "description": "index of the leg's first line in `geometry`",
+            "title": "First",
+            "type": "integer"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "first",
+          "count"
+        ],
+        "title": "PublicPreviewLegOut",
+        "type": "object"
+      },
+      "PublicPreviewNoteOut": {
+        "properties": {
+          "author": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "only when the author agreed to show their name",
+            "title": "Author"
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          }
+        },
+        "required": [
+          "author",
+          "body"
+        ],
+        "title": "PublicPreviewNoteOut",
+        "type": "object"
+      },
+      "PublicPreviewOut": {
+        "description": "Exactly what the snapshot builder would publish now (`app.public_preview`), plus how much\nof the trip it leaves out.",
+        "properties": {
+          "attribution": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "date_precision": {
+            "title": "Date Precision",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "geometry": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "GeoJSON MultiLineString: every published leg, simplified and cut around homes",
+            "title": "Geometry"
+          },
+          "legs": {
+            "items": {
+              "$ref": "#/components/schemas/PublicPreviewLegOut"
+            },
+            "title": "Legs",
+            "type": "array"
+          },
+          "legs_total": {
+            "title": "Legs Total",
+            "type": "integer"
+          },
+          "media": {
+            "items": {
+              "$ref": "#/components/schemas/PublicPreviewPhotoOut"
+            },
+            "title": "Media",
+            "type": "array"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: not shared yet",
+            "title": "Mode"
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/PublicPreviewNoteOut"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "notes_total": {
+            "title": "Notes Total",
+            "type": "integer"
+          },
+          "participants": {
+            "description": "names of the people who agreed",
+            "items": {
+              "type": "string"
+            },
+            "title": "Participants",
+            "type": "array"
+          },
+          "photos_total": {
+            "title": "Photos Total",
+            "type": "integer"
+          },
+          "radius_m": {
+            "title": "Radius M",
+            "type": "integer"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "stops": {
+            "items": {
+              "$ref": "#/components/schemas/PublicPreviewStopOut"
+            },
+            "title": "Stops",
+            "type": "array"
+          },
+          "stops_total": {
+            "title": "Stops Total",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "description",
+          "start_date",
+          "end_date",
+          "date_precision",
+          "mode",
+          "geometry",
+          "legs",
+          "stops",
+          "participants",
+          "notes",
+          "media",
+          "attribution",
+          "radius_m",
+          "legs_total",
+          "notes_total",
+          "photos_total",
+          "stops_total"
+        ],
+        "title": "PublicPreviewOut",
+        "type": "object"
+      },
+      "PublicPreviewPhotoOut": {
+        "properties": {
+          "height": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height"
+          },
+          "media_id": {
+            "description": "shown through the private /media/{id}/thumb",
+            "title": "Media Id",
+            "type": "integer"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width"
+          }
+        },
+        "required": [
+          "media_id",
+          "width",
+          "height"
+        ],
+        "title": "PublicPreviewPhotoOut",
+        "type": "object"
+      },
+      "PublicPreviewStopOut": {
+        "properties": {
+          "date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "label": {
+            "description": "town, region, country: never the place's own name",
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "date"
+        ],
+        "title": "PublicPreviewStopOut",
+        "type": "object"
+      },
+      "PublicProfileIn": {
+        "properties": {
+          "display_name": {
+            "default": "",
+            "maxLength": 150,
+            "title": "Display Name",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "slug": {
+            "default": "",
+            "description": "the address: /u/<slug>",
+            "maxLength": 40,
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "PublicProfileIn",
+        "type": "object"
+      },
+      "PublicProfileOut": {
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "/u/<slug> while enabled",
+            "title": "Path"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "slug",
+          "display_name",
+          "path"
+        ],
+        "title": "PublicProfileOut",
+        "type": "object"
       },
       "PurposeIn": {
         "properties": {
@@ -10119,6 +10456,11 @@
             "title": "Set My Legs",
             "type": "boolean"
           },
+          "share": {
+            "description": "share it publicly, change how, or stop (its owner, an Admin or Member; item 38)",
+            "title": "Share",
+            "type": "boolean"
+          },
           "transfer": {
             "description": "offer this trip to another account (its owner, Viewers too; item 35)",
             "title": "Transfer",
@@ -10139,6 +10481,7 @@
           "merge",
           "join",
           "transfer",
+          "share",
           "read_only"
         ],
         "title": "TripAccessOut",
@@ -10716,63 +11059,6 @@
             ],
             "title": "Photo Limit Per Contributor"
           },
-          "privacy_zone_enabled": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Privacy Zone Enabled"
-          },
-          "privacy_zone_radius_m": {
-            "anyOf": [
-              {
-                "maximum": 50000,
-                "minimum": 0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Privacy Zone Radius M"
-          },
-          "public_description": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Public Description"
-          },
-          "public_mode": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PublicMode"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "public trips only"
-          },
-          "public_show_times": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Public Show Times"
-          },
           "purpose_id": {
             "anyOf": [
               {
@@ -10804,7 +11090,7 @@
                 "type": "null"
               }
             ],
-            "description": "default: the purpose's default visibility, else participants"
+            "description": "default: the purpose's default visibility, else participants; never public (share it afterwards)"
           }
         },
         "required": [
@@ -11225,62 +11511,6 @@
             ],
             "title": "Photo Limit Per Contributor"
           },
-          "privacy_zone_enabled": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Privacy Zone Enabled"
-          },
-          "privacy_zone_radius_m": {
-            "anyOf": [
-              {
-                "maximum": 50000,
-                "minimum": 0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Privacy Zone Radius M"
-          },
-          "public_description": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Public Description"
-          },
-          "public_mode": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PublicMode"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "public_show_times": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Public Show Times"
-          },
           "purpose_id": {
             "anyOf": [
               {
@@ -11325,47 +11555,148 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "public only as it is already (sharing is turned on with PUT /trips/{id}/sharing); another value stops a public trip's sharing"
           }
         },
         "title": "TripPatchIn",
         "type": "object"
       },
-      "TripSharingOut": {
-        "description": "Public-page settings; only for those who may change them (owner, or the Admin).",
+      "TripSharingIn": {
+        "description": "Only the fields sent are changed.",
         "properties": {
-          "privacy_zone_enabled": {
-            "title": "Privacy Zone Enabled",
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the words on the public page",
+            "title": "Description"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "off",
+                  "unlisted",
+                  "listed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "off; an unlisted link; or listed on the owner's public profile. Turning it off leaves the trip visible to the family",
+            "title": "Mode"
+          },
+          "new_link": {
+            "default": false,
+            "description": "give the page a new address; the old link stops working",
+            "title": "New Link",
+            "type": "boolean"
+          }
+        },
+        "title": "TripSharingIn",
+        "type": "object"
+      },
+      "TripSharingOut": {
+        "description": "Public sharing (item 38, D-420); only for the trip's core editors (\u00a76.3: the owner, or\nthe Admin, who may read but not change it).",
+        "properties": {
+          "available": {
+            "description": "public sharing is on on this server",
+            "title": "Available",
             "type": "boolean"
           },
-          "privacy_zone_radius_m": {
-            "title": "Privacy Zone Radius M",
+          "can_change": {
+            "description": "the caller may change it (the trip's owner)",
+            "title": "Can Change",
+            "type": "boolean"
+          },
+          "description": {
+            "description": "the owner's words for the public page",
+            "title": "Description",
+            "type": "string"
+          },
+          "failed": {
+            "description": "the last build failed: the page is withdrawn",
+            "title": "Failed",
+            "type": "boolean"
+          },
+          "mode": {
+            "description": "off; an unlisted link; or listed on the owner's public profile",
+            "enum": [
+              "off",
+              "unlisted",
+              "listed"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the public page, /t/<slug>; null while off",
+            "title": "Path"
+          },
+          "pending": {
+            "description": "a change waits for the next build (seconds)",
+            "title": "Pending",
+            "type": "boolean"
+          },
+          "profile_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "/u/<profile>/<slug> while listed and the caller's profile is on",
+            "title": "Profile Path"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "when the public page was last built",
+            "title": "Published At"
+          },
+          "radius_m": {
+            "description": "privacy zones: routes are cut this far around homes",
+            "title": "Radius M",
             "type": "integer"
-          },
-          "public_description": {
-            "title": "Public Description",
-            "type": "string"
-          },
-          "public_mode": {
-            "title": "Public Mode",
-            "type": "string"
-          },
-          "public_show_times": {
-            "title": "Public Show Times",
-            "type": "boolean"
-          },
-          "public_slug": {
-            "title": "Public Slug",
-            "type": "string"
           }
         },
         "required": [
-          "public_mode",
-          "public_slug",
-          "public_description",
-          "public_show_times",
-          "privacy_zone_enabled",
-          "privacy_zone_radius_m"
+          "mode",
+          "available",
+          "can_change",
+          "path",
+          "profile_path",
+          "description",
+          "published_at",
+          "pending",
+          "failed",
+          "radius_m"
         ],
         "title": "TripSharingOut",
         "type": "object"
@@ -15717,6 +16048,74 @@
         ]
       }
     },
+    "/api/v1/public-profile": {
+      "get": {
+        "operationId": "getPublicProfile",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicProfileOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Get Public Profile",
+        "tags": [
+          "public sharing"
+        ]
+      },
+      "put": {
+        "operationId": "setPublicProfile",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicProfileIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicProfileOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Put Public Profile",
+        "tags": [
+          "public sharing"
+        ]
+      }
+    },
     "/api/v1/purposes": {
       "get": {
         "description": "The caller's own purposes (a trip takes only its owner's).",
@@ -19529,6 +19928,146 @@
         "summary": "Create Photo Upload",
         "tags": [
           "photos"
+        ]
+      }
+    },
+    "/api/v1/trips/{trip_id}/sharing": {
+      "put": {
+        "operationId": "setTripSharing",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TripSharingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripSharingOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Put Sharing",
+        "tags": [
+          "public sharing"
+        ]
+      }
+    },
+    "/api/v1/trips/{trip_id}/sharing/photos": {
+      "put": {
+        "operationId": "setPublicPhotos",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicPhotosIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicPhotosOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Put Public Photos",
+        "tags": [
+          "public sharing"
+        ]
+      }
+    },
+    "/api/v1/trips/{trip_id}/sharing/preview": {
+      "get": {
+        "operationId": "getPublicPreview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicPreviewOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Get Preview",
+        "tags": [
+          "public sharing"
         ]
       }
     },

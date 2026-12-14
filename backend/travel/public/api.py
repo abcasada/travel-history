@@ -113,7 +113,7 @@ def _fail(error: TripError):
     raise HttpError(error.status, error.message)
 
 
-@router.put("/trips/{trip_id}/sharing", response=TripSharingOut)
+@router.put("/trips/{trip_id}/sharing", response=TripSharingOut, operation_id="setTripSharing")
 def put_sharing(request: HttpRequest, trip_id: int, payload: TripSharingIn):
     trip = _trip(request, trip_id)
     try:
@@ -129,7 +129,11 @@ def put_sharing(request: HttpRequest, trip_id: int, payload: TripSharingIn):
     return sharing.sharing_out(request.user, trip)
 
 
-@router.get("/trips/{trip_id}/sharing/preview", response=PublicPreviewOut)
+@router.get(
+    "/trips/{trip_id}/sharing/preview",
+    response=PublicPreviewOut,
+    operation_id="getPublicPreview",
+)
 def get_preview(request: HttpRequest, trip_id: int):
     trip = _trip(request, trip_id)
     try:
@@ -138,7 +142,11 @@ def get_preview(request: HttpRequest, trip_id: int):
         _fail(error)
 
 
-@router.put("/trips/{trip_id}/sharing/photos", response=PublicPhotosOut)
+@router.put(
+    "/trips/{trip_id}/sharing/photos",
+    response=PublicPhotosOut,
+    operation_id="setPublicPhotos",
+)
 def put_public_photos(request: HttpRequest, trip_id: int, payload: PublicPhotosIn):
     trip = _trip(request, trip_id)
     try:
@@ -147,12 +155,12 @@ def put_public_photos(request: HttpRequest, trip_id: int, payload: PublicPhotosI
         _fail(error)
 
 
-@router.get("/public-profile", response=PublicProfileOut)
+@router.get("/public-profile", response=PublicProfileOut, operation_id="getPublicProfile")
 def get_public_profile(request: HttpRequest):
     return sharing.profile_out(request.user)
 
 
-@router.put("/public-profile", response=PublicProfileOut)
+@router.put("/public-profile", response=PublicProfileOut, operation_id="setPublicProfile")
 def put_public_profile(request: HttpRequest, payload: PublicProfileIn):
     try:
         return sharing.set_profile(
