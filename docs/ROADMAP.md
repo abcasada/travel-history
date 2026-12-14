@@ -476,7 +476,7 @@ P1. **[H] Parallel readiness (Adam, 2026-11-23; D-98).** Runs alone, in the main
       - Status: todo
     - **46b [M] T41:** the Tauri desktop wrapper.
       - Footprint: `desktop` (new top-level dir), fe:platform. Flags: none.
-      - Status: in progress (2026-12-14, lane 2; run at [H]: remote-content IPC surface)
+      - Status: done (2026-12-14; D-470; `./dev desktop build|test`, Linux .deb; Windows/macOS documented; real-desktop check is Adam's, docs/desktop.md)
     - **46c [M] T42:** a regional PMTiles basemap. Check its storage against resource-budget.md first; ask Adam if it would exceed the budget.
       - Footprint: fe:map (basemap), compose files (tile serving) (?), docs. Flags: none.
       - Status: in progress (2026-12-14, lane 1; develops with a Kansas extract, larger downloads need Adam's OK)
@@ -692,3 +692,4 @@ Nature: mech = mechanical, mod = moderate, hard. Size is S/M/L/XL with approxima
 - 2026-12-14: item 42d verified and merged (D-450; `./dev test-quick` 5122 + 520 in the main checkout, lint clean; e2e green in the lane). public 0004 applied in dev. End-of-run full suite on main green (5157 + 520, `./dev test`). Autonomous run ended: every unblocked item is done; what remains is Adam-gated (40c-2, 40c-3, 40e, item 4) or optional and not started to save usage (46a rest, 46b, 46c, 46d). Summary at the top of NEXT.md.
 - 2026-12-14: Adam asked for the optional items. Dispatched 46d [M] (lane 1, Sonnet high) beside 46b (lane 2, stepped up to [H]: the wrapper loads remote content and grants it IPC); 46c follows (storage check first). 46a's rest still waits on his answer. Also marked 41/42/43 done (replaced by the delta reviews and 42b–42d).
 - 2026-12-14: item 46d verified and merged (D-460; mypy 209 files clean; `./dev lint` and `./dev test-quick` 5122 + 520 green in the main checkout after `./dev build`; no real bugs found). Lane 1 takes 46c.
+- 2026-12-14: item 46b verified and merged (D-470; capabilities checked: commands only for the chosen origin, re-checked per call, no plugin commands; watched folder reads only plain .json names, links refused; `./dev lint`, `./dev desktop test` 26 passed and `./dev test-quick` 5122 + 534 green in the main checkout; e2e green in the lane). Orchestrator added its CLAUDE.md Commands line. Lane 2 idle: 46c runs in lane 1, 46a waits on Adam.
