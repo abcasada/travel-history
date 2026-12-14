@@ -22,7 +22,9 @@ Handoff note for the next session or subagent. Keep it short; overwrite, don't a
 - Merged: 38 (D-420; public sharing core: per-trip private / unlisted link / public on profile, owner only; snapshot pages at /t/<slug> and /u/<profile> with dates only, towns, consent per person, routes cut 1 km around homes (TRAVEL_PRIVACY_ZONE_RADIUS_M); off in production until `TRAVEL_PUBLIC_SHARING` and go-live; public 0002 applied in dev). For Adam: a leg with only non-consenting people stays off the public page (the preview shows it).
 - Merged: 43i (transfer offers now also push once a VAPID key exists; `policy.can_import_with_token`).
 - Merged: 40 (go-live runbook: "0. Pre-exposure checks" and optional extras A email, B Web Push, C request access, D public sharing, each step marked Adam or Claude).
-- In flight: 39 [H] lane 1. Lane 2 idle: what's left is Adam-gated, the final review (41, after 39) or optional. (companion `trips_read` scope + session endpoint, Android picker).
+- Merged: 39 (D-440; public profiles with bio and picture, an interactive map on shared trips, stop times only if ticked, indexing opt-in, a keyed extra trim at zone edges; accounts 0011, public 0003 applied in dev).
+- Second delta review: docs/review/2026-12-14-delta-2.md (no blockers; public-sharing fixes in 42d, needed before sharing is turned on).
+- In flight: 42d [H] lane 1. Lane 2 idle: everything else is Adam-gated or optional. (companion `trips_read` scope + session endpoint, Android picker).
 - Next: 44c, 38, push for transfer offers (small). D-301: [S]/[M] items run on Sonnet.
 - Adam's to-do page: https://claude.ai/artifact/4N9BpVQnBHexNz9Cojniw5 (read its answers only when he asks).
 
