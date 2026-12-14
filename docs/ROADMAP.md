@@ -227,12 +227,12 @@ Tiers (D-301, 2026-12-12): [S] Sonnet medium (builder-medium), [M] Sonnet high (
 37. **[H] The rest of T33.**
     - Footprint: `accounts` (push subscriptions, invites), fe:platform (notifications), fe:pwa (push in the service worker). Flags: api, migrations (?).
     - Status: done (2026-12-13; D-370; accounts 0008 applied in dev; production sends email only until Adam adds a VAPID key)
-38. **[X] T37 core:** the public snapshot builder, privacy-zone clipping, consent, and leak tests. In progress 2026-12-13, lane 1.
+38. **[X] T37 core:** the public snapshot builder, privacy-zone clipping, consent, and leak tests.
     - Footprint: `public`, `core.policy` (`travel_public`), `core.web` (public routes), `config` (URLs), `history` and `trips` (snapshot sources, read only). Flags: migrations, api (?).
-    - Status: todo
+    - Status: done (2026-12-14; D-420; public 0002 applied in dev; sharing off in production until Adam turns it on)
 39. **[H] The rest of T37.**
     - Footprint: `public`, backend templates, fe:trips (sharing settings) (?). Flags: migrations (?), api (?).
-    - Status: todo
+    - Status: in progress (2026-12-14, lane 1, Opus high)
 **Family go-live slice (40a–40e, 41a, 42a; planned 2026-11-18).**
 - **Goal:** Adam and a few family members sign in at https://travel.adamcasada.com through Authentik with 2FA and add trips.
 - **Adam's decisions:**
@@ -438,6 +438,9 @@ P1. **[H] Parallel readiness (Adam, 2026-11-23; D-98).** Runs alone, in the main
    - Footprint: `trips` (services, review flags), `history` (trip-sheet parsed tabs, read), fe:review (flag panel), fe:imports (?). Flags: api.
    - Status: done (2026-12-07; D-280; owner-only apply from /review flags)
 
+43i. **[S] Small follow-ups** (added 2026-12-14): push for transfer offers through 37's `webpush` seam (NEXT-37); `policy.can_import_with_token` wrapper (NEXT-44c).
+    - Footprint: `accounts` (notify), `trips` (the transfer-offer notification hook only), `core.policy` (import section). Flags: none.
+    - Status: in progress (2026-12-14, lane 2, Sonnet medium)
 43h. **[M] Trip-sheet and e2e fixes** (added 2026-12-12 from NEXT's fix list; after 34, which shares `trips`): the sheet parser's false "arrives after leaving" warning on a round trip whose last leg returns to the first stop; e2e leaves a done trip-sheet batch, person "E2E Sheet Cousin" and tag "e2e" behind (extend `e2e_cleanup`); the go-live smoke test's expectations for Cloudflare's robots.txt and 404s.
     - Footprint: `trips` (sheet parser), `history` (e2e_cleanup), scripts (smoke). Flags: none.
     - Status: done (2026-12-13; D-340)
@@ -678,3 +681,4 @@ Nature: mech = mechanical, mod = moderate, hard. Size is S/M/L/XL with approxima
 - 2026-12-13: item 42c verified and merged (D-410; `./dev test-quick` 4897 + 501 in the main checkout, lint clean; e2e green in the lane). core 0004, core 0005, trips 0017 applied in dev; production's `VALHALLA_URL` is the compose service (passes 42c's new check). All delta-review findings fixed except F-4/F-5 (due in 40c-2/40e). Milestone: full suite on main. 38 [X] to lane 1 and 44c [H] to lane 2 (38 reads `history` only; 44c changes it).
 - 2026-12-13: milestone full suite on main after the review fixes green (4932 + 501, `./dev test`).
 - 2026-12-14: item 44c verified and merged (D-430; `./dev test-quick` 4918 + 502 in the main checkout, lint clean, `./dev android test` green; e2e green in the lane). accounts 0010, history 0017 applied in dev. Delta review step 26. Lane 2 idle until 38 merges: 39, the transfer-offer push and a `policy.can_import_with_token` wrapper all share 38's areas.
+- 2026-12-14: item 38 verified and merged (D-420; `./dev test-quick` 5032 + 509 in the main checkout, lint clean; e2e green in the lane; OpenAPI regenerated after the rebase onto 44c (no diff)). public 0002 applied in dev. Delta review step 27. 39 [H] to lane 1; 43i [S, Sonnet medium] to lane 2 beside it: both touch `trips`, but in disjoint files (39 the sharing API, 43i only the transfer-offer notification hook), so I allowed the pair with explicit file boundaries.
