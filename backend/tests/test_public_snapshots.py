@@ -731,12 +731,24 @@ def test_an_owners_leg_only_non_consenting_people_were_on_stays_out(shared):
             LegParticipantOverride.objects.create(
                 leg=leg, person=person, include=False, set_by=alice
             )
+        # Where the kid went (alone, as far as the page is concerned), and when: out too
+        # (N-4, delta review 2026-12-14).
+        town = GeoNamesPlace.objects.create(geonameid=990004, name="Kid Town", point=AWAY)
+        Stop.objects.create(
+            trip=trip, leg=leg, kind="visit", author=alice,
+            place=Place.objects.create(owner=alice, point=AWAY, near_geonames_id=town.pk),
+            arrive_utc=dt.datetime(2024, 5, 4, 15, tzinfo=dt.UTC), tz="America/Chicago",
+        )  # fmt: skip
     builder.process_queue()
-    assert len(snapshot(trip.pk)["legs"]) == 1  # the kid didn't agree
+    snap = snapshot(trip.pk)
+    assert len(snap["legs"]) == 1  # the kid didn't agree
+    assert snap["stops"] == []
     with as_owner():
         LegParticipantOverride.objects.filter(leg=leg, person=alice.person).delete()
     builder.process_queue()
-    assert len(snapshot(trip.pk)["legs"]) == 2  # the owner was on it too
+    snap = snapshot(trip.pk)
+    assert len(snap["legs"]) == 2  # the owner was on it too
+    assert [stop["label"] for stop in snap["stops"]] == ["Kid Town"]
 
 
 # --- 4. Rebuilt, withdrawn ---------------------------------------------------------------------
@@ -879,3 +891,232 @@ def test_listed_trips_make_the_profile_unlisted_ones_dont():
     with as_owner(), connection.cursor() as cursor:
         cursor.execute("SELECT count(*) FROM public_publicprofilesnapshot")
         assert cursor.fetchone()[0] == 0  # withdrawn in the same transaction
+
+
+# --- 5. Second delta review, 2026-12-14 (item 42d, D-450) --------------------------------------
+
+RADIUS = 1000
+# A zone is centred up to a third of the radius off the home and is that much wider, so the home
+# keeps at least the radius on every side; an end is then trimmed 100 to 300 m more (D-450).
+NEAREST_END = RADIUS + 100 - 10
+FURTHEST_END = RADIUS + 2 * RADIUS / 3 + 300 + 10
+
+
+def toward(origin: Point, bearing: float, metres: float) -> Point:
+    """The point `metres` from `origin` on `bearing` (degrees; flat, fine for a few km)."""
+    north = metres * math.cos(math.radians(bearing)) / 111_320
+    east = metres * math.sin(math.radians(bearing)) / (111_320 * math.cos(math.radians(LAT)))
+    return Point(origin.x + east, origin.y + north, srid=4326)
+
+
+def _zone(trip_id):
+    """The trip's privacy zones as the builder makes them: centroid and the home's distance
+    to their edge."""
+    with as_owner(), connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT ST_X(c), ST_Y(c), ST_Distance(%s::geography, ST_Boundary(z)::geography) "
+            "FROM (SELECT z, ST_Centroid(z) AS c FROM public.public_trip_zones(%s, %s) z) x",
+            [HOME.ewkt, trip_id, RADIUS],
+        )
+        x, y, edge = cursor.fetchone()
+    return (x, y), edge
+
+
+def test_every_crossing_of_one_road_out_of_a_home_is_cut_at_the_same_place():
+    """S-1: many trips (and the way out and back of one) leaving one home along three roads.
+    Each road's crossing is cut at one place on every page, so many pages give one sample
+    (no averaging the trim away), and no published end comes nearer the home than the radius
+    plus the shortest trim."""
+    roads = [toward(HOME, bearing, 20_000) for bearing in (30, 150, 270)]
+    with as_owner():
+        alice = user_with_person(display_name="Alice")
+        HomePeriod.objects.create(person=alice.person, managed_by=alice, point=HOME)
+        trips = []
+        for i in range(9):
+            trip = public_trip(alice, title=f"Road trip {i}")
+            road = roads[i % 3]
+            leg_with_route(trip, alice, 1, line(HOME, road))
+            if i < 3:  # out and back on the same road
+                leg_with_route(trip, alice, 2, line(road, HOME))
+            trips.append((trip, i % 3))
+    builder.process_queue()
+    ends: dict[int, set] = {0: set(), 1: set(), 2: set()}
+    for trip, road in trips:
+        for part in lines_of(snapshot(trip.pk)):
+            near = min(part[0], part[-1], key=lambda p: metres_between(p, (HOME.x, HOME.y)))
+            ends[road].add((round(near[0], 6), round(near[1], 6)))
+    for road, seen in ends.items():
+        assert len(seen) == 1, f"road {road}: {len(seen)} different cuts"
+        (end,) = seen
+        assert NEAREST_END <= metres_between(end, (HOME.x, HOME.y)) <= FURTHEST_END
+
+
+def test_the_zone_is_centred_off_the_home_by_a_keyed_amount(from_home):
+    """S-1: even exact zone edges locate only a shifted centre, up to a third of the radius off
+    the home (another key, another shift), and the home keeps the radius on every side. A second
+    record of the same home (the Timeline's HOME hint 20 m away) shares the shift."""
+    alice, trip = from_home
+    with as_owner():
+        PlaceHint.objects.create(
+            owner=alice, label="HOME", place_id="h", point=toward(HOME, 90, 20)
+        )
+    offsets = []
+    for key in (b"\x01" * 32, b"\x02" * 32, b"\x03" * 32, b"\x04" * 32):
+        _set_trim_key(key)
+        centre, edge = _zone(trip.pk)
+        offsets.append(metres_between(centre, (HOME.x, HOME.y)))
+        assert edge >= RADIUS - 5
+    assert all(o <= RADIUS / 3 + 25 for o in offsets)
+    assert max(offsets) > 30 and len({round(o) for o in offsets}) > 1
+
+
+def test_a_home_without_a_map_pin_keeps_the_page_down():
+    """S-2: a home entered as an address only makes no privacy zone, so a trip of its person
+    isn't published (fail closed) until it has a pin; the owner's preview counts it."""
+    with as_owner():
+        alice = user_with_person(display_name="Alice")
+        bob = user_with_person(display_name="Bob")
+        trip = public_trip(alice)
+        ParticipantFactory(trip=trip, person=bob.person, added_by=alice)
+        leg_with_route(trip, alice, 1, line(HOME, MIDWAY, AWAY))
+        home = HomePeriod.objects.create(
+            person=bob.person, managed_by=bob, address="SYNTHETIC 1 Main St"
+        )
+    builder.process_queue()
+    assert snapshot(trip.pk) is None
+    set_context(alice.pk)
+    assert builder.preview(trip.pk)["unprotected_homes"] == 1
+    assert builder.status(trip.pk)["unprotected_homes"] == 1
+    set_context(None)
+    with as_owner():
+        HomePeriod.objects.filter(pk=home.pk).update(point=HOME)
+    builder.process_queue()
+    assert metres_between(first_point(snapshot(trip.pk)), (HOME.x, HOME.y)) >= NEAREST_END
+    set_context(alice.pk)
+    assert builder.preview(trip.pk)["unprotected_homes"] == 0
+    set_context(None)
+
+
+def test_a_marked_trip_left_without_a_job_is_queued_by_the_sweep(from_home):
+    """S-3, the lost job: the row is dirty, but its job died (a killed worker). The hourly
+    sweep queues a build whenever any row is dirty, not only rows it marked itself."""
+    _alice, trip = from_home
+    with as_owner(), connection.cursor() as cursor:
+        cursor.execute(
+            "UPDATE public_publictripstate SET dirty = true, queued_at = now() "
+            "WHERE trip_id = %s",
+            [trip.pk],
+        )
+        cursor.execute("DELETE FROM procrastinate_jobs WHERE task_name = 'public.build_snapshots'")
+        Trip.objects.filter(pk=trip.pk).update(title="Renamed while lost")
+    assert queued_jobs() == 0  # already dirty: the edit queued nothing
+    with as_owner():
+        builder.queue_stale()
+    assert queued_jobs() == 1
+    builder.process_queue()
+    assert snapshot(trip.pk)["title"] == "Renamed while lost"
+    assert state(trip.pk)[0] is False
+
+
+@pytest.mark.django_db(transaction=True, databases=["default", "ratelimit"])
+def test_a_mark_racing_a_build_leaves_a_job_behind():
+    """S-3, the race: T edits a trip whose row is already dirty (so it queues nothing) and holds
+    the row while the queued build runs and skips it. After T commits, the build itself has left
+    a retry, and the sweep queues one too."""
+    from django.db import connections
+
+    with as_owner():
+        alice = user_with_person(display_name="Alice")
+        trip = public_trip(alice)
+        leg_with_route(trip, alice, 1, line(AWAY, FAR))
+    builder.process_queue()
+    with as_owner():
+        Trip.objects.filter(pk=trip.pk).update(title="First edit")  # dirty, job J queued
+    other = connections.create_connection("default")
+    try:
+        other.set_autocommit(False)
+        with other.cursor() as cursor:
+            cursor.execute("RESET ROLE")
+            cursor.execute("UPDATE trips_trip SET title = 'Second edit' WHERE id = %s", [trip.pk])
+        # J runs meanwhile: the row is locked, so it is skipped.
+        with as_owner(), connection.cursor() as cursor:
+            cursor.execute(
+                "DELETE FROM procrastinate_jobs WHERE task_name = 'public.build_snapshots'"
+            )
+        assert builder.process_queue() == 0
+        other.commit()
+    finally:
+        other.close()
+    assert state(trip.pk)[0] is True
+    with as_owner(), connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT count(*) FROM procrastinate_jobs WHERE task_name = 'public.build_snapshots' "
+            "AND status = 'todo' AND scheduled_at > now()"
+        )
+        assert cursor.fetchone()[0] == 1  # the skipped row's retry, a minute later
+    with as_owner():
+        builder.queue_stale()
+    assert queued_jobs() >= 2
+    builder.process_queue()
+    assert snapshot(trip.pk)["title"] == "Second edit"
+
+
+def test_public_photo_addresses_are_keyed_not_derived_from_the_photo_id(shared):
+    """N-1: the address of a public photo is an HMAC with the builder's key, so trying photo
+    ids against it teaches nothing."""
+    _alice, _bob, _kid, trip, bob_row, *_ = shared
+    with as_owner():
+        TripParticipant.objects.filter(pk=bob_row.pk).update(public_consent=True)
+    builder.process_queue()
+    with as_owner():
+        (media_id,) = Media.objects.filter(trip=trip).values_list("pk", flat=True)
+        slug = Trip.objects.get(pk=trip.pk).public_slug
+    with as_owner(), connection.cursor() as cursor:
+        cursor.execute("SELECT id FROM public_publicmediafile")
+        (file_id,) = [row[0] for row in cursor.fetchall()]
+        cursor.execute("SELECT md5(%s)::uuid", [f"{slug}:pm:{media_id}"])
+        assert file_id != cursor.fetchone()[0]
+    _set_trim_key(b"\x05" * 32)
+    builder.rebuild(trip.pk)
+    with as_owner(), connection.cursor() as cursor:
+        cursor.execute("SELECT id FROM public_publicmediafile")
+        assert cursor.fetchone()[0] != file_id  # it follows the key
+
+
+def test_a_transfer_resets_the_givers_sharing_choices(from_home):
+    """N-2: a trip the giver shared with times, a description and picked photos, then turned
+    off: the recipient gets none of it, and the giver's old link is gone."""
+    alice, trip = from_home
+    with as_owner():
+        Media.objects.create(
+            trip=trip, author=alice, display_path="x/a.webp", thumb_path="x/a-t.webp",
+            public_selected=True, public_consent=True,
+        )  # fmt: skip
+        Trip.objects.filter(pk=trip.pk).update(
+            public_show_times=True, public_description="Giver's words"
+        )
+        Trip.objects.filter(pk=trip.pk).update(visibility="family", public_mode="")
+        old_slug = Trip.objects.get(pk=trip.pk).public_slug
+        carol = user_with_person(display_name="Carol")
+        Trip.objects.filter(pk=trip.pk).update(owner=carol)
+        trip.refresh_from_db()
+        picked = Media.objects.filter(trip=trip, public_selected=True).count()
+    assert trip.public_show_times is False and trip.public_description == ""
+    assert trip.public_slug != old_slug and len(trip.public_slug) == 22
+    assert picked == 0
+
+
+def test_turning_sharing_on_again_or_unlisting_gives_a_new_link(from_home):
+    """N-5: a link once given out doesn't come back to life, and a trip taken off the profile
+    doesn't keep the address the profile listed."""
+    _alice, trip = from_home
+    with as_owner():
+        Trip.objects.filter(pk=trip.pk).update(public_mode="listed")
+        listed = Trip.objects.get(pk=trip.pk).public_slug
+        Trip.objects.filter(pk=trip.pk).update(public_mode="unlisted")
+        unlisted = Trip.objects.get(pk=trip.pk).public_slug
+        Trip.objects.filter(pk=trip.pk).update(visibility="family", public_mode="")
+        assert Trip.objects.get(pk=trip.pk).public_slug == unlisted  # off keeps it (unused)
+        Trip.objects.filter(pk=trip.pk).update(visibility="public", public_mode="unlisted")
+        again = Trip.objects.get(pk=trip.pk).public_slug
+    assert len({listed, unlisted, again}) == 3

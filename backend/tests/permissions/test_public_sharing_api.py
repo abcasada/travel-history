@@ -452,3 +452,120 @@ def test_as_travel_public_a_private_table_is_refused(scenario):
             cursor.execute("SET LOCAL ROLE travel_public")
             cursor.execute("SELECT title FROM trips_trip")
     builder.rebuild(scenario.trips["public"].pk)  # the role switch didn't outlive the savepoint
+
+
+# --- 4. Second delta review, 2026-12-14 (item 42d, D-450) ---------------------------------------
+
+
+def _demote_alice(f):
+    from travel.accounts.models import Role
+
+    with as_owner():
+        type(f.alice).objects.filter(pk=f.alice.pk).update(role=Role.VIEWER)
+    f.alice.role = Role.VIEWER
+
+
+@pytest.mark.parametrize(
+    ("actor", "status"),
+    [("admin", 403), ("alice", 200), ("bob", 403), ("carol", 403), ("victor", 403)],
+)
+def test_an_owner_demoted_to_viewer_still_takes_their_page_down(client, scenario, actor, status):
+    """N-3: withdrawing one's own page never depends on role. Alice, now a Viewer, turns her
+    public trip off (only that: no other change); nobody else may through this path (the Admin
+    narrows it as a core edit, on the edit page)."""
+    f = scenario
+    _demote_alice(f)
+    path = f"{API}/trips/{f.trips['public'].pk}/sharing"
+    response = call(as_actor(client, f, actor), "PUT", path, {"mode": "off"})
+    assert response.status_code == status, response.content[:300]
+    assert (_trip_state(f.trips["public"].pk)[0] == "family") is (status == 200)
+    if actor == "alice":
+        body = response.json()
+        assert body["mode"] == "off" and body["can_change"] is False
+
+
+def test_a_viewer_owner_sees_the_section_and_can_only_withdraw(client, scenario):
+    f = scenario
+    _demote_alice(f)
+    as_actor(client, f, "alice")
+    trip = f.trips["public"]
+    sharing = call(client, "GET", f"{API}/trips/{trip.pk}").json()["sharing"]
+    assert sharing["mode"] == "unlisted"
+    assert sharing["can_change"] is False and sharing["can_withdraw"] is True
+    path = f"{API}/trips/{trip.pk}/sharing"
+    for body in ({"mode": "listed"}, {"description": "x"}, {"mode": "off", "new_link": True}):
+        assert call(client, "PUT", path, body).status_code == 403, body
+    assert _trip_state(trip.pk) == ("public", "unlisted")
+
+
+@pytest.mark.parametrize(
+    ("actor", "allowed"),
+    [("admin", False), ("alice", True), ("bob", False), ("carol", False), ("victor", False)],
+)
+def test_only_the_owner_withdraws_through_the_unshare_function(scenario, actor, allowed):
+    """N-3 in SQL: `app.public_unshare` takes the page down for the trip's owner whatever their
+    role (alice is a Viewer here), and for nobody else."""
+    f = scenario
+    _demote_alice(f)
+    set_context(getattr(f, actor).pk)
+    pk = f.trips["public"].pk
+    assert _sql("SELECT app.public_unshare(%s) OR NULL", [pk]) is allowed
+    set_context(None)
+    assert (_trip_state(pk)[0] == "family") is allowed
+
+
+@pytest.mark.parametrize(
+    ("actor", "allowed"),
+    [("admin", False), ("alice", True), ("bob", False), ("carol", False), ("victor", False)],
+)
+def test_only_the_owner_changes_the_public_description_and_link_in_sql(scenario, actor, allowed):
+    """N-6: the words on the public page and its address are the owner's (an Admin or Member),
+    in SQL as in the API; the Admin's core-edit RLS doesn't reach them."""
+    f = scenario
+    set_context(getattr(f, actor).pk)
+    for vis in ("public", "family"):
+        pk = f.trips[vis].pk
+        assert updates(Trip, pk, public_description="Someone's words") is allowed, vis
+        assert updates(Trip, pk, public_slug="A" * 22) is allowed, vis
+
+
+def test_turning_sharing_on_again_and_unlisting_give_a_new_link(client, scenario, settings):
+    """N-5, through the API: off → on and listed → unlisted each make a new address."""
+    settings.TRAVEL_PUBLIC_SHARING = True
+    f = scenario
+    as_actor(client, f, "alice")
+    paths = []
+    for mode in ("listed", "unlisted", "off", "unlisted"):
+        body = call(client, "PUT", sharing_path(f), {"mode": mode}).json()
+        paths.append(body["path"])
+    listed, unlisted, off, again = paths
+    assert off is None
+    assert len({listed, unlisted, again}) == 3
+
+
+def test_a_participants_home_without_a_pin_refuses_sharing(client, scenario, settings):
+    """S-2: bob's home is an address only, so it protects nothing: the preview and the sharing
+    state count it, and turning sharing on is refused until it has a pin."""
+    from travel.history.models import HomePeriod
+
+    settings.TRAVEL_PUBLIC_SHARING = True
+    f = scenario
+    with as_owner():
+        TripParticipant.objects.get_or_create(
+            trip=f.trips["family"], person=f.bob.person, defaults={"added_by": f.alice}
+        )
+        home = HomePeriod.objects.create(
+            person=f.bob.person, managed_by=f.bob, address="SYNTHETIC 2 Main St"
+        )
+    as_actor(client, f, "alice")
+    assert call(client, "GET", sharing_path(f, "/preview")).json()["unprotected_homes"] == 1
+    detail = call(client, "GET", f"{API}/trips/{f.trips['family'].pk}").json()
+    assert detail["sharing"]["unprotected_homes"] == 1
+    response = call(client, "PUT", sharing_path(f), {"mode": "unlisted"})
+    assert response.status_code == 409 and "map pin" in response.content.decode()
+    assert _trip_state(f.trips["family"].pk) == ("family", "")
+    with as_owner():
+        from django.contrib.gis.geos import Point
+
+        HomePeriod.objects.filter(pk=home.pk).update(point=Point(-97.3, 37.7, srid=4326))
+    assert call(client, "PUT", sharing_path(f), {"mode": "unlisted"}).status_code == 200
