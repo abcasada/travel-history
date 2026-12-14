@@ -460,7 +460,7 @@ P1. **[H] Parallel readiness (Adam, 2026-11-23; D-98).** Runs alone, in the main
       - Status: done (2026-12-13; D-390; accounts 0009, trips 0016 applied in dev)
     - **44c [H] Companion `imports` scope (NEXT-44 B3, added 2026-12-12):** Timeline uploads from the phone; RLS openings for the import tables in a new migration.
       - Footprint: `accounts` (tokens), `history` (imports). Flags: api, migrations.
-      - Status: in progress (2026-12-13, lane 2, Opus high)
+      - Status: done (2026-12-14; D-430; accounts 0010, history 0017 applied in dev; opt-in per phone at pairing)
 45. **[M] The rest of T39.**
     - Footprint: `android`. Flags: none.
     - Status: done (2026-12-13; D-350; share target, uploader, upload list; real-device check is Adam's, docs/android.md)
@@ -677,3 +677,4 @@ Nature: mech = mechanical, mod = moderate, hard. Size is S/M/L/XL with approxima
 - 2026-12-13: item 44b verified and merged after one send-back (D-390; `./dev test-quick` 4838 + 500 in the main checkout, lint clean, `./dev android test` green). Root cause of the failure: `tests/permissions/conftest.py` `build_family` dated points by a run-wide counter, so more families pushed Alice's point out of her segment; now a fixed time. accounts 0009 and trips 0016 applied in dev. Delta review step 25. 42c [H] to lane 1 (adds M-4's second half and the token context's `trips_trip` read width); lane 2 idle during it: 38 and 44c share its areas and the rest is optional.
 - 2026-12-13: item 42c verified and merged (D-410; `./dev test-quick` 4897 + 501 in the main checkout, lint clean; e2e green in the lane). core 0004, core 0005, trips 0017 applied in dev; production's `VALHALLA_URL` is the compose service (passes 42c's new check). All delta-review findings fixed except F-4/F-5 (due in 40c-2/40e). Milestone: full suite on main. 38 [X] to lane 1 and 44c [H] to lane 2 (38 reads `history` only; 44c changes it).
 - 2026-12-13: milestone full suite on main after the review fixes green (4932 + 501, `./dev test`).
+- 2026-12-14: item 44c verified and merged (D-430; `./dev test-quick` 4918 + 502 in the main checkout, lint clean, `./dev android test` green; e2e green in the lane). accounts 0010, history 0017 applied in dev. Delta review step 26. Lane 2 idle until 38 merges: 39, the transfer-offer push and a `policy.can_import_with_token` wrapper all share 38's areas.
