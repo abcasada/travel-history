@@ -420,10 +420,11 @@ def test_a_route_from_home_is_cut_at_the_radius(from_home):
     _alice, trip = from_home
     snap = snapshot(trip.pk)
     start = first_point(snap)
-    assert 990 <= metres_between(start, (HOME.x, HOME.y)) <= 1010
+    # The radius, then a further 100 to 300 m trimmed off the end at the zone's edge (D-440).
+    assert 1090 <= metres_between(start, (HOME.x, HOME.y)) <= 1310
     for part in lines_of(snap):
         for point in part:
-            assert metres_between(point, (HOME.x, HOME.y)) >= 990
+            assert metres_between(point, (HOME.x, HOME.y)) >= 1090
     assert state(trip.pk) == (False, 1000, False)
 
 
@@ -434,7 +435,7 @@ def test_changing_the_radius_setting_rebuilds(from_home):
     assert queued_jobs() >= 1
     builder.process_queue()
     start = first_point(snapshot(trip.pk))
-    assert 2480 <= metres_between(start, (HOME.x, HOME.y)) <= 2520
+    assert 2590 <= metres_between(start, (HOME.x, HOME.y)) <= 2810
     assert state(trip.pk) == (False, 2500, False)
     with as_owner():
         assert builder.sync_settings(2500) == 0  # unchanged: nothing to rebuild
@@ -469,7 +470,8 @@ def test_a_pass_by_any_participants_home_is_cut_out():
     assert len(lines_of(snap)) == 2  # split around bob's home
     for part in lines_of(snap):
         for point in part:
-            assert metres_between(point, (MIDWAY.x, MIDWAY.y)) >= 990
+            # cut out, and both new ends trimmed back too (D-440)
+            assert metres_between(point, (MIDWAY.x, MIDWAY.y)) >= 1090
     assert snap["stops"] == []
 
 
@@ -501,7 +503,56 @@ def test_adding_a_home_rebuilds_the_trip(from_home):
     assert state(trip.pk)[0] is True
     builder.process_queue()
     last = lines_of(snapshot(trip.pk))[-1][-1]
-    assert 990 <= metres_between(last, (AWAY.x, AWAY.y)) <= 1010
+    assert 1090 <= metres_between(last, (AWAY.x, AWAY.y)) <= 1310
+
+
+def _set_trim_key(key: bytes) -> None:
+    with as_owner(), connection.cursor() as cursor:
+        cursor.execute("UPDATE public_publicsettings SET trim_key = %s WHERE id = 1", [key])
+
+
+def test_trimmed_ends_are_stable_and_keyed(from_home):
+    """The extra trim is the same on every rebuild (comparing versions of a page teaches
+    nothing) and comes from the secret key, not from anything public (D-440)."""
+    _alice, trip = from_home
+    start = first_point(snapshot(trip.pk))
+    with as_owner():
+        Trip.objects.filter(pk=trip.pk).update(title="Renamed")
+    builder.process_queue()
+    assert first_point(snapshot(trip.pk)) == start
+    distances = []
+    for key in (b"\x01" * 32, b"\x02" * 32, b"\x03" * 32):
+        _set_trim_key(key)
+        builder.rebuild(trip.pk)
+        distances.append(round(metres_between(first_point(snapshot(trip.pk)), (HOME.x, HOME.y))))
+    assert all(1090 <= d <= 1310 for d in distances)
+    assert len(set(distances)) > 1  # another key, another trim
+
+
+def test_a_piece_shorter_than_its_trims_is_dropped():
+    """A stretch between two homes 150 m longer than both radii: trimming at least 100 m off
+    each end leaves nothing, so nothing of it is published."""
+    near = Point(HOME.x + 2150 / (111_320 * math.cos(math.radians(LAT))), LAT, srid=4326)
+    with as_owner():
+        alice = user_with_person(display_name="Alice")
+        trip = public_trip(alice)
+        leg_with_route(trip, alice, 1, line(HOME, near))
+        HomePeriod.objects.create(person=alice.person, managed_by=alice, point=HOME)
+        HomePeriod.objects.create(person=alice.person, managed_by=alice, point=near)
+    builder.process_queue()
+    snap = snapshot(trip.pk)
+    assert snap is not None and snap["geojson"] is None and snap["legs"] == []
+
+
+def test_ends_away_from_any_zone_are_not_trimmed():
+    with as_owner():
+        alice = user_with_person(display_name="Alice")
+        trip = public_trip(alice)
+        leg_with_route(trip, alice, 1, line(AWAY, FAR))
+    builder.process_queue()
+    part = lines_of(snapshot(trip.pk))[0]
+    assert metres_between(part[0], (AWAY.x, AWAY.y)) < 1
+    assert metres_between(part[-1], (FAR.x, FAR.y)) < 1
 
 
 # --- 3. Consent (§6.6) -----------------------------------------------------------------------

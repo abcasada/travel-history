@@ -352,9 +352,15 @@ class PublicProfile(models.Model):
     enabled = models.BooleanField(default=False)
     display_name = models.CharField(max_length=150, blank=True)
     bio = models.TextField(blank=True)
+    # One of the user's own photos (its stripped thumbnail re-encode, D-220); the builder
+    # publishes it only while the photo is still theirs (item 39).
     avatar = models.ForeignKey(
         "media.Media", null=True, blank=True, on_delete=models.DB_SET_NULL, related_name="+"
     )
+    # Search engines may index the profile and its listed trips: off unless the owner opts in,
+    # and when they did is kept (item 39).
+    allow_indexing = models.BooleanField(default=False)
+    indexing_allowed_at = models.DateTimeField(null=True, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self) -> str:

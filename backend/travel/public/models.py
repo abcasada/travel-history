@@ -15,6 +15,7 @@ import uuid
 
 from django.contrib.gis.db import models as gis
 from django.db import models
+from django.db.models import Func, Value
 
 from travel.core.choices import DatePrecision
 
@@ -53,6 +54,9 @@ PUBLIC_PROFILE_FIELDS = (
     "slug",
     "display_name",
     "bio",
+    "avatar_id",  # the avatar's address, /pm/<avatar_id>/avatar
+    "avatar_path",  # server path of the stripped thumbnail re-encode; never rendered
+    "indexable",
     "trips",
     "generated_at",
 )
@@ -104,6 +108,10 @@ class PublicProfileSnapshot(models.Model):
     slug = models.SlugField(max_length=64, unique=True)
     display_name = models.CharField(max_length=150)
     bio = models.TextField(blank=True)
+    avatar_id = models.UUIDField(null=True, blank=True, unique=True)
+    avatar_path = models.CharField(max_length=500, blank=True)
+    # The owner let search engines index the profile and its listed trips (robots follow it).
+    indexable = models.BooleanField(default=False)
     # Listed trips: [{slug, title, start_date, end_date, date_precision}], newest first.
     trips = models.JSONField(default=list)
     generated_at = models.DateTimeField()
@@ -133,6 +141,11 @@ class PublicSettings(models.Model):
 
     id = models.PositiveSmallIntegerField(primary_key=True, default=1)
     radius_m = models.PositiveIntegerField(default=1000)
+    # Secret seed of the random trim at a zone's edge and of the avatar's address (item 39):
+    # made by the database, never leaves it.
+    trim_key = models.BinaryField(
+        db_default=Func(Value(32), function="gen_random_bytes"), editable=False
+    )
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
