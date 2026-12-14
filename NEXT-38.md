@@ -26,4 +26,8 @@ Lane 1 (`../travel-history-lanes/38`, branch `item/38`, web 8800, Vite 5180). Wo
 
 ## Status
 
-- (in progress)
+- Done and committed: public 0002 (builder, triggers, guards), db_privileges, settings, renderer, API,
+  policy (`can_share_trip`, `access.share`), matrix rows, backend tests (test_public_snapshots,
+  test_public_pages, permissions/test_public_sharing_api), frontend SharingSection + Vitest, OpenAPI.
+- Next: e2e (share a SYNTHETIC trip unlisted, open anonymously, check sentinels, clean up), compose/env
+  (TRAVEL_PUBLIC_SHARING, TRAVEL_PRIVACY_ZONE_RADIUS_M), docs, quick suite.
