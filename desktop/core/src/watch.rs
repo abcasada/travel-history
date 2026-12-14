@@ -102,7 +102,11 @@ pub fn list(folder: &Path) -> Vec<Entry> {
                 .ok()
                 .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
                 .map_or(0, |d| d.as_millis() as u64);
-            Some(Entry { name, size: meta.len(), modified_ms })
+            Some(Entry {
+                name,
+                size: meta.len(),
+                modified_ms,
+            })
         })
         .collect();
     entries.sort_by(|a, b| b.modified_ms.cmp(&a.modified_ms).then(a.name.cmp(&b.name)));
@@ -111,11 +115,19 @@ pub fn list(folder: &Path) -> Vec<Entry> {
 
 /// The files the page should offer: not yet imported or ignored.
 pub fn offered(folder: &Path, handled: &HashSet<String>) -> Vec<Entry> {
-    list(folder).into_iter().filter(|e| !handled.contains(&e.fingerprint())).collect()
+    list(folder)
+        .into_iter()
+        .filter(|e| !handled.contains(&e.fingerprint()))
+        .collect()
 }
 
 /// Up to `length` bytes (at most [MAX_READ]) of `name` from `offset`.
-pub fn read_chunk(folder: &Path, name: &str, offset: u64, length: u64) -> Result<Vec<u8>, ScopeError> {
+pub fn read_chunk(
+    folder: &Path,
+    name: &str,
+    offset: u64,
+    length: u64,
+) -> Result<Vec<u8>, ScopeError> {
     let path = scoped_file(folder, name)?;
     let mut file = File::open(&path).map_err(|_| ScopeError::NotFound)?;
     let size = file.metadata().map_err(|_| ScopeError::NotFound)?.len();
@@ -123,18 +135,30 @@ pub fn read_chunk(folder: &Path, name: &str, offset: u64, length: u64) -> Result
         return Err(ScopeError::OutOfRange);
     }
     let length = length.min(MAX_READ).min(size - offset);
-    file.seek(SeekFrom::Start(offset)).map_err(|_| ScopeError::OutOfRange)?;
+    file.seek(SeekFrom::Start(offset))
+        .map_err(|_| ScopeError::OutOfRange)?;
     let mut bytes = Vec::with_capacity(length as usize);
-    file.take(length).read_to_end(&mut bytes).map_err(|_| ScopeError::NotFound)?;
+    file.take(length)
+        .read_to_end(&mut bytes)
+        .map_err(|_| ScopeError::NotFound)?;
     Ok(bytes)
 }
 
 /// Files to announce: changed since watching began (`since_ms`; exports already lying in the
 /// folder are offered on the page but not announced), unchanged in size and time since the last
 /// poll (a download still being written changes between polls), and not announced before.
-pub fn settled_new(previous: &[Entry], now: &[Entry], announced: &HashSet<String>, since_ms: u64) -> Vec<Entry> {
+pub fn settled_new(
+    previous: &[Entry],
+    now: &[Entry],
+    announced: &HashSet<String>,
+    since_ms: u64,
+) -> Vec<Entry> {
     now.iter()
-        .filter(|e| e.modified_ms >= since_ms && previous.contains(e) && !announced.contains(&e.fingerprint()))
+        .filter(|e| {
+            e.modified_ms >= since_ms
+                && previous.contains(e)
+                && !announced.contains(&e.fingerprint())
+        })
         .cloned()
         .collect()
 }
@@ -170,7 +194,8 @@ mod tests {
     /// A fresh temporary folder per test (no tempfile crate: one less dependency).
     fn temp() -> PathBuf {
         let n = NEXT.fetch_add(1, Ordering::SeqCst);
-        let dir = std::env::temp_dir().join(format!("travel-desktop-test-{}-{n}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("travel-desktop-test-{}-{n}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         dir
@@ -205,14 +230,32 @@ mod tests {
         fs::write(root.join("secret.json"), b"secret").unwrap();
         fs::create_dir(folder.join("sub.json")).unwrap();
 
-        assert_eq!(read_chunk(&folder, "Timeline.json", 0, 100).unwrap(), b"{\"a\":1}");
+        assert_eq!(
+            read_chunk(&folder, "Timeline.json", 0, 100).unwrap(),
+            b"{\"a\":1}"
+        );
         assert_eq!(read_chunk(&folder, "Timeline.json", 2, 3).unwrap(), b"a\":");
         assert_eq!(read_chunk(&folder, "Timeline.json", 7, 100).unwrap(), b"");
-        assert_eq!(read_chunk(&folder, "Timeline.json", 8, 1), Err(ScopeError::OutOfRange));
-        assert_eq!(read_chunk(&folder, "../secret.json", 0, 10), Err(ScopeError::BadName));
-        assert_eq!(read_chunk(&folder, "missing.json", 0, 10), Err(ScopeError::NotFound));
-        assert_eq!(read_chunk(&folder, "sub.json", 0, 10), Err(ScopeError::NotAFile));
-        assert_eq!(read_chunk(&folder, "/etc/passwd", 0, 10), Err(ScopeError::BadName));
+        assert_eq!(
+            read_chunk(&folder, "Timeline.json", 8, 1),
+            Err(ScopeError::OutOfRange)
+        );
+        assert_eq!(
+            read_chunk(&folder, "../secret.json", 0, 10),
+            Err(ScopeError::BadName)
+        );
+        assert_eq!(
+            read_chunk(&folder, "missing.json", 0, 10),
+            Err(ScopeError::NotFound)
+        );
+        assert_eq!(
+            read_chunk(&folder, "sub.json", 0, 10),
+            Err(ScopeError::NotAFile)
+        );
+        assert_eq!(
+            read_chunk(&folder, "/etc/passwd", 0, 10),
+            Err(ScopeError::BadName)
+        );
     }
 
     #[cfg(unix)]
@@ -223,20 +266,38 @@ mod tests {
         fs::create_dir(&folder).unwrap();
         fs::write(root.join("secret.json"), b"secret").unwrap();
         std::os::unix::fs::symlink(root.join("secret.json"), folder.join("link.json")).unwrap();
-        assert_eq!(read_chunk(&folder, "link.json", 0, 10), Err(ScopeError::NotAFile));
+        assert_eq!(
+            read_chunk(&folder, "link.json", 0, 10),
+            Err(ScopeError::NotAFile)
+        );
         assert!(list(&folder).is_empty());
         // The watched folder itself may be reached through a link.
         std::os::unix::fs::symlink(&folder, root.join("alias")).unwrap();
         fs::write(folder.join("Timeline.json"), b"{}").unwrap();
-        assert_eq!(read_chunk(&root.join("alias"), "Timeline.json", 0, 10).unwrap(), b"{}");
+        assert_eq!(
+            read_chunk(&root.join("alias"), "Timeline.json", 0, 10).unwrap(),
+            b"{}"
+        );
     }
 
     #[test]
     fn reads_are_bounded() {
         let folder = temp();
-        fs::write(folder.join("big.json"), vec![b'x'; (MAX_READ + 10) as usize]).unwrap();
-        assert_eq!(read_chunk(&folder, "big.json", 0, u64::MAX).unwrap().len() as u64, MAX_READ);
-        assert_eq!(read_chunk(&folder, "big.json", MAX_READ, u64::MAX).unwrap().len(), 10);
+        fs::write(
+            folder.join("big.json"),
+            vec![b'x'; (MAX_READ + 10) as usize],
+        )
+        .unwrap();
+        assert_eq!(
+            read_chunk(&folder, "big.json", 0, u64::MAX).unwrap().len() as u64,
+            MAX_READ
+        );
+        assert_eq!(
+            read_chunk(&folder, "big.json", MAX_READ, u64::MAX)
+                .unwrap()
+                .len(),
+            10
+        );
     }
 
     #[test]
@@ -247,7 +308,10 @@ mod tests {
         fs::write(folder.join(".partial.json"), b"x").unwrap();
         fs::create_dir(folder.join("dir.json")).unwrap();
         let all = list(&folder);
-        assert_eq!(all.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(), ["Timeline.json"]);
+        assert_eq!(
+            all.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(),
+            ["Timeline.json"]
+        );
         assert_eq!(all[0].size, 2);
         let mut handled = HashSet::new();
         assert_eq!(offered(&folder, &handled).len(), 1);
@@ -258,13 +322,24 @@ mod tests {
 
     #[test]
     fn announces_a_file_once_it_has_settled() {
-        let a1 = Entry { name: "Timeline.json".into(), size: 10, modified_ms: 1 };
-        let a2 = Entry { name: "Timeline.json".into(), size: 20, modified_ms: 2 };
+        let a1 = Entry {
+            name: "Timeline.json".into(),
+            size: 10,
+            modified_ms: 1,
+        };
+        let a2 = Entry {
+            name: "Timeline.json".into(),
+            size: 20,
+            modified_ms: 2,
+        };
         let none = HashSet::new();
         // Still growing between polls: not yet.
         assert!(settled_new(&[a1.clone()], &[a2.clone()], &none, 0).is_empty());
         // The same on two polls: announce it, once.
-        assert_eq!(settled_new(&[a2.clone()], &[a2.clone()], &none, 0), vec![a2.clone()]);
+        assert_eq!(
+            settled_new(&[a2.clone()], &[a2.clone()], &none, 0),
+            vec![a2.clone()]
+        );
         let announced: HashSet<String> = [a2.fingerprint()].into();
         assert!(settled_new(&[a2.clone()], &[a2.clone()], &announced, 0).is_empty());
         // Older than the watch: offered on the page, never announced.

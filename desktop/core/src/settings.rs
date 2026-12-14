@@ -67,7 +67,8 @@ mod tests {
 
     #[test]
     fn round_trips_and_defaults() {
-        let dir = std::env::temp_dir().join(format!("travel-desktop-settings-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("travel-desktop-settings-{}", std::process::id()));
         let path = dir.join("settings.json");
         let _ = fs::remove_dir_all(&dir);
         assert_eq!(Settings::load(&path), Settings::default());
@@ -86,10 +87,16 @@ mod tests {
 
     #[test]
     fn a_stored_server_must_still_be_valid() {
-        let mut settings = Settings { server: Some("http://travel.example.com".into()), ..Default::default() };
+        let mut settings = Settings {
+            server: Some("http://travel.example.com".into()),
+            ..Default::default()
+        };
         assert_eq!(settings.server_url(), None);
         settings.server = Some("https://travel.example.com".into());
-        assert_eq!(settings.server_url().unwrap().as_str(), "https://travel.example.com/");
+        assert_eq!(
+            settings.server_url().unwrap().as_str(),
+            "https://travel.example.com/"
+        );
     }
 
     #[test]

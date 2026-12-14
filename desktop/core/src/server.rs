@@ -97,7 +97,10 @@ pub fn is_private_host(host: &Host<&str>) -> bool {
 
 fn is_private_v4(ip: Ipv4Addr) -> bool {
     let [a, b, ..] = ip.octets();
-    ip.is_loopback() || ip.is_private() || ip.is_link_local() || (a == 100 && (64..=127).contains(&b))
+    ip.is_loopback()
+        || ip.is_private()
+        || ip.is_link_local()
+        || (a == 100 && (64..=127).contains(&b))
 }
 
 fn is_private_v6(ip: Ipv6Addr) -> bool {
@@ -125,11 +128,23 @@ mod tests {
 
     #[test]
     fn https_hosts_are_kept_as_origins() {
-        assert_eq!(ok("https://travel.example.com"), "https://travel.example.com/");
+        assert_eq!(
+            ok("https://travel.example.com"),
+            "https://travel.example.com/"
+        );
         assert_eq!(ok("travel.example.com"), "https://travel.example.com/");
-        assert_eq!(ok("  https://Travel.Example.com/app/trips/3?x=1#y "), "https://travel.example.com/");
-        assert_eq!(ok("https://travel.example.com:8443"), "https://travel.example.com:8443/");
-        assert_eq!(ok("https://travel.example.com:443"), "https://travel.example.com/");
+        assert_eq!(
+            ok("  https://Travel.Example.com/app/trips/3?x=1#y "),
+            "https://travel.example.com/"
+        );
+        assert_eq!(
+            ok("https://travel.example.com:8443"),
+            "https://travel.example.com:8443/"
+        );
+        assert_eq!(
+            ok("https://travel.example.com:443"),
+            "https://travel.example.com/"
+        );
     }
 
     #[test]
@@ -153,20 +168,36 @@ mod tests {
             "http://[2001:db8::1]",
             "http://localhost.example.com",
         ] {
-            assert_eq!(parse_server(public), Err(ServerError::Cleartext), "{public}");
+            assert_eq!(
+                parse_server(public),
+                Err(ServerError::Cleartext),
+                "{public}"
+            );
         }
     }
 
     #[test]
     fn refuses_other_schemes_credentials_and_junk() {
         assert_eq!(parse_server(""), Err(ServerError::Invalid));
-        assert_eq!(parse_server("file:///etc/passwd"), Err(ServerError::Invalid));
+        assert_eq!(
+            parse_server("file:///etc/passwd"),
+            Err(ServerError::Invalid)
+        );
         assert_eq!(parse_server("ftp://example.com"), Err(ServerError::Invalid));
-        assert_eq!(parse_server("javascript:alert(1)"), Err(ServerError::Invalid));
+        assert_eq!(
+            parse_server("javascript:alert(1)"),
+            Err(ServerError::Invalid)
+        );
         assert_eq!(parse_server("tauri://localhost"), Err(ServerError::Invalid));
         assert_eq!(parse_server("https://a b.com"), Err(ServerError::Invalid));
-        assert_eq!(parse_server("https://user:pw@example.com"), Err(ServerError::Credentials));
-        assert_eq!(parse_server("https://user@example.com"), Err(ServerError::Credentials));
+        assert_eq!(
+            parse_server("https://user:pw@example.com"),
+            Err(ServerError::Credentials)
+        );
+        assert_eq!(
+            parse_server("https://user@example.com"),
+            Err(ServerError::Credentials)
+        );
     }
 
     #[test]
@@ -181,7 +212,10 @@ mod tests {
         for url in [other_port, http, sub, suffix] {
             assert!(!same_origin(&server, &url), "{url}");
         }
-        assert!(!same_origin(&server, &Url::parse("data:text/html,hi").unwrap()));
+        assert!(!same_origin(
+            &server,
+            &Url::parse("data:text/html,hi").unwrap()
+        ));
     }
 
     #[test]
@@ -192,9 +226,15 @@ mod tests {
 
     #[test]
     fn local_app_urls() {
-        assert!(is_local_app_url(&Url::parse("tauri://localhost/index.html").unwrap()));
-        assert!(is_local_app_url(&Url::parse("http://tauri.localhost/index.html").unwrap()));
-        assert!(!is_local_app_url(&Url::parse("https://localhost/").unwrap()));
+        assert!(is_local_app_url(
+            &Url::parse("tauri://localhost/index.html").unwrap()
+        ));
+        assert!(is_local_app_url(
+            &Url::parse("http://tauri.localhost/index.html").unwrap()
+        ));
+        assert!(!is_local_app_url(
+            &Url::parse("https://localhost/").unwrap()
+        ));
         assert!(!is_local_app_url(&Url::parse("tauri://evil/").unwrap()));
     }
 }

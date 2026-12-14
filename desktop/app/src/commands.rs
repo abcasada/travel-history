@@ -14,8 +14,8 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager, State, Webview};
 use tauri_plugin_global_shortcut::GlobalShortcutExt;
 use travel_desktop_core::guard::{self, Caller};
-use travel_desktop_core::server::{app_url, parse_server};
 use travel_desktop_core::save::suggested_name;
+use travel_desktop_core::server::{app_url, parse_server};
 use travel_desktop_core::watch;
 
 use crate::shell::{self, Shared, MAIN};
@@ -51,7 +51,10 @@ pub fn setup_info(
 ) -> Result<SetupInfo> {
     check(&webview, &shared, Caller::Setup)?;
     Ok(SetupInfo {
-        current: shared.server.as_ref().map(|s| s.as_str().trim_end_matches('/').to_string()),
+        current: shared
+            .server
+            .as_ref()
+            .map(|s| s.as_str().trim_end_matches('/').to_string()),
         version: app.package_info().version.to_string(),
     })
 }
@@ -130,8 +133,9 @@ pub fn desktop_info(
 /// awaited on another, so neither the UI nor the IPC thread blocks.
 async fn dialog<F>(app: &AppHandle, open: F) -> Option<PathBuf>
 where
-    F: FnOnce() -> std::pin::Pin<Box<dyn std::future::Future<Output = Option<rfd::FileHandle>> + Send>>
-        + Send
+    F: FnOnce() -> std::pin::Pin<
+            Box<dyn std::future::Future<Output = Option<rfd::FileHandle>> + Send>,
+        > + Send
         + 'static,
 {
     let (tx, rx) = mpsc::channel();
@@ -234,16 +238,16 @@ pub fn watch_stop(
 
 /// The exports in the watched folder not yet imported or ignored, newest first.
 #[tauri::command]
-pub fn watch_list(
-    webview: Webview,
-    shared: State<'_, Arc<Shared>>,
-) -> Result<Vec<watch::Entry>> {
+pub fn watch_list(webview: Webview, shared: State<'_, Arc<Shared>>) -> Result<Vec<watch::Entry>> {
     check(&webview, &shared, Caller::Server)?;
     let settings = shared.settings.lock().unwrap().clone();
     let Some(folder) = settings.watch_folder else {
         return Ok(Vec::new());
     };
-    Ok(watch::offered(&folder, &settings.handled.into_iter().collect()))
+    Ok(watch::offered(
+        &folder,
+        &settings.handled.into_iter().collect(),
+    ))
 }
 
 /// Part of a file in the watched folder, base64 (watch::base64 says why), at most
@@ -277,7 +281,12 @@ pub fn watch_handled(
     if !watch::valid_name(&entry.name) {
         return Err(watch::ScopeError::BadName.sentence().into());
     }
-    let fingerprint = watch::Entry { name: entry.name, size: entry.size, modified_ms: entry.modified_ms }.fingerprint();
+    let fingerprint = watch::Entry {
+        name: entry.name,
+        size: entry.size,
+        modified_ms: entry.modified_ms,
+    }
+    .fingerprint();
     let mut settings = shared.settings.lock().unwrap().clone();
     settings.remember_handled(fingerprint);
     shared.save(&settings)?;
@@ -304,8 +313,16 @@ pub fn notify(
     body: String,
 ) -> Result<()> {
     check(&webview, &shared, Caller::Server)?;
-    let title: String = title.chars().filter(|c| !c.is_control()).take(MAX_TITLE).collect();
-    let body: String = body.chars().filter(|c| *c == '\n' || !c.is_control()).take(MAX_BODY).collect();
+    let title: String = title
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(MAX_TITLE)
+        .collect();
+    let body: String = body
+        .chars()
+        .filter(|c| *c == '\n' || !c.is_control())
+        .take(MAX_BODY)
+        .collect();
     shell::notify(&app, &title, &body);
     Ok(())
 }

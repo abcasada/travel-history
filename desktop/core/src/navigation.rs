@@ -33,7 +33,11 @@ pub fn decide(url: &Url, cx: &Context) -> Decision {
     if is_local_app_url(url) {
         // A remote page can't send the window to the setup page: that page may choose the
         // server.
-        return if cx.setup { Decision::Allow } else { Decision::Block };
+        return if cx.setup {
+            Decision::Allow
+        } else {
+            Decision::Block
+        };
     }
     if url.scheme() == "about" && url.path() == "blank" {
         return Decision::Allow;
@@ -69,7 +73,9 @@ fn sign_in_request_origin(url: &Url, server: &Url) -> Option<String> {
             "response_type" => code = value == "code",
             "client_id" => client = !value.is_empty(),
             "redirect_uri" => {
-                back_here = Url::parse(&value).map(|r| same_origin(&r, server)).unwrap_or(false)
+                back_here = Url::parse(&value)
+                    .map(|r| same_origin(&r, server))
+                    .unwrap_or(false)
             }
             _ => {}
         }
@@ -112,8 +118,20 @@ mod tests {
     #[test]
     fn the_server_loads_in_the_window() {
         let server = url("https://travel.example.com");
-        assert_eq!(decide(&url("https://travel.example.com/app/trips/1"), &cx(&server, None)), Decision::Allow);
-        assert_eq!(decide(&url("https://travel.example.com/auth/login"), &cx(&server, None)), Decision::Allow);
+        assert_eq!(
+            decide(
+                &url("https://travel.example.com/app/trips/1"),
+                &cx(&server, None)
+            ),
+            Decision::Allow
+        );
+        assert_eq!(
+            decide(
+                &url("https://travel.example.com/auth/login"),
+                &cx(&server, None)
+            ),
+            Decision::Allow
+        );
     }
 
     #[test]
@@ -126,7 +144,11 @@ mod tests {
             "https://travel.example.com:8443/",
             "mailto:someone@example.com",
         ] {
-            assert_eq!(decide(&url(other), &cx(&server, None)), Decision::External, "{other}");
+            assert_eq!(
+                decide(&url(other), &cx(&server, None)),
+                Decision::External,
+                "{other}"
+            );
         }
     }
 
@@ -140,7 +162,11 @@ mod tests {
             "ftp://example.com/",
             "smb://share/",
         ] {
-            assert_eq!(decide(&url(other), &cx(&server, None)), Decision::Block, "{other}");
+            assert_eq!(
+                decide(&url(other), &cx(&server, None)),
+                Decision::Block,
+                "{other}"
+            );
         }
     }
 
@@ -149,11 +175,25 @@ mod tests {
         let server = url("https://travel.example.com");
         let setup = url("tauri://localhost/index.html");
         assert_eq!(decide(&setup, &cx(&server, None)), Decision::Block);
-        let setting_up = Context { server: Some(&server), setup: true, sign_in_origin: None };
+        let setting_up = Context {
+            server: Some(&server),
+            setup: true,
+            sign_in_origin: None,
+        };
         assert_eq!(decide(&setup, &setting_up), Decision::Allow);
-        let first_run = Context { server: None, setup: true, sign_in_origin: None };
-        assert_eq!(decide(&url("http://tauri.localhost/index.html"), &first_run), Decision::Allow);
-        assert_eq!(decide(&url("https://example.com/"), &first_run), Decision::External);
+        let first_run = Context {
+            server: None,
+            setup: true,
+            sign_in_origin: None,
+        };
+        assert_eq!(
+            decide(&url("http://tauri.localhost/index.html"), &first_run),
+            Decision::Allow
+        );
+        assert_eq!(
+            decide(&url("https://example.com/"), &first_run),
+            Decision::External
+        );
     }
 
     #[test]
@@ -165,9 +205,18 @@ mod tests {
         );
         // The provider's own pages (its login flow) then stay in the window, its links don't.
         let learned = cx(&server, Some("https://auth.example.com"));
-        assert_eq!(decide(&url("https://auth.example.com/if/flow/login/"), &learned), Decision::Allow);
-        assert_eq!(decide(&url("https://auth.example.com.evil.net/"), &learned), Decision::External);
-        assert_eq!(decide(&url("https://help.example.com/"), &learned), Decision::External);
+        assert_eq!(
+            decide(&url("https://auth.example.com/if/flow/login/"), &learned),
+            Decision::Allow
+        );
+        assert_eq!(
+            decide(&url("https://auth.example.com.evil.net/"), &learned),
+            Decision::External
+        );
+        assert_eq!(
+            decide(&url("https://help.example.com/"), &learned),
+            Decision::External
+        );
     }
 
     #[test]
@@ -175,10 +224,16 @@ mod tests {
         let server = url("https://travel.example.com");
         let elsewhere = "https://auth.example.com/authorize?response_type=code&client_id=x\
             &redirect_uri=https%3A%2F%2Fevil.example.net%2Fcb";
-        assert_eq!(decide(&url(elsewhere), &cx(&server, None)), Decision::External);
+        assert_eq!(
+            decide(&url(elsewhere), &cx(&server, None)),
+            Decision::External
+        );
         let no_client = "https://auth.example.com/authorize?response_type=code\
             &redirect_uri=https%3A%2F%2Ftravel.example.com%2Fauth%2Fcallback";
-        assert_eq!(decide(&url(no_client), &cx(&server, None)), Decision::External);
+        assert_eq!(
+            decide(&url(no_client), &cx(&server, None)),
+            Decision::External
+        );
         let token = "https://auth.example.com/authorize?response_type=token&client_id=x\
             &redirect_uri=https%3A%2F%2Ftravel.example.com%2Fauth%2Fcallback";
         assert_eq!(decide(&url(token), &cx(&server, None)), Decision::External);
@@ -196,6 +251,9 @@ mod tests {
         let server = url("https://travel.example.com");
         let cleartext = "http://auth.example.com/authorize?response_type=code&client_id=travel\
             &redirect_uri=https%3A%2F%2Ftravel.example.com%2Fauth%2Fcallback";
-        assert_eq!(decide(&url(cleartext), &cx(&server, None)), Decision::External);
+        assert_eq!(
+            decide(&url(cleartext), &cx(&server, None)),
+            Decision::External
+        );
     }
 }

@@ -21,5 +21,9 @@ RUN CARGO_BUILD_JOBS=2 cargo install tauri-cli --version "$TAURI_CLI_VERSION" --
       --root /opt/tauri-cli \
  && rm -rf "$CARGO_HOME/registry" "$CARGO_HOME/git"
 
+# rustfmt and clippy for `./dev desktop test` (the slim image ships without them); made
+# readable for the caller's uid.
+RUN rustup component add rustfmt clippy && chmod -R a+rX "$RUSTUP_HOME"
+
 ENV PATH=/opt/tauri-cli/bin:$PATH
 WORKDIR /src

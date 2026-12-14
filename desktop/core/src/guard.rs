@@ -55,18 +55,50 @@ mod tests {
             assert_eq!(ok(page), Err(REFUSED), "{page}");
         }
         // No server chosen yet: nobody.
-        assert_eq!(check(&url("https://travel.example.com/app/"), None, Caller::Server), Err(REFUSED));
+        assert_eq!(
+            check(
+                &url("https://travel.example.com/app/"),
+                None,
+                Caller::Server
+            ),
+            Err(REFUSED)
+        );
     }
 
     #[test]
     fn setup_commands_only_from_the_setup_page() {
         let server = url("https://travel.example.com");
-        assert_eq!(check(&url("tauri://localhost/index.html"), Some(&server), Caller::Setup), Ok(()));
-        assert_eq!(check(&url("http://tauri.localhost/index.html"), None, Caller::Setup), Ok(()));
         assert_eq!(
-            check(&url("https://travel.example.com/app/"), Some(&server), Caller::Setup),
+            check(
+                &url("tauri://localhost/index.html"),
+                Some(&server),
+                Caller::Setup
+            ),
+            Ok(())
+        );
+        assert_eq!(
+            check(
+                &url("http://tauri.localhost/index.html"),
+                None,
+                Caller::Setup
+            ),
+            Ok(())
+        );
+        assert_eq!(
+            check(
+                &url("https://travel.example.com/app/"),
+                Some(&server),
+                Caller::Setup
+            ),
             Err(REFUSED)
         );
-        assert_eq!(check(&url("https://tauri.localhost.evil.net/"), None, Caller::Setup), Err(REFUSED));
+        assert_eq!(
+            check(
+                &url("https://tauri.localhost.evil.net/"),
+                None,
+                Caller::Setup
+            ),
+            Err(REFUSED)
+        );
     }
 }

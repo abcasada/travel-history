@@ -71,8 +71,15 @@ pub fn setup_url() -> Url {
 /// "Show Travel": Ctrl+Alt+Shift+T (⌘⌥⇧T on a Mac). Fixed here: a page can't choose keys to
 /// listen for system-wide.
 pub fn global_shortcut() -> Shortcut {
-    let primary = if cfg!(target_os = "macos") { Modifiers::SUPER } else { Modifiers::CONTROL };
-    Shortcut::new(Some(primary | Modifiers::ALT | Modifiers::SHIFT), Code::KeyT)
+    let primary = if cfg!(target_os = "macos") {
+        Modifiers::SUPER
+    } else {
+        Modifiers::CONTROL
+    };
+    Shortcut::new(
+        Some(primary | Modifiers::ALT | Modifiers::SHIFT),
+        Code::KeyT,
+    )
 }
 
 pub fn global_shortcut_label() -> &'static str {
@@ -87,7 +94,11 @@ pub fn run() {
     tauri::Builder::default()
         // Opener: Rust side only (links leaving the server go to the system browser). Its click
         // script is off, so it adds nothing to pages.
-        .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
+        .plugin(
+            tauri_plugin_opener::Builder::new()
+                .open_js_links_on_click(false)
+                .build(),
+        )
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, _shortcut, event| {
@@ -131,7 +142,10 @@ pub fn run() {
                 settings_path,
                 settings: Mutex::new(settings),
                 server: server.clone(),
-                nav: Mutex::new(Nav { setup: server.is_none(), sign_in_origin: None }),
+                nav: Mutex::new(Nav {
+                    setup: server.is_none(),
+                    sign_in_origin: None,
+                }),
             });
             app.manage(shared.clone());
             build_menu(app.handle())?;
@@ -267,7 +281,10 @@ pub fn show_main(app: &AppHandle) {
 /// A native notification. Failures (no notification service) are ignored: nothing depends on it.
 pub fn notify(app: &AppHandle, title: &str, body: &str) {
     let mut notification = notify_rust::Notification::new();
-    notification.summary(title).body(body).appname("Travel History");
+    notification
+        .summary(title)
+        .body(body)
+        .appname("Travel History");
     #[cfg(windows)]
     notification.app_id(&app.config().identifier);
     #[cfg(not(windows))]
@@ -306,7 +323,10 @@ fn start_watcher(app: AppHandle, shared: Arc<Shared>) {
                 notify(
                     &app,
                     "New Timeline export",
-                    &format!("{} is in the watched folder. Open Raw history to import it.", entry.name),
+                    &format!(
+                        "{} is in the watched folder. Open Raw history to import it.",
+                        entry.name
+                    ),
                 );
             }
             previous = now;
