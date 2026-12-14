@@ -354,6 +354,13 @@ public before then.
    needs a `/robots.txt` that doesn't disallow `/u/`: Cloudflare's managed robots.txt is aimed at
    AI crawlers; check it doesn't disallow search engines.
 
+7. **Optional, the map's tiles (item 46c, D-480):** public pages draw OpenFreeMap's tiles in
+   the visitor's browser. If the self-hosted basemap is on ([basemap.md](basemap.md)), you can
+   have them use your own tiles too with `TRAVEL_BASEMAP_PUBLIC=true`: that opens `/pm/basemap/…`
+   to the internet (no login, rate-limited, only archive and asset files). Leave it off unless
+   you want visitors' map views kept off OpenFreeMap; check a trip inside the extract and one
+   outside it (the second still uses OpenFreeMap).
+
 **Turn it off:** `TRAVEL_PUBLIC_SHARING=false`, `./dev prod up`: every public page answers 404
 at once (snapshots stay and return if you turn it on again; setting one trip back to private
 deletes its snapshot).
