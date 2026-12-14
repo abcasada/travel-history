@@ -354,9 +354,9 @@ P1. **[H] Parallel readiness (Adam, 2026-11-23; D-98).** Runs alone, in the main
    - Update PLAN.md, phases.md and the threat model's exposure row (D-73's tracker-only period ends).
    - Footprint: the production stack (`.env.prod` scope, redeploy), docs (threat-model.md). Flags: main-checkout.
    - Status: todo
-40. **[M] The rest of T38:** the go-live checklist's SMTP, Turnstile, request-access and public-page parts, added to 40d's runbook.
+40. **[S] The rest of T38:** the go-live checklist's SMTP, Turnstile, request-access and public-page parts, added to 40d's runbook. Re-tiered [M] → [S] 2026-12-14 (docs only).
     - Footprint: docs (go-live.md). Flags: none.
-    - Status: todo
+    - Status: in progress (2026-12-14, lane 2, Sonnet medium)
 41a. **[R] Focused security review of the app as it will be exposed (read-only).**
    - **Anonymous surface** on travel.* and trips.* with scope `all` (via 40d's local mode):
      - the login wall (D-56, §7.6);
@@ -440,7 +440,7 @@ P1. **[H] Parallel readiness (Adam, 2026-11-23; D-98).** Runs alone, in the main
 
 43i. **[S] Small follow-ups** (added 2026-12-14): push for transfer offers through 37's `webpush` seam (NEXT-37); `policy.can_import_with_token` wrapper (NEXT-44c).
     - Footprint: `accounts` (notify), `trips` (the transfer-offer notification hook only), `core.policy` (import section). Flags: none.
-    - Status: in progress (2026-12-14, lane 2, Sonnet medium)
+    - Status: done (2026-12-14; no new decision: the push already flowed through `notify_user`, now tested)
 43h. **[M] Trip-sheet and e2e fixes** (added 2026-12-12 from NEXT's fix list; after 34, which shares `trips`): the sheet parser's false "arrives after leaving" warning on a round trip whose last leg returns to the first stop; e2e leaves a done trip-sheet batch, person "E2E Sheet Cousin" and tag "e2e" behind (extend `e2e_cleanup`); the go-live smoke test's expectations for Cloudflare's robots.txt and 404s.
     - Footprint: `trips` (sheet parser), `history` (e2e_cleanup), scripts (smoke). Flags: none.
     - Status: done (2026-12-13; D-340)
@@ -682,3 +682,4 @@ Nature: mech = mechanical, mod = moderate, hard. Size is S/M/L/XL with approxima
 - 2026-12-13: milestone full suite on main after the review fixes green (4932 + 501, `./dev test`).
 - 2026-12-14: item 44c verified and merged (D-430; `./dev test-quick` 4918 + 502 in the main checkout, lint clean, `./dev android test` green; e2e green in the lane). accounts 0010, history 0017 applied in dev. Delta review step 26. Lane 2 idle until 38 merges: 39, the transfer-offer push and a `policy.can_import_with_token` wrapper all share 38's areas.
 - 2026-12-14: item 38 verified and merged (D-420; `./dev test-quick` 5032 + 509 in the main checkout, lint clean; e2e green in the lane; OpenAPI regenerated after the rebase onto 44c (no diff)). public 0002 applied in dev. Delta review step 27. 39 [H] to lane 1; 43i [S, Sonnet medium] to lane 2 beside it: both touch `trips`, but in disjoint files (39 the sharing API, 43i only the transfer-offer notification hook), so I allowed the pair with explicit file boundaries.
+- 2026-12-14: item 43i verified and merged (`./dev test-quick` 5042 + 509 in the main checkout, lint clean). First Sonnet-medium item: clean on first verification. 40 re-tiered [S] (docs only) and sent to lane 2.

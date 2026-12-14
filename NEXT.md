@@ -20,7 +20,8 @@ Handoff note for the next session or subagent. Keep it short; overwrite, don't a
 - Merged: 42c (D-410; review fixes D-1, M-4 second half (`deactivate_account --revoke-devices`), M-6, M-7, M-8, M-9; upload tokens can no longer read trip rows; core 0004/0005, trips 0017 applied in dev). Delta review: everything fixed but F-4/F-5 (40c-2/40e).
 - Merged: 44c (D-430; phones paired with "Timeline uploads" ticked on /devices can upload a Google Timeline export from the Android app; imports run like browser uploads; accounts 0010, history 0017 applied in dev).
 - Merged: 38 (D-420; public sharing core: per-trip private / unlisted link / public on profile, owner only; snapshot pages at /t/<slug> and /u/<profile> with dates only, towns, consent per person, routes cut 1 km around homes (TRAVEL_PRIVACY_ZONE_RADIUS_M); off in production until `TRAVEL_PUBLIC_SHARING` and go-live; public 0002 applied in dev). For Adam: a leg with only non-consenting people stays off the public page (the preview shows it).
-- In flight: 39 [H] lane 1 (public profiles, map, zone-edge trim), 43i [S] lane 2 (transfer-offer push, import-token policy wrapper). (companion `trips_read` scope + session endpoint, Android picker).
+- Merged: 43i (transfer offers now also push once a VAPID key exists; `policy.can_import_with_token`).
+- In flight: 39 [H] lane 1 (public profiles, map, zone-edge trim), 40 [S] lane 2 (go-live runbook: email, push, request access, public sharing, pre-exposure checks). (companion `trips_read` scope + session endpoint, Android picker).
 - Next: 44c, 38, push for transfer offers (small). D-301: [S]/[M] items run on Sonnet.
 - Adam's to-do page: https://claude.ai/artifact/4N9BpVQnBHexNz9Cojniw5 (read its answers only when he asks).
 
