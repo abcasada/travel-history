@@ -114,7 +114,9 @@ describe("in the desktop app", () => {
     ]);
 
     // Past the end: clamped to the file.
-    expect((await file.slice(content.length - 2, content.length + 100).arrayBuffer()).byteLength).toBe(2);
+    expect(
+      (await file.slice(content.length - 2, content.length + 100).arrayBuffer()).byteLength,
+    ).toBe(2);
   });
 });
 

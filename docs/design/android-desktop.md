@@ -97,19 +97,57 @@ any app, pick the trip from the list (or type its number), and watch the photos 
   `./dev android release` signs with Adam's key, kept outside git). Publishing to any store needs
   Adam's approval.
 
-### 19.2 Desktop wrapper (later)
+### 19.2 Desktop wrapper
 
-The PWA is installable now (item 32a, D-130; [pwa.md](../pwa.md)). The frontend isolates these
-behind adapters in `frontend/src/platform/`:
+The PWA is installable (item 32a, D-130; [pwa.md](../pwa.md)). The frontend isolates
+platform differences behind adapters in `frontend/src/platform/`; inside the desktop app
+(item 46b, D-470; build, install and first run in [desktop.md](../desktop.md)) they pick the
+wrapper's side, detected by Tauri's injected bridge (`platform/desktop.ts`); in a browser
+nothing changes.
 
-| Adapter | PWA implementation now | Wrapper implementation later |
+| Adapter | PWA implementation | Desktop app (as built, D-470) |
 |---|---|---|
-| `files` | `<input type=file>` / File System Access API where available; drag-and-drop | native dialogs, **folder watching** of the Downloads/Timeline folder for auto-import |
-| `shortcuts` | in-page key handling (§18.4) | global shortcuts, full key control |
-| `notifications` | Web Push + `Notification` API | native notifications |
-| `install` | held `beforeinstallprompt` ("Install app" in the account menu); iOS Share-menu hint | reports "installed" (no entry) |
-| `updates` | service worker in prompt mode: new version at launch, else a Reload banner | the wrapper's own updater |
-| `network` | `navigator.onLine` and its events | the same, or the OS's network state |
+| `files` | `<input type=file>`; downloads through a link | the same `<input type=file>` (the webview shows the system's own open dialog); `saveFile` through a native save dialog; **watched folder**: opt-in, one folder picked in a native dialog, new `.json` exports offered on Raw history (Import / Ignore) and announced by a notification; read read-only in ≤ 8 MiB pieces as the uploader asks for each chunk |
+| `shortcuts` | in-page key handling (§18.4) | the same in-page handling, plus one global "show Travel" shortcut (Ctrl+Alt+Shift+T, ⌘⌥⇧T on a Mac), off by default, keys fixed by the app |
+| `notifications` | Web Push + `Notification` API | no Web Push (an embedded webview has no push service); native notifications for this computer's events (`notifyHere`: a new export in the watched folder, an upload finished in the background) |
+| `install` | held `beforeinstallprompt` ("Install app" in the account menu); iOS Share-menu hint | reports "installed" (no entry); the account menu shows "Desktop app <version>" |
+| `updates` | service worker in prompt mode: new version at launch, else a Reload banner | the web app: the same service-worker flow (the window loads the server's pages); the shell: no auto-updater yet (it needs a signing key and an update host, Adam's call; install a newer package) |
+| `network` | `navigator.onLine` and its events | the same |
 
-A thin Tauri 2 wrapper (smaller, Rust) is the likely choice over Electron (§24 D-26); it only
-loads the hosted app and implements the three adapters.
+**Shape (D-470):** `desktop/core` (plain Rust: server address rules, navigation decisions, the
+origin guard, the watched folder's scope, settings; unit tests without Tauri) and `desktop/app`
+(the Tauri 2.12 shell: one window, a Travel menu with "Change server…" and Reload, an Edit
+menu, twelve commands, the folder poller). The bundled `desktop/ui/` is only the setup page.
+Tauri 2 over Electron (D-26): a 10 MB package using the system webview, Rust for the native
+side. WebKitGTK renders MapLibre (WebGL) on Linux; to be confirmed on Adam's desktop.
+
+**Threat notes (the wrapper loads remote content; [threat-model.md](threat-model.md) "Desktop
+wrapper"):**
+
+- **Which pages can reach native code:** Tauri's ACL with an app manifest: every command needs
+  a capability. The nine page commands are granted at start-up to the chosen server's origin in
+  the main window only (`CapabilityBuilder::remote`), the three setup commands only to the
+  bundled setup page (`capabilities/setup.json`). Each command checks the calling page's URL
+  again (`desktop/core/src/guard.rs`). No plugin's commands are granted to anything. Changing
+  the server restarts the app, so the old origin keeps nothing.
+- **What they can do:** no command takes a path, runs a program or opens an arbitrary URL.
+  Save: a native dialog decides where; the page suggests a file name only. Watched folder: the
+  folder comes from a native dialog; files are read by plain `.json` name directly in it, not
+  hidden, not links, read-only, in bounded pieces; the page learns the folder's name, not its
+  path. Notifications: text only, capped. Global shortcut: on or off; the keys are the app's.
+- **Where the window can go:** the server; the sign-in provider only once the server's own
+  OIDC request names it (`redirect_uri` on the server's origin), and its pages get no IPC;
+  other web links open in the system browser; nothing else (file:, data:, custom schemes, the
+  setup page outside setup). `window.open` never opens an app window; downloads only from the
+  server's origin.
+- **Pages are left as the server sends them:** the server's CSP is untouched (Tauri's binary
+  IPC channel is blocked by `connect-src 'self'`, so it falls back to `postMessage`; file
+  pieces travel as base64); no plugin page scripts (tauri-plugin-dialog's would turn
+  `window.confirm` into an always-truthy Promise, so it isn't used; nor
+  tauri-plugin-notification, which replaces `window.Notification`).
+- **Server address:** https anywhere; http only to loopback, private, link-local, CGNAT
+  addresses and LAN names (the Android rule). Typed on the setup page; the page never reads
+  its own URL, so a link can't pre-fill it.
+- **Stored on the computer:** settings JSON (server, watched folder, shortcut, the fingerprints
+  of exports already handled) and the webview's cookie store with the session, as a browser
+  profile would; no token of its own.

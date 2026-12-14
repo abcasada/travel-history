@@ -14,7 +14,9 @@ import {
 export const WATCH_REFRESH_MS = 10_000;
 
 function size(bytes: number) {
-  return bytes >= 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1e3))} kB`;
+  return bytes >= 1e6
+    ? `${(bytes / 1e6).toFixed(1)} MB`
+    : `${Math.max(1, Math.round(bytes / 1e3))} kB`;
 }
 
 /**
@@ -95,13 +97,13 @@ export function WatchedFolder({
       <h4 className="mb-1 font-medium">Watched folder</h4>
       {watching ? (
         <p className="mb-2 text-slate-600">
-          Watching “{watching}” for new Timeline exports (.json files). New ones are listed here
-          and announced with a notification; nothing is imported until you choose Import.
+          Watching “{watching}” for new Timeline exports (.json files). New ones are listed here and
+          announced with a notification; nothing is imported until you choose Import.
         </p>
       ) : (
         <p className="mb-2 text-slate-600">
-          This desktop app can watch a folder, such as the one your exports are saved to, and
-          offer each new Timeline export here. Off until you pick a folder.
+          This desktop app can watch a folder, such as the one your exports are saved to, and offer
+          each new Timeline export here. Off until you pick a folder.
         </p>
       )}
       <div className="flex gap-2">

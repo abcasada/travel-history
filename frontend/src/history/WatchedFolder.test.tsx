@@ -12,7 +12,12 @@ function inDesktop(watchFolder: string | null, files = [FILE]) {
       case "watch_list":
         return files;
       case "watch_choose":
-        return { version: "0.1.0", watchFolder: "Exports", globalShortcut: false, globalShortcutKeys: "K" };
+        return {
+          version: "0.1.0",
+          watchFolder: "Exports",
+          globalShortcut: false,
+          globalShortcutKeys: "K",
+        };
       default:
         return null;
     }
