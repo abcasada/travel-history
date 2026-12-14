@@ -6951,6 +6951,18 @@
       },
       "PublicPreviewStopOut": {
         "properties": {
+          "arrive_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "local HH:MM, only with show_times",
+            "title": "Arrive Time"
+          },
           "date": {
             "anyOf": [
               {
@@ -6962,6 +6974,18 @@
               }
             ],
             "title": "Date"
+          },
+          "depart_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "local HH:MM, only with show_times",
+            "title": "Depart Time"
           },
           "label": {
             "description": "town, region, country: never the place's own name",
@@ -6978,6 +7002,31 @@
       },
       "PublicProfileIn": {
         "properties": {
+          "allow_indexing": {
+            "default": false,
+            "description": "let search engines index the profile and its listed trips",
+            "title": "Allow Indexing",
+            "type": "boolean"
+          },
+          "avatar_media_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "one of your own photos as the profile picture (its thumbnail)",
+            "title": "Avatar Media Id"
+          },
+          "bio": {
+            "default": "",
+            "description": "a few words about you",
+            "maxLength": 1000,
+            "title": "Bio",
+            "type": "string"
+          },
           "display_name": {
             "default": "",
             "maxLength": 150,
@@ -7004,6 +7053,26 @@
       },
       "PublicProfileOut": {
         "properties": {
+          "allow_indexing": {
+            "title": "Allow Indexing",
+            "type": "boolean"
+          },
+          "avatar_media_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "shown through the private /media/{id}",
+            "title": "Avatar Media Id"
+          },
+          "bio": {
+            "title": "Bio",
+            "type": "string"
+          },
           "display_name": {
             "title": "Display Name",
             "type": "string"
@@ -7011,6 +7080,19 @@
           "enabled": {
             "title": "Enabled",
             "type": "boolean"
+          },
+          "indexing_allowed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "when indexing was allowed",
+            "title": "Indexing Allowed At"
           },
           "path": {
             "anyOf": [
@@ -7033,6 +7115,10 @@
           "enabled",
           "slug",
           "display_name",
+          "bio",
+          "avatar_media_id",
+          "allow_indexing",
+          "indexing_allowed_at",
           "path"
         ],
         "title": "PublicProfileOut",
@@ -11600,6 +11686,18 @@
             "description": "give the page a new address; the old link stops working",
             "title": "New Link",
             "type": "boolean"
+          },
+          "show_times": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "stops also show their local times (off: dates only, the default)",
+            "title": "Show Times"
           }
         },
         "title": "TripSharingIn",
@@ -11684,6 +11782,11 @@
             "description": "privacy zones: routes are cut this far around homes",
             "title": "Radius M",
             "type": "integer"
+          },
+          "show_times": {
+            "description": "stops show their local times as well as dates (off: dates only)",
+            "title": "Show Times",
+            "type": "boolean"
           }
         },
         "required": [
@@ -11693,6 +11796,7 @@
           "path",
           "profile_path",
           "description",
+          "show_times",
           "published_at",
           "pending",
           "failed",

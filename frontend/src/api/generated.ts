@@ -1880,7 +1880,11 @@ export interface PublicPreviewPhotoOut {
 }
 
 export interface PublicPreviewStopOut {
+  /** local HH:MM, only with show_times */
+  arrive_time?: string | null;
   date: string | null;
+  /** local HH:MM, only with show_times */
+  depart_time?: string | null;
   /** town, region, country: never the place's own name */
   label: string;
 }
@@ -1914,6 +1918,15 @@ export interface PublicPreviewOut {
 }
 
 export interface PublicProfileIn {
+  /** let search engines index the profile and its listed trips */
+  allow_indexing?: boolean;
+  /** one of your own photos as the profile picture (its thumbnail) */
+  avatar_media_id?: number | null;
+  /**
+     * a few words about you
+     * @maxLength 1000
+     */
+  bio?: string;
   /** @maxLength 150 */
   display_name?: string;
   enabled: boolean;
@@ -1925,8 +1938,14 @@ export interface PublicProfileIn {
 }
 
 export interface PublicProfileOut {
+  allow_indexing: boolean;
+  /** shown through the private /media/{id} */
+  avatar_media_id: number | null;
+  bio: string;
   display_name: string;
   enabled: boolean;
+  /** when indexing was allowed */
+  indexing_allowed_at: string | null;
   /** /u/<slug> while enabled */
   path: string | null;
   slug: string;
@@ -2841,6 +2860,8 @@ export interface TripSharingOut {
   published_at: string | null;
   /** privacy zones: routes are cut this far around homes */
   radius_m: number;
+  /** stops show their local times as well as dates (off: dates only) */
+  show_times: boolean;
 }
 
 export type TripStatus = typeof TripStatus[keyof typeof TripStatus];
@@ -3082,6 +3103,8 @@ export interface TripSharingIn {
   mode?: TripSharingInMode;
   /** give the page a new address; the old link stops working */
   new_link?: boolean;
+  /** stops also show their local times (off: dates only, the default) */
+  show_times?: boolean | null;
 }
 
 export interface TripSheetCommitIn {
