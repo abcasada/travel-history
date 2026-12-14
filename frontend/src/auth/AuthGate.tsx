@@ -15,6 +15,11 @@ export function useMe(): MeOut {
   return me;
 }
 
+/** The signed-in account, or null where there is no AuthGate (the basemap works either way). */
+export function useOptionalMe(): MeOut | null {
+  return useContext(MeContext);
+}
+
 /** Renders children only for a signed-in user who has acknowledged the honesty notice and seen
  * the first-login welcome. */
 export function AuthGate({ children }: { children: ReactNode }) {

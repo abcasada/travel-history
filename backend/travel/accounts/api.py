@@ -13,6 +13,8 @@ from ninja.errors import HttpError
 
 from travel.core import policy
 from travel.core.choices import DeviceClass
+from travel.geo import basemap
+from travel.geo.schemas import BasemapOut
 
 from .models import Person, UserDirectory, UserPreference
 
@@ -29,12 +31,22 @@ class MeOut(Schema):
     privacy_notice_ack_at: dt.datetime | None
     onboarding_done_at: dt.datetime | None
     person_name: str | None = Field(description="the linked person's name")
+    basemap: BasemapOut | None = Field(
+        None, description="the self-hosted basemap, when it is on (docs/basemap.md)"
+    )
 
     @staticmethod
     def resolve_person_name(user) -> str | None:
         # The account's own person is always readable to it (app.can_view_person).
         person = Person.objects.filter(pk=user.person_id).first() if user.person_id else None
         return person.display_name if person else None
+
+    @staticmethod
+    def resolve_basemap(user) -> dict | None:  # noqa: ARG004 (the same for every account)
+        found = basemap.info()
+        if not found["enabled"]:
+            return None
+        return {k: v for k, v in found.items() if k != "enabled"}
 
 
 @router.get("/me", response=MeOut, operation_id="getMe")

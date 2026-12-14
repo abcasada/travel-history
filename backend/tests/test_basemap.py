@@ -158,15 +158,15 @@ def test_a_replaced_archive_is_seen_at_once(installed):
 
 
 @pytest.mark.django_db
-def test_the_api_says_off_until_it_is_on_and_complete(member, basemap_dir, settings):
+def test_me_says_nothing_until_the_basemap_is_on_and_complete(member, basemap_dir, settings):
     settings.BASEMAP_SELF_HOSTED = False
-    assert member.get("/api/v1/reference/basemap").json()["enabled"] is False
+    assert member.get("/api/v1/me").json()["basemap"] is None
     settings.BASEMAP_SELF_HOSTED = True
     (basemap_dir / "region.pmtiles").write_bytes(archive_bytes())
-    assert member.get("/api/v1/reference/basemap").json()["enabled"] is False  # no assets yet
+    assert member.get("/api/v1/me").json()["basemap"] is None  # no assets yet
     install_assets(basemap_dir)
-    body = member.get("/api/v1/reference/basemap").json()
-    assert body["enabled"] is True
+    body = member.get("/api/v1/me").json()["basemap"]
+    assert "enabled" not in body
     assert body["base"] == "/basemap"
     assert body["fallback"] == "hosted"
     assert body["region"]["maxzoom"] == 15 and body["world"] is None
@@ -174,8 +174,9 @@ def test_the_api_says_off_until_it_is_on_and_complete(member, basemap_dir, setti
 
 
 @pytest.mark.django_db
-def test_the_api_needs_a_sign_in(client, installed):
-    assert client.get("/api/v1/reference/basemap").status_code == 401
+def test_the_fallback_setting_reaches_the_map(member, installed, settings):
+    settings.BASEMAP_FALLBACK = "none"
+    assert member.get("/api/v1/me").json()["basemap"]["fallback"] == "none"
 
 
 def test_record_verifies_the_header_and_writes_the_sidecar(basemap_dir):

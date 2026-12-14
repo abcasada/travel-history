@@ -816,6 +816,7 @@
         "type": "object"
       },
       "BasemapOut": {
+        "description": "The self-hosted basemap files the map can use (item 46c, D-480; docs/basemap.md). Sent\ninside `GET /me` only when it is on and complete, so the map picks its style before it is\nfirst drawn (and never asks a third party for a viewport it can draw itself).",
         "properties": {
           "base": {
             "description": "path prefix of the archives, glyphs and sprites (same origin)",
@@ -826,11 +827,6 @@
             "description": "the Protomaps build the archives were cut from, or empty",
             "title": "Build",
             "type": "string"
-          },
-          "enabled": {
-            "description": "true when TRAVEL_BASEMAP is on and an archive and the assets are installed",
-            "title": "Enabled",
-            "type": "boolean"
           },
           "fallback": {
             "description": "\"hosted\": OpenFreeMap outside the extract; \"none\": never",
@@ -859,7 +855,6 @@
           }
         },
         "required": [
-          "enabled",
           "base",
           "fallback",
           "build",
@@ -4892,6 +4887,17 @@
       },
       "MeOut": {
         "properties": {
+          "basemap": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BasemapOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the self-hosted basemap, when it is on (docs/basemap.md)"
+          },
           "display_name": {
             "title": "Display Name",
             "type": "string"
@@ -16707,37 +16713,6 @@
         "summary": "Search Airports",
         "tags": [
           "flights"
-        ]
-      }
-    },
-    "/api/v1/reference/basemap": {
-      "get": {
-        "description": "Which self-hosted basemap files the map can use (docs/basemap.md). `enabled: false`\nmeans the map uses the hosted basemap, as it always did.",
-        "operationId": "getBasemap",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BasemapOut"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "BrowserSession": []
-          },
-          {
-            "OidcBearer": []
-          }
-        ],
-        "summary": "Get Basemap",
-        "tags": [
-          "reference"
         ]
       }
     },

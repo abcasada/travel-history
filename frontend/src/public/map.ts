@@ -12,6 +12,7 @@ import "../map/maplibreWorker";
 import type { ExpressionSpecification, LngLatBoundsLike, StyleSpecification } from "maplibre-gl";
 import { Map as MapLibre, NavigationControl } from "maplibre-gl";
 import { config } from "../config";
+import { parsePublicBasemap, pickPublicMode } from "../map/basemap";
 import { MODE_COLORS } from "../trips/labels";
 
 type Lines = GeoJSON.FeatureCollection<GeoJSON.LineString, { mode: string }>;
@@ -29,6 +30,29 @@ const PLAIN_STYLE: StyleSpecification = {
   sources: {},
   layers: [{ id: "background", type: "background", paint: { "background-color": "#f1f5f9" } }],
 };
+
+/** The style for this trip: the app's own basemap if the page embeds one (the server has it on
+ * for visitors, D-480) and the whole trip lies inside it, else the hosted one. The self-hosted
+ * style is a separate chunk, loaded only here. */
+export async function chooseStyle(
+  raw: string | undefined,
+  bounds: LngLatBoundsLike,
+  origin: string,
+): Promise<string | StyleSpecification> {
+  const info = parsePublicBasemap(raw);
+  if (!info) return config.basemapStyle;
+  const [[west = 0, south = 0] = [], [east = 0, north = 0] = []] = bounds as [
+    [number, number],
+    [number, number],
+  ];
+  if (pickPublicMode(info, [west, south, east, north]) !== "self") return config.basemapStyle;
+  try {
+    const { selfHostedStyle } = await import("../map/selfHostedStyle");
+    return selfHostedStyle(info, origin);
+  } catch {
+    return config.basemapStyle;
+  }
+}
 
 /** The lines' bounding box, or null when there is nothing to draw. */
 export function linesBounds(data: Lines): LngLatBoundsLike | null {
@@ -87,7 +111,7 @@ export async function mountPublicMap(container: HTMLElement): Promise<void> {
   container.hidden = false;
   const map = new MapLibre({
     container,
-    style: config.basemapStyle,
+    style: await chooseStyle(container.dataset.basemap, bounds, window.location.origin),
     bounds,
     fitBoundsOptions: { padding: 32, maxZoom: 12 },
     attributionControl: { compact: true },
