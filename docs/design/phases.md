@@ -115,5 +115,5 @@ Status markers: ✅ done · 🔄 in progress · ⏳ not started · ⛔ blocked o
 
 ### Phase 10 — Later ⏳
 
-Immich integration · desktop wrapper · regional PMTiles · remaining flight importers · bake-off
+Immich integration · desktop wrapper (built: item 46b, D-470, Linux `.deb`; [desktop.md](../desktop.md)) · regional PMTiles · remaining flight importers · bake-off
 conclusion (after ≥ 4–6 weeks including a road trip).

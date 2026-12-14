@@ -94,7 +94,7 @@ Built in item 30 (D-150):
 
 No Ctrl/Cmd combinations are used (they collide with browser and OS shortcuts such as Ctrl+T/W/N/L/R/S/P/F, Ctrl+Tab, Alt+←).
 Shortcuts are ignored while typing in a text field, except `Esc`. Implemented behind the
-`shortcuts` adapter so a desktop wrapper can add global shortcuts later. The adapter reads a
+`shortcuts` adapter; the desktop app (D-470) keeps the same in-page keys and adds one global "show Travel" shortcut, off by default. The adapter reads a
 sequence once for every binding (D-230): `g r` goes to Review and is never also the queue's `r`.
 The review queue keys are built (item 19, D-230); the planned `z` undo isn't (no review action
 is reversible through the API: reject asks first, merge and split undo each other).
