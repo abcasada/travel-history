@@ -951,6 +951,66 @@ try {
 } finally {
   for (const trip of [dupFirst, dupSecond]) await api("DELETE", `/api/v1/trips/${trip.id}`).catch(() => {});
 }
+// Public sharing (item 38, D-420): a SYNTHETIC trip with private notes, a stop whose place has a
+// private name and address, and a leg with private labels is shared as an unlisted link from its
+// Sharing section (after the preview); a fresh, signed-out browser context opens the link and
+// sees the trip and its public note but none of the private sentinels; sharing is turned off,
+// the link answers 404 at once, and the trip is deleted.
+const shareTitle = `E2E public ${Date.now()}`;
+const SENTINEL = "E2E-PRIVATE-SENTINEL";
+const shareTrip = await api("POST", "/api/v1/trips", {
+  title: shareTitle,
+  start_date: "1998-07-01",
+  end_date: "1998-07-03",
+  notes: `${SENTINEL} trip notes`,
+});
+let anon;
+try {
+  await api("POST", `/api/v1/trips/${shareTrip.id}/notes`, { body: `${SENTINEL} note`, public_consent: false });
+  await api("POST", `/api/v1/trips/${shareTrip.id}/notes`, { body: "E2E public note", public_consent: true });
+  await api("POST", `/api/v1/trips/${shareTrip.id}/stops`, {
+    kind: "lodging",
+    place: { name: `E2E ${SENTINEL} inn`, address: `${SENTINEL} street`, lon: -96.2, lat: 37.69 },
+    notes: `${SENTINEL} stop notes`,
+  });
+  await api("POST", `/api/v1/trips/${shareTrip.id}/legs`, {
+    mode: "drive",
+    origin_label: `E2E ${SENTINEL} from`,
+    destination_label: "E2E to",
+    notes: `${SENTINEL} leg notes`,
+  });
+  await page.goto(`${base}/app/trips/${shareTrip.id}`);
+  const sharing = page.getByRole("region", { name: "Public sharing" });
+  await sharing.waitFor({ timeout: 20000 });
+  await sharing.getByRole("button", { name: "Preview" }).click();
+  const preview = sharing.getByRole("article", { name: "Public page preview" });
+  await preview.getByText("E2E public note").waitFor({ timeout: 20000 });
+  if ((await preview.innerText()).includes(SENTINEL)) throw new Error("a private sentinel in the preview");
+  await sharing.getByLabel(/Anyone with the link/).check();
+  await sharing.getByRole("button", { name: "Save sharing" }).click();
+  const link = sharing.getByRole("link", { name: /\/t\/[A-Za-z0-9_-]{22}$/ });
+  await link.waitFor({ timeout: 20000 });
+  const publicUrl = await link.getAttribute("href");
+  await page.screenshot({ path: "out/sharing.png" });
+  // A fresh browser context: no session, no cookies, nothing of dev-member's.
+  anon = await browser.newContext({ viewport: { width: 1000, height: 800 } });
+  const visitor = await anon.newPage();
+  const shown = await visitor.goto(publicUrl);
+  if (shown.status() !== 200) throw new Error(`the public page answered ${shown.status()}`);
+  const headers = shown.headers();
+  if (!String(headers["x-robots-tag"]).includes("noindex")) throw new Error("the public page lacks noindex");
+  if (headers["set-cookie"]) throw new Error("the public page set a cookie");
+  const html = await shown.text();
+  if (!html.includes(shareTitle) || !html.includes("E2E public note")) throw new Error("the public page lacks the trip");
+  if (html.includes(SENTINEL)) throw new Error("a private sentinel on the public page");
+  await visitor.screenshot({ path: "out/public-trip.png" });
+  await api("PUT", `/api/v1/trips/${shareTrip.id}/sharing`, { mode: "off" });
+  const after = await visitor.goto(publicUrl);
+  if (after.status() !== 404) throw new Error(`the withdrawn page answered ${after.status()}`);
+} finally {
+  if (anon) await anon.close();
+  await api("DELETE", `/api/v1/trips/${shareTrip.id}`).catch((e) => log.push(String(e)));
+}
 } catch (e) {
   await page.screenshot({ path: "out/failure.png" }).catch(() => {});
   console.log(JSON.stringify({ failedAt: page.url(), consoleErrors: log, body: (await page.locator("body").innerText().catch(() => "")).slice(0, 400), error: String(e).slice(0, 300) }));
