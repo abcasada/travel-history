@@ -1,6 +1,6 @@
 # NEXT-44c (item 44c, NEXT-44 B3; lane 2, branch item/44c)
 
-Status: done (draft; test results below). D-430 (renumber at merge if taken).
+Status: done. D-430 (renumber at merge if taken).
 Footprint: `accounts` (`UploadToken.Scope.IMPORTS`, `has_scope`, migration 0010, devices API
 opt-in, companion session `import_limits`, revocation and `deactivate_account` stop imports),
 `core.api_auth` (`UploadTokenAuth(scope=…)`, `IMPORT_AUTH`; not `core.policy`), `history`
@@ -55,6 +55,16 @@ Flags: api, migrations (accounts 0010, history 0017: apply in dev at merge).
 6. devcopy: deleting dev upload tokens nulls `upload_token_id` on import sessions and batches
    (nullable FKs, followed by `delete_rows`); nothing to add to `DEV_MADE`.
 
-## Test results (2026-12-13, lane 2)
+## Test results (2026-12-13/14, lane 2)
 
-- Pending.
+- `./dev test-quick` backend: 4917 passed, 1 failed (`test_the_scopes_are_fixed_and_known` still
+  treated `imports` as unknown); fixed, and that file plus the new import and upload-token tests
+  then passed (118). Frontend (`./dev test-frontend`): 502 passed, type-check clean.
+- `./dev lint`: clean. `./dev e2e`: exit 0.
+- `./dev android test`: 143 passed (114 `:core` incl. 10 new `TimelineUploadTest`, 29 `:app`
+  incl. 4 new `TimelineImportViewModelTest`); 200 s, peak anon 1,437 MiB. The first run had 5
+  failures from the fake server answering import chunks with a photo record; fixed in the fake.
+- `./dev android build`: exit 0, 196 s, peak anon 1,728 MiB (cap 2,560). No new dependency, so
+  the verification metadata is unchanged.
+- Migrations accounts 0010 and history 0017 applied in the lane's dev DB; OpenAPI and the client
+  were regenerated.
