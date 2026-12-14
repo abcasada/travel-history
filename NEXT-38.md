@@ -29,9 +29,13 @@ merge if taken).
   `tests/permissions/test_public_sharing_api.py`, matrix rows, updated trips/access tests,
   `trips/SharingSection.test.tsx`; e2e block in `e2e/smoke.mjs`.
 
-## Results
+## Results (lane 1, 2026-12-14)
 
-- (filled in at the end)
+- `./dev test-quick`: EXIT=0 (5011 backend passed, 35 deselected; 72 files / 508 Vitest + tsc).
+- `./dev lint`: clean. `./dev e2e`: EXIT=0 (smoke incl. the public-sharing block, access, PWA);
+  a first run failed only in access.mjs because I edited a backend file mid-run (runserver
+  reload), the rerun was clean. Screenshots: e2e/out/sharing.png, e2e/out/public-trip.png.
+- Test probes in tests/permissions/urls.py moved from /t/ to /icons/ (public pages drop cookies).
 
 ## For the merge
 
