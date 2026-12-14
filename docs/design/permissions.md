@@ -26,7 +26,7 @@ like "PLAN.md §N" still resolve; the section map in PLAN.md says which file hol
 | private | the owner only |
 | participants | the owner + users whose person is an effective participant (trip-level or any leg) |
 | family | every active account |
-| public | every active account + anonymous visitors, but anonymous visitors only through the public renderer and only allowlisted fields (§6.5). **Not settable until T37** (422 everywhere, D-109); trips stored as public earlier keep it |
+| public | every active account + anonymous visitors, but anonymous visitors only through the public renderer and only allowlisted fields (§6.5). Set only from the trip's sharing settings by its owner (`PUT /trips/{id}/sharing`, item 38, D-420); creating, bulk edits, sheets and purposes never make a trip public (D-109) |
 
 Default visibility comes from the purpose (Work → private, everything else → participants) and
 is configurable per user. Contributions always follow the trip's visibility.
@@ -43,7 +43,8 @@ object under §6.2. "Participant" means a Member whose person participates in th
 | Trip core: edit title, dates, purpose, cover, visibility, participants, core legs, routes | vis | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Trip: delete | ❌ (decision D-17) | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Trip visibility: change it so the editor no longer sees the trip | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ |
-| Trip sharing settings (public mode, unlisted-link slug, privacy zone): read | vis | ✅ | ❌ | ❌ | ❌ | ❌ |
+| Trip sharing settings (public mode, unlisted-link slug, publication status) and the public page's preview: read | vis | ✅ | ❌ | ❌ | ❌ | ❌ |
+| Trip sharing: make public (unlisted link or listed on the profile), change the mode, description, new link, pick the public photos; stop sharing (item 38, D-420; confirmed trips; making a public trip non-public through its visibility stays a core edit) | ❌ | ✅ | ❌ | ❌ | ❌ (Viewer-owners too) | ❌ |
 | Trip purpose: set (only the trip owner's own purposes) | vis | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Legs, participants (trip-level and per leg), participants' consent: read | vis | ✅ | vis | vis | vis | ❌ |
 | Participants: add (only people the editor can see) / remove | vis | ✅ | ❌ | ❌ | ❌ | ❌ |
@@ -54,7 +55,7 @@ object under §6.2. "Participant" means a Member whose person participates in th
 | Contributions of someone no longer on the trip: delete (not edit; Q-16) | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Photo uploads (item 31, D-220): start one on a trip (then the worker records the photo as its uploader, under the contribution rule) | vis + participant | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Photo uploads in progress: status, chunks, complete, abort | own | own | own | own | ❌ | ❌ |
-| Photo files (`/media/{id}/thumb`, `/display`; private cache) | vis | ✅ | vis | vis | vis | ❌ (never public until T37) |
+| Photo files (`/media/{id}/thumb`, `/display`; private cache) | vis | ✅ | vis | vis | vis | ❌ (only through the public renderer: `/pm/`, photos the owner picked and their author agreed to, D-420) |
 | Trip cover: choose any photo of that trip, or clear it (D-220) | vis | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Stops: add / edit / delete (place: own, or already on the trip) | vis | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Leg order (every leg, contributed ones included) | vis | ✅ | ❌ | ❌ | ❌ | ❌ |
@@ -73,9 +74,9 @@ object under §6.2. "Participant" means a Member whose person participates in th
 | Review flags ("source changed", rule 7): list and resolve (`/review/flags`; D-200) | own trips only (RLS would allow trips they may edit; the policy keeps them the owner's) | own trips | ❌ | ❌ | ❌ (403) | ❌ |
 | Apply a flagged trip sheet's version (`GET /review/flags/{id}/sheet`, `POST …/apply-sheet`; item 43g, D-280): may edit the trip's core *and* the sheet is theirs (`policy.can_apply_sheet_version`) | own trips only (others' sheets are hidden by RLS: 404) | own trips | ❌ (404) | ❌ (404) | ❌ (403) | ❌ |
 | Home periods (list, suggestions, validation, create for a person they manage, edit, confirm, reject, delete, run detection; item 15, D-160). Others' family-shared periods: read-only, listed with `include_shared`, without `evidence` | own; family-shared ones read-only | own; shared read-only | — | own; shared read-only | shared read-only (no writes, no detection) | ❌ |
-| Territory statistics (`GET /stats/territories`, `/shapes`; item 28, D-180): a person's rows | vis (rows of trips they can see; the person visible to them) | ✅ | vis | vis | vis | ❌ (never public until T37) |
+| Territory statistics (`GET /stats/territories`, `/shapes`; item 28, D-180): a person's rows | vis (rows of trips they can see; the person visible to them) | ✅ | vis | vis | vis | ❌ (never public) |
 | Territory statistics: write the cache (only the refresh, as the trip's owner) | ❌ (refreshed as the owner) | ✅ own trips | ❌ | ❌ | ❌ | ❌ |
-| Distance and flight statistics (`GET /stats/distances`, `/stats/flights`; item 29, D-210): a person's legs | vis (legs of confirmed trips they can see; the person visible to them) | ✅ | vis | vis | vis | ❌ (never public until T37) |
+| Distance and flight statistics (`GET /stats/distances`, `/stats/flights`; item 29, D-210): a person's legs | vis (legs of confirmed trips they can see; the person visible to them) | ✅ | vis | vis | vis | ❌ (never public) |
 | Tags (definitions; `GET /tags` lists own; purposes likewise own) | own | own | own | own | ❌ | ❌ |
 | Purpose rows readable (SQL: own, or used by a trip `app.can_view_trip` allows; another user's candidate keeps its purpose private, core 0005, D-410) | vis | ✅ | vis | vis | vis | ❌ |
 | Person: create | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
@@ -109,7 +110,7 @@ object under §6.2. "Participant" means a Member whose person participates in th
 | Transfer offers: offer a vehicle, withdraw it | the vehicles they manage (not as Admin) | managing user | managing user | managing user | managing user | ❌ |
 | Transfer offers: receive, accept / decline (accept: one transaction, audited; the owner and purpose change, nothing else) | own (offers to them) | own | own | own | decline only (Viewers receive nothing) | ❌ |
 | Transfer offers: read | made by or to them | same | same | same | same | ❌ |
-| Public profile | own | own | own | own | own | read if enabled |
+| Public profile (`GET/PUT /public-profile`: address, name, on/off; item 38) | own | own | own | own | own | read if enabled (`/u/<profile>`: its listed trips) |
 | Merge duplicate trips (two confirmed trips of **one owner**; everything moves to the survivor, the other is deleted; item 34, D-320) | if can edit both | if owner of both (survivor and other) | ❌ | ❌ | ❌ | ❌ |
 | Join an existing trip ("join existing trip": move one's own confirmed trip into someone else's confirmed trip one is on, as one's contributions; never into a public trip from a non-public one, D-109; item 34) | own trip into a trip they're on (vis + participant) | — (that's a merge) | ✅ own trip into this one | ❌ | ❌ | ❌ |
 | Possible duplicates: the offers (`GET /trips/duplicates`, `GET /trips/{id}/duplicates`) and "not the same trip" (own dismissals) | vis | vis | vis | vis | ❌ (403) | ❌ |
@@ -282,11 +283,37 @@ Notes:
   what a deactivated account and its old sessions see), `tests/test_authentik.py` (the hourly
   check, a refused sign-in, bearer tokens outside the group), and the matrix (now 109 actions ×
   7 actors).
-- No public trips before T37 (work-order item 42a, D-109): `visibility: public` answers 422 on
-  create, edit and bulk edit for every signed-in caller (before any permission check, so it
-  reveals nothing), and the trips services refuse it on every other path. Tests: the
-  `make_trip_public` and `bulk_make_public` rows of `test_trips_api.py` and
-  `test_trips_api_rest.py`, plus the stored-public and purpose-default cases.
+- No public trips before T37 (work-order item 42a, D-109): `visibility: public` answered 422 on
+  create, edit and bulk edit. Since item 38 (D-420) a trip becomes public only through its
+  sharing settings: create and bulk edit still answer 422 for every caller, a plain edit
+  answers 422 to its editors (403 first to everyone else) unless the trip is public already,
+  and the trips services refuse it on every other path. Tests: the `make_trip_public` and
+  `bulk_make_public` rows of `test_trips_api.py` and `test_trips_api_rest.py`, plus the
+  stored-public and purpose-default cases.
+- Public sharing (work-order item 38, D-420; §6.5, §6.6):
+  - **Who:** `policy.can_share_trip` (the trip's owner, an Admin or Member, confirmed trips)
+    turns sharing on or off, changes its mode and description, makes a new link and picks the
+    public photos; `policy.can_view_trip_sharing` (core editors: the Admin reads, doesn't
+    change) reads the settings, the status and the preview; `access.share` joins the trip's
+    permissions block; `policy.can_manage_public_profile` (every active account) for one's own
+    profile row (own-only RLS, core 0002).
+  - **SQL** (`public` 0002): `app.public_guard_trip` refuses anyone but the owner (Admin or
+    Member) making a trip public or changing its public mode, the Admin included; a transfer
+    makes a public trip `family` with a new slug. `app.public_preview` / `app.public_status`
+    refuse whoever `app.can_edit_trip_core` refuses; `app.set_public_photos` the owner only.
+    `app.public_guard_participant_insert`: a participant row inserted with consent needs the
+    participant's managing user (core 0002 already guarded updates).
+    `app.public_guard_media_selected`: only the trip's owner picks a photo (`public_selected`);
+    its author still decides its consent. `travel_app` has no privilege on any `public_*`
+    table; the builder's helpers are executable by the owner role only.
+  - Tests: `tests/permissions/test_public_sharing_api.py` (every endpoint per actor; the guards
+    and functions as `travel_app`; `travel_app` can't read or write any `public_*` table;
+    `travel_public` selects the three snapshot tables and nothing else, and has no `app`
+    schema), `tests/test_public_snapshots.py` (sentinel leaks, privacy zones, consent, rebuilds
+    and withdrawals), `tests/test_public_pages.py` (exposure, headers, cookies, rate limits, the
+    renderer's role), `tests/permissions/test_trip_access.py` (`share`), and the matrix rows
+    `share_alice_family_trip`, `preview_alice_family_trip`, `pick_alice_family_public_photos`,
+    `edit_own_public_profile` (now 132 actions × 7 actors).
 - Trips API (work-order item 6, D-81; endpoints in [api.md](api.md) §17):
   - Every endpoint asks `travel.core.policy` and runs under RLS. A trip the caller can't see
     answers **404** (its existence isn't revealed), a visible trip they may not change **403**,
@@ -552,7 +579,7 @@ Notes:
     be offered; vehicles both ways and the refused handover, today's or a future one; the email has no names),
     `tests/permissions/test_trip_access.py` (`transfer` per actor, the Viewer-owner's `true`),
     `tests/test_trip_merge.py`, and the matrix rows `offer_alice_family_trip`,
-    `accept_trip_offer_to_self`, `read_alices_offer_to_carol` (now 128 actions × 7 actors).
+    `accept_trip_offer_to_self`, `read_alices_offer_to_carol` (then 128 actions × 7 actors; item 38 made it 132).
 
 - Duplicate trips (work-order item 34, D-320; data-model.md "Merging and joining trips"):
   - **Merge** needs `policy.can_merge_trips(user, survivor, other)`: two confirmed trips of the
@@ -701,39 +728,76 @@ leakproof bigint keys instead (§14).
 
 ### 6.5 Public pages: separate read-only path
 
-- Publishing (or editing a public trip) enqueues `build_public_snapshot(trip_id)`. The builder
-  is the **only** code that copies data into `public_trip_snapshot`, and it copies an explicit
-  allowlist:
-  - title
-  - map: route geometries simplified and **trimmed by privacy zones**, with leg mode only for
-    line styling
-  - dates (local dates at the trip's precision; times only if `public_show_times`)
-  - the owner's `public_description`
-  - the owner's chosen images (`public_selected`), as stripped display copies
-  - other participants' names, notes, photos and legs **only** where that participant set
-    `public_consent`
-- Nothing else is ever copied: no purpose, tags, vehicles, exact times, notes without consent,
-  home data, stops' addresses, participants without consent, raw points. The trip's own
-  `notes` and the `notes` on each stop and leg (item 14b) are private and never copied at all;
-  only contribution notes (`trip_note`) with their author's consent can be public.
-- Public views are a separate Django URLconf using the `public` DB alias, which connects as
-  `travel_public`. That role has `SELECT` on the snapshot tables only, so even a bug in a public
-  view cannot read a private column.
-- Unlisted pages send `X-Robots-Tag: noindex, nofollow` and `<meta name="robots" content="noindex">`;
-  listed trips appear on the owner's profile only when the profile is enabled.
-- Privacy zones: on by default per trip; every home period point of the owner and of consenting
-  participants is buffered by `privacy_zone_radius_m` (default 1 km) and the route is clipped
-  with `ST_Difference`. This removes the start and end near home, and any other pass near a home.
-- Rate limiting per IP on all public routes (PostgreSQL-backed counters) plus Cloudflare at the edge.
+Built in work-order item 38 (D-420); profile polish and an interactive map are item 39's.
+
+- **The builder is the only writer.** It is SQL owned by the owner role (`public` migration
+  0002): `public.public_trip_content(trip)` computes the allowlist below and
+  `public.public_build_trip(trip)` writes `public_publictripsnapshot`, its
+  `public_publicmediafile` rows and the owner's `public_publicprofilesnapshot`. The runtime role
+  has no privilege on any `public_*` table; it can only ask for a rebuild from the database's
+  own state (`app.public_rebuild`, `app.public_process_queue`), a sweep
+  (`app.public_queue_stale`) or, as a core editor, the preview and status.
+- **Allowlist** (a test compares each snapshot table's columns with `PUBLIC_*_FIELDS`):
+  - title, and the owner's public description;
+  - dates at the trip's precision, never times (Q-11; `public_show_times` is unused);
+  - the map: each published leg's current route, simplified (~30 m) and then **clipped by the
+    privacy zones**, with its mode only for line styling (D-36), drawn as a server-made SVG;
+  - stops outside the zones as town-level labels (the GeoNames town the place is or is near,
+    else its region, else its country; never the place's own name or address), with a local
+    date when the stop has one;
+  - the names of participants who set `public_consent`;
+  - notes whose own flag is set, by the owner or a consenting participant (the author named
+    only with their consent);
+  - photos the owner picked (`public_selected`) whose author agreed (`public_consent`) and is
+    the owner or a consenting participant, as the stored stripped re-encodes (D-220);
+  - route attributions.
+- **Legs:** someone else's contributed leg only with that person's consent; the owner's legs
+  unless every person on them is someone else who didn't agree.
+- Nothing else is ever copied: no purpose, tags, vehicles, flight details, labels, exact times,
+  notes without consent, captions, home data, stops' names or addresses, participants without
+  consent, GPS tracks, raw points, emails. The trip's own `notes` and the `notes` on each stop
+  and leg (item 14b) are private and never copied at all.
+- **When:** triggers on every source table (trips, legs, stops, places, participants, leg
+  overrides, notes, tracks, photos, home periods, Google HOME hints, persons, accounts) queue
+  each public trip they touch and defer the worker task `public.build_snapshots` in the same
+  transaction; the hourly `public.sweep` re-queues snapshots built with another radius or
+  builder version and failed builds. Sharing off, deletion, leaving `confirmed`, an inactive
+  owner and a transfer withdraw the snapshot at once; a failed build withdraws it (fail closed).
+- Public views are a separate URLconf (`travel/public/urls.py`) using the `public` DB alias,
+  which connects as `travel_public`; each read runs in a transaction that starts with
+  `SET LOCAL ROLE travel_public` and is rolled back. That role has `SELECT` on the three
+  snapshot tables only, so even a bug in a public view cannot read a private column.
+- Every page sends `X-Robots-Tag: noindex, nofollow`, `<meta name="robots" content="noindex,
+  nofollow">`, `Referrer-Policy: no-referrer` and a CSP without script; it reads and sets no
+  cookie (`PublicPagesMiddleware` strips them before the session middleware). Unlisted pages
+  are at `/t/<22-character random slug>`; listed trips also appear on the owner's profile
+  `/u/<profile>` (and `/u/<profile>/<slug>`) only while the profile is enabled.
+- Pages answer only while `TRAVEL_PUBLIC_SHARING` is on and the scope is `all` (or on a DEBUG
+  server's own host names; its public names answer nothing, D-96).
+- **Privacy zones:** always on. Every non-rejected home period with a point (homes and long
+  stays, any dates) of the owner, of every trip-level and per-leg participant and of every
+  contributor, plus those accounts' Google HOME hints, is buffered by one server-wide radius
+  (`TRAVEL_PRIVACY_ZONE_RADIUS_M`, default 1 km, at least 200 m; Q-11) and the route is
+  clipped with `ST_Difference` after simplification, so no published vertex lies inside a zone.
+  This removes the start and end near home, and any other pass near a home. The per-trip
+  `privacy_zone_*` columns are unused (one owner can't switch off zones protecting others).
+- Rate limiting per IP on all public routes (PostgreSQL-backed counters: 60 pages and 600
+  photos a minute) plus Cloudflare at the edge.
 - **Leak tests:** fixtures fill every private field with a unique sentinel string, publish the
-  trip, render every public page and endpoint, and assert no sentinel appears; a schema test
-  asserts the snapshot tables contain only allowlisted columns.
+  trip, render every public page and photo, and assert no sentinel appears there or in any
+  snapshot row; a schema test asserts the snapshot tables contain only allowlisted columns
+  (`tests/test_public_snapshots.py`).
 
 ### 6.6 Participant consent for public pages
 
 Each participant controls their own `public_consent` (per trip, covering their name, their notes,
 photos and legs; each note and photo also has its own flag). For persons without an account,
-the managing user decides (decision D-21, Open question Q-7).
+the managing user decides (decision D-21, Open question Q-7). Built in item 38: without consent
+the person's name and their contributed legs, notes and photos are left out, and so is any leg
+of the owner's that only people who didn't agree were on; the owner's own notes and photos need
+only their own flag (the owner's name still needs the owner's consent as a participant).
+Consent is set only by the person or their managing user, also when a participant row is
+created (SQL guards); the trip page lists who agreed and previews the result.
 
 ### 6.7 Honesty notice
 

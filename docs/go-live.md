@@ -5,8 +5,9 @@ make the whole app reachable at `https://travel.adamcasada.com`, behind Authenti
 factor. Item 40e carries them out after your "go". Nothing in this file has been done yet. The
 tunnel, DNS and Authentik changes are yours, in their dashboards. Request access is built
 (item 36) but stays off at go-live: you add family members yourself ("Adding a family member");
-["Request access (later)"](#request-access-later) lists what turning it on needs. Item 40 adds
-the public-page parts later.
+["Request access (later)"](#request-access-later) lists what turning it on needs. Public trip
+pages (item 38) are built and stay off too until you turn sharing on: see
+["Public sharing (later)"](#public-sharing-later).
 
 ## Before you start
 
@@ -220,6 +221,31 @@ To turn it off again: `TRAVEL_REQUEST_ACCESS=false` and `./dev prod up`. An Auth
 links" makes a link and QR code for one person (sign in again first); opening it shows the form
 filled in, and sending it approves the request as you, once. While the switch is off the links
 answer "not found", and before the scope flip (§4) the public host answers them with 404 too.
+
+## Public sharing (later)
+
+Public trip pages (item 38, D-420; permissions.md §6.5) are built and **off** in production
+(`TRAVEL_PUBLIC_SHARING=false` in `.env.prod`): nobody can share a trip, and `/t/…`, `/u/…` and
+`/pm/…` answer 404. Even switched on they answer only once the scope is `all` (§4), so nothing
+public exists before go-live. Yours, **pending**, after go-live:
+
+1. **Radius:** routes on public pages are cut `TRAVEL_PRIVACY_ZONE_RADIUS_M` metres (default
+   1000, at least 200) around every home of everyone on the trip (Q-11). Change it in
+   `.env.prod` if you like; every `./dev prod deploy` (its `migrate`) copies it into the
+   database and rebuilds every public page with the new radius.
+2. **Switch on:** `TRAVEL_PUBLIC_SHARING=true` in `.env.prod`, then `./dev prod deploy` (or
+   `./dev prod up`).
+3. **Check:** on one of your own trips, open **Public sharing** on the trip page, press
+   **Preview** (it shows exactly what will be public: names only of people who agreed, routes
+   cut around homes, stops by town, no times), choose **Anyone with the link**, save, and open
+   the link in a private window: the trip, no sign-in, and nothing private. Choose **Not
+   public** and the link answers "not found" at once.
+4. **Profiles:** **On my public profile** lists a trip on `/u/<your address>` once you turn the
+   profile on in the same section. Pages ask search engines not to list them.
+
+To turn it off again: `TRAVEL_PUBLIC_SHARING=false` and `./dev prod up`; existing pages stop
+answering at once (their snapshots stay and come back if you turn it on again; turning a trip's
+sharing off deletes its snapshot).
 
 ## Phone notifications (Web Push, pending)
 
