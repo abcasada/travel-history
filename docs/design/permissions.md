@@ -43,8 +43,9 @@ object under §6.2. "Participant" means a Member whose person participates in th
 | Trip core: edit title, dates, purpose, cover, visibility, participants, core legs, routes | vis | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Trip: delete | ❌ (decision D-17) | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Trip visibility: change it so the editor no longer sees the trip | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ |
-| Trip sharing settings (public mode, unlisted-link slug, publication status) and the public page's preview: read | vis | ✅ | ❌ | ❌ | ❌ | ❌ |
-| Trip sharing: make public (unlisted link or listed on the profile), change the mode, description, new link, pick the public photos, show stops' times (item 39, D-440; turning times off is a core edit); stop sharing (item 38, D-420; confirmed trips; making a public trip non-public through its visibility stays a core edit) | ❌ | ✅ | ❌ | ❌ | ❌ (Viewer-owners too) | ❌ |
+| Trip sharing settings (public mode, unlisted-link slug, publication status, homes without a map pin) and the public page's preview: read | vis | ✅ | ❌ | ❌ | ❌ (✅ on a trip they own, D-450) | ❌ |
+| Trip sharing: make public (unlisted link or listed on the profile; refused while a home of someone on the trip has no map pin, D-450), change the mode, description, new link, pick the public photos, show stops' times (item 39, D-440; turning times off is a core edit); stop sharing (item 38, D-420; confirmed trips; making a public trip non-public through its visibility stays a core edit). The description and link are the owner's in SQL too (D-450) | ❌ | ✅ | ❌ | ❌ | ❌ (Viewer-owners too) | ❌ |
+| Take one's own trip's public page down (only that: `PUT /trips/{id}/sharing` `{"mode": "off"}`, `app.public_unshare`; item 42d, D-450) | ❌ (narrows it as a core edit instead) | ✅ | ❌ | ❌ | ✅ on a trip they own (a Member who became a Viewer) | ❌ |
 | Trip purpose: set (only the trip owner's own purposes) | vis | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Legs, participants (trip-level and per leg), participants' consent: read | vis | ✅ | vis | vis | vis | ❌ |
 | Participants: add (only people the editor can see) / remove | vis | ✅ | ❌ | ❌ | ❌ | ❌ |
@@ -329,6 +330,25 @@ Notes:
     133 actions × 7 actors), `tests/test_public_snapshots.py` (leaks: bio, the picture's
     metadata, times while off, the map data; trims; the picture follows its photo),
     `tests/test_public_pages.py` (map script and CSP, map data, indexing).
+- Public sharing fixes (work-order item 42d, second delta review, D-450; §6.5, §6.6):
+  - **Who:** `policy.can_unshare_trip` (the trip's owner, any role, active) turns its sharing
+    off and only that; `policy.can_view_trip_sharing` is now the core editors or the owner, so
+    a Viewer-owner sees the section and its "Take the page down" button. Turning sharing on is
+    refused (409) while a home of anyone on the trip has no map pin.
+  - **SQL** (`public` 0004): `app.public_unshare(trip)` checks `owner_id = app.user_id()` and
+    an active account; `app.public_preview` / `app.public_status` also answer the owner;
+    `app.public_guard_trip` refuses anyone but the owner (an Admin or Member) changing
+    `public_description` or `public_slug` (the Admin's core-edit RLS included), resets times,
+    description, link and visibility on every owner change (the photo picks are cleared after
+    the write), and makes a new link when sharing is turned on again or a listed trip becomes
+    unlisted.
+  - Tests: `tests/permissions/test_public_sharing_api.py` (withdraw per actor through the API
+    and `app.public_unshare`, a Viewer-owner can only withdraw, description and link per actor
+    as `travel_app`, new links, the pinless refusal), the matrix rows
+    `describe_alice_public_trip` and `withdraw_alice_public_trip` (now 135 actions × 7
+    actors), `tests/test_public_snapshots.py` (crossings cut alike, shifted zones, pinless
+    homes, the lost job and the lock race, keyed photo ids, transfer reset, new links, stops of
+    left-out legs).
 - Trips API (work-order item 6, D-81; endpoints in [api.md](api.md) §17):
   - Every endpoint asks `travel.core.policy` and runs under RLS. A trip the caller can't see
     answers **404** (its existence isn't revealed), a visible trip they may not change **403**,
@@ -744,7 +764,8 @@ leakproof bigint keys instead (§14).
 ### 6.5 Public pages: separate read-only path
 
 Built in work-order item 38 (D-420); profiles, the interactive map, times, indexing and the
-trimmed ends in item 39 (D-440).
+trimmed ends in item 39 (D-440); zones and trims keyed by the crossing, pinless homes, the
+sweep and the other second-delta-review fixes in item 42d (D-450).
 
 - **The builder is the only writer.** It is SQL owned by the owner role (`public` migration
   0002): `public.public_trip_content(trip)` computes the allowlist below and
@@ -752,7 +773,8 @@ trimmed ends in item 39 (D-440).
   `public_publicmediafile` rows and the owner's `public_publicprofilesnapshot`. The runtime role
   has no privilege on any `public_*` table; it can only ask for a rebuild from the database's
   own state (`app.public_rebuild`, `app.public_process_queue`), a sweep
-  (`app.public_queue_stale`) or, as a core editor, the preview and status.
+  (`app.public_queue_stale`), as a core editor or the owner the preview and status, or as the
+  owner the page's withdrawal (`app.public_unshare`).
 - **Allowlist** (a test compares each snapshot table's columns with `PUBLIC_*_FIELDS`):
   - title, and the owner's public description;
   - dates at the trip's precision; times only when the owner ticks them (`public_show_times`,
@@ -760,18 +782,21 @@ trimmed ends in item 39 (D-440).
     times never;
   - the map: each published leg's current route, simplified (~30 m), **clipped by the privacy
     zones**, then each end the zones made **trimmed a further 100–300 m** along the line (an
-    HMAC of trip, leg, piece and end with a secret key, `public_publicsettings.trim_key`: the
-    same on every rebuild, unknowable from outside), with its mode only for line styling
+    HMAC of the zone and the crossing's 10° sector from its centre with a secret key,
+    `public_publicsettings.trim_key`: the same on every rebuild and on every page, leg and
+    direction leaving a home along one road, unknowable from outside; D-450), with its mode only
+    for line styling
     (D-36); drawn as a server-made SVG and, with script, as an interactive MapLibre map of the
     same lines (`/t/<slug>/map`, GeoJSON of the lines and their mode only) on the app's basemap;
   - stops outside the zones as town-level labels (the GeoNames town the place is or is near,
     else its region, else its country; never the place's own name or address), with a local
-    date when the stop has one;
+    date when the stop has one; a stop on a leg the consent rules leave out is left out too;
   - the names of participants who set `public_consent`;
   - notes whose own flag is set, by the owner or a consenting participant (the author named
     only with their consent);
   - photos the owner picked (`public_selected`) whose author agreed (`public_consent`) and is
-    the owner or a consenting participant, as the stored stripped re-encodes (D-220);
+    the owner or a consenting participant, as the stored stripped re-encodes (D-220), at
+    `/pm/<id>` with the id an HMAC of the link and the photo with the secret key (D-450);
   - route attributions;
   - the owner's profile (`public_publicprofilesnapshot`): address, name, bio, a picture (the
     stripped 400 px thumbnail re-encode of one of the owner's own photos, D-220, at
@@ -786,8 +811,12 @@ trimmed ends in item 39 (D-440).
   overrides, notes, tracks, photos, home periods, Google HOME hints, persons, accounts) queue
   each public trip they touch and defer the worker task `public.build_snapshots` in the same
   transaction; the hourly `public.sweep` re-queues snapshots built with another radius or
-  builder version and failed builds. Sharing off, deletion, leaving `confirmed`, an inactive
-  owner and a transfer withdraw the snapshot at once; a failed build withdraws it (fail closed).
+  builder version and failed builds, and defers a build whenever any trip is still marked (its
+  job may have been lost, D-450); a build that had to skip a trip another transaction held
+  leaves a retry a minute later. Sharing off, deletion, leaving `confirmed`, an inactive owner
+  and a transfer withdraw the snapshot at once; a failed build withdraws it (fail closed). A
+  transfer also clears the giver's times opt-in, description, photo picks and link; turning
+  sharing on again, or taking a listed trip off the profile, makes a new link (D-450).
 - Public views are a separate URLconf (`travel/public/urls.py`) using the `public` DB alias,
   which connects as `travel_public`; each read runs in a transaction that starts with
   `SET LOCAL ROLE travel_public` and is rolled back. That role has `SELECT` on the three
@@ -810,20 +839,28 @@ trimmed ends in item 39 (D-440).
   server's own host names; its public names answer nothing, D-96).
 - **Privacy zones:** always on. Every non-rejected home period with a point (homes and long
   stays, any dates) of the owner, of every trip-level and per-leg participant and of every
-  contributor, plus those accounts' Google HOME hints, is buffered by one server-wide radius
-  (`TRAVEL_PRIVACY_ZONE_RADIUS_M`, default 1 km, at least 200 m; Q-11) and the route is
+  contributor, plus those accounts' Google HOME hints, makes a zone of one server-wide radius
+  (`TRAVEL_PRIVACY_ZONE_RADIUS_M`, default 1 km, at least 200 m; Q-11), and the route is
   clipped with `ST_Difference` after simplification, so no published vertex lies inside a zone.
-  This removes the start and end near home, and any other pass near a home; the trim then
-  moves each new end off the zone's edge, so the radius alone doesn't place a home on a circle
-  around it. The per-trip `privacy_zone_*` columns are unused (one owner can't switch off zones
-  protecting others).
+  Each zone's centre is moved a keyed distance (up to a third of the radius) in a keyed
+  direction off the home, keyed by the home's 0.01° cell (so records of one home share it),
+  and the zone is a third of the radius wider: the home keeps at least the radius on every
+  side, and even exact edges locate only the moved centre (D-450). This removes the start and
+  end near home, and any other pass near a home; the trim then moves each new end off the
+  zone's edge, the same way on every page. A home without a map pin (an address only: there
+  is no forward geocoding) makes no zone, so a trip with such a home of anyone on it is not
+  published at all until it has a pin (fail closed); the preview and the sharing status count
+  such homes (never which or whose), turning sharing on is refused while any exist, and the
+  Homes page marks them. The per-trip `privacy_zone_*` columns are unused (one owner can't
+  switch off zones protecting others).
 - Rate limiting per IP on all public routes (PostgreSQL-backed counters: 60 pages and 600
   photos and map-data requests a minute) plus Cloudflare at the edge.
 - **Leak tests:** fixtures fill every private field with a unique sentinel string, publish the
   trip, render every public page, the map data, every photo and the profile picture (a
   re-encode of a JPEG full of metadata), and assert no sentinel, photo metadata or stop time
   (times off) appears there or in any snapshot row; a schema test asserts the snapshot tables
-  contain only allowlisted columns (`tests/test_public_snapshots.py`).
+  contain only allowlisted columns (`tests/test_public_snapshots.py`). Item 42d's fixes (keyed
+  photo ids, stops of left-out legs, the transfer reset) run on the same fixtures.
 
 ### 6.6 Participant consent for public pages
 
@@ -836,7 +873,9 @@ only their own flag (the owner's name still needs the owner's consent as a parti
 Consent is set only by the person or their managing user, also when a participant row is
 created (SQL guards); the trip page lists who agreed and previews the result. Item 39 (D-440)
 changes none of this: times, the interactive map and the trimmed ends apply to what consent
-already lets through, and a profile picture is always its own user's photo.
+already lets through, and a profile picture is always its own user's photo. Item 42d (D-450):
+a stop on a leg left out for lack of consent is left out too (where and when that person went
+alone); a transfer clears the giver's photo picks.
 
 ### 6.7 Honesty notice
 

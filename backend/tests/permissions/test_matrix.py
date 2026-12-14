@@ -1121,6 +1121,10 @@ MATRIX = {
     "pick_alice_family_public_photos":          (F, T, F, F, F, F, F),
     "edit_own_public_profile":                  (T, T, T, T, T, F, F),
     "show_times_on_alice_public_trip":          (F, T, F, F, F, F, F),
+    # Second delta review (item 42d, D-450): the words and link are the owner's in SQL too;
+    # the owner (whatever their role) takes the page down through app.public_unshare.
+    "describe_alice_public_trip":               (F, T, F, F, F, F, F),
+    "withdraw_alice_public_trip":               (F, T, F, F, F, F, F),
 }  # fmt: skip
 
 CASES = [
@@ -1172,6 +1176,17 @@ def _public_sharing_actions():
         "show_times_on_alice_public_trip": (
             lambda f, a: updates(Trip, f.trips["public"].pk, public_show_times=True),
             lambda f, u: policy.can_share_trip(u, f.trips["public"]),
+        ),
+        # Item 42d (D-450): the public description (N-6) and withdrawing (N-3).
+        "describe_alice_public_trip": (
+            lambda f, a: updates(Trip, f.trips["public"].pk, public_description="Words"),
+            lambda f, u: policy.can_share_trip(u, f.trips["public"]),
+        ),
+        "withdraw_alice_public_trip": (
+            lambda f, a: _rolled_back(
+                lambda: _merge_call("SELECT app.public_unshare(%s)", [f.trips["public"].pk])
+            ),
+            lambda f, u: policy.can_unshare_trip(u, f.trips["public"]),
         ),
     }
 

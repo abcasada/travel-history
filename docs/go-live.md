@@ -321,20 +321,33 @@ public before then.
 
 1. **Adam, decide the radius** (optional): `TRAVEL_PRIVACY_ZONE_RADIUS_M` in `.env.prod`
    (metres, default 1000; below 200 the server refuses to start). Routes on public pages are cut
-   this far around every home of everyone on the trip. **Changing it rebuilds every public
+   at least this far around every home of everyone on the trip (each zone is moved off the home
+   by a secret amount and widened to match, D-450). **Changing it rebuilds every public
    page**: the next `./dev prod deploy` copies the value into the database and regenerates all
    snapshots, so a smaller radius shows more of each route; check a page afterwards.
-2. **Adam, server:** `TRAVEL_PUBLIC_SHARING=true` in `.env.prod`, then `./dev prod deploy` (or
+2. **Server, before turning it on (second delta review N-7 and S-2, item 42d, D-450):**
+   - No trip may be stored as public from before D-109 (they would publish themselves without
+     anyone's preview once the switch is on). As the owner role:
+     `./dev prod psql -c "SELECT id, owner_id, title FROM trips_trip WHERE visibility = 'public';"`
+     Expect `(0 rows)`. For any row, decide first; to take them all back to the family:
+     `./dev prod psql -c "UPDATE trips_trip SET visibility = 'family', public_mode = '' WHERE visibility = 'public';"`
+   - Every home should have a map pin: a home entered as an address only makes no privacy
+     zone, so a trip of its person is not published at all (and sharing it is refused) until
+     it has one.
+     `./dev prod psql -c "SELECT person_id, count(*) FROM history_homeperiod WHERE point IS NULL AND status <> 'rejected' GROUP BY person_id;"`
+     Expect `(0 rows)`; otherwise open **Homes** for that person (marked **No map pin**) and
+     place the pin.
+3. **Adam, server:** `TRAVEL_PUBLIC_SHARING=true` in `.env.prod`, then `./dev prod deploy` (or
    `./dev prod up`).
-3. **Check, as the owner:** on one of your trips, **Public sharing** → **Preview** (exactly
+4. **Check, as the owner:** on one of your trips, **Public sharing** → **Preview** (exactly
    what will be public: names only of people who agreed, routes cut around homes, towns
    instead of places, no times unless you tick them) → **Anyone with the link** → save.
-4. **Check, anonymously:** copy the link and open it in a **private window** (or on a phone
+5. **Check, anonymously:** copy the link and open it in a **private window** (or on a phone
    that isn't signed in). Expect the trip with no sign-in, no street addresses, no times, no
    names of people who didn't agree, nothing near home. Search the page for your own street
    name once. The interactive map should show the route ending short of home. Set the trip back
    to **Not public** and reload: it must answer "not found" at once.
-5. **Profiles:** **On my public profile** puts a trip on `/u/<your address>` once the profile
+6. **Profiles:** **On my public profile** puts a trip on `/u/<your address>` once the profile
    is on in the same section, with a few words and a picture (one of your own photos) if you
    like. Pages ask search engines not to list them unless you tick **Let search engines list my
    profile and its trips** (item 39, D-440; trips shared only by link are never listed). That
