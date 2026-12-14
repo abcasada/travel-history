@@ -14,7 +14,7 @@ like "PLAN.md §N" still resolve; the section map in PLAN.md says which file hol
     `world.pmtiles`; Noto Sans glyphs and the light/dark sprite sheets from Protomaps'
     `basemaps-assets` (pinned commit and SHA-256) under `assets/`. A size guard refuses an
     extract over 1000 MB unless `--allow-large` and any extract the disk can't hold. Sizes:
-    [resource-budget.md §21.12](resource-budget.md).
+    [resource-budget.md §21.13](resource-budget.md).
   - *Serving:* `/basemap/<path>` (travel/geo/basemap_views.py), same origin, so no new CSP host:
     a fixed allowlist (`region.pmtiles`, `world.pmtiles`, glyph ranges of four fonts, sprite
     files; no directory walk), `Accept-Ranges`, single byte ranges (206/416, `If-Range`, strong

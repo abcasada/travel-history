@@ -1,7 +1,7 @@
 # Self-hosted basemap (regional PMTiles)
 
 Design: [map-rendering.md §14](design/map-rendering.md); decision D-480; sizes measured in
-[resource-budget.md §21.12](design/resource-budget.md). Today the map draws OpenFreeMap's hosted
+[resource-budget.md §21.13](design/resource-budget.md). Today the map draws OpenFreeMap's hosted
 style, so every map view tells a third party roughly where you are looking. This replaces that,
 for a region you choose, with map data served by the app itself. It is **off** until you turn it
 on, and the hosted style stays the default and the fallback.
