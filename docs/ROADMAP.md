@@ -482,7 +482,7 @@ P1. **[H] Parallel readiness (Adam, 2026-11-23; D-98).** Runs alone, in the main
       - Status: todo
     - **46d [M] T45:** backend type checking (mypy + django-stubs).
       - Footprint: every backend app and `config`, `dev` (lint). Flags: none. It overlaps every backend item, so it pairs only with frontend-only or Android items.
-      - Status: in progress (2026-12-14, lane 1)
+      - Status: done (2026-12-14; D-460; `./dev typecheck`, also in `./dev lint`; 12 modules on a documented ignore list to narrow over time)
 
 **Later, only when I ask:**
 - T40 Immich [X, then H].
@@ -691,3 +691,4 @@ Nature: mech = mechanical, mod = moderate, hard. Size is S/M/L/XL with approxima
 - 2026-12-14: second delta review done (docs/review/2026-12-14-delta-2.md, read-only at 5170e67): no blockers; 3 fix soon (S-1 trim convergence, S-2 pinless homes, S-3 stuck rebuild), 7 minor, all in public sharing (off in production); every earlier fix verified. Added 42d [H], to lane 1.
 - 2026-12-14: item 42d verified and merged (D-450; `./dev test-quick` 5122 + 520 in the main checkout, lint clean; e2e green in the lane). public 0004 applied in dev. End-of-run full suite on main green (5157 + 520, `./dev test`). Autonomous run ended: every unblocked item is done; what remains is Adam-gated (40c-2, 40c-3, 40e, item 4) or optional and not started to save usage (46a rest, 46b, 46c, 46d). Summary at the top of NEXT.md.
 - 2026-12-14: Adam asked for the optional items. Dispatched 46d [M] (lane 1, Sonnet high) beside 46b (lane 2, stepped up to [H]: the wrapper loads remote content and grants it IPC); 46c follows (storage check first). 46a's rest still waits on his answer. Also marked 41/42/43 done (replaced by the delta reviews and 42b–42d).
+- 2026-12-14: item 46d verified and merged (D-460; mypy 209 files clean; `./dev lint` and `./dev test-quick` 5122 + 520 green in the main checkout after `./dev build`; no real bugs found). Lane 1 takes 46c.
