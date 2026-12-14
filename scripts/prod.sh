@@ -28,6 +28,7 @@ usage() {
 ./dev prod smoke             local smoke test of 127.0.0.1:8784 (headers, private paths, redirect)
 ./dev prod down              stop the stack (the database volume stays)
 ./dev prod tracker start|stop|logs|ps|smoke [url]   the internet-facing tracker endpoint (8783)
+./dev prod basemap fetch|status|assets|remove   the self-hosted basemap's files (docs/basemap.md)
 HELP
 }
 
@@ -247,5 +248,6 @@ case "$cmd" in
   smoke) "$REPO_ROOT/scripts/prod-smoke.sh" "$@" ;;
   down) prod_compose --profile tracker --profile tools down ;;
   tracker) tracker "$@" ;;
+  basemap) exec "$REPO_ROOT/scripts/basemap.sh" prod "$@" ;;
   help | *) usage ;;
 esac

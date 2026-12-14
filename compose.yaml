@@ -54,6 +54,12 @@ x-backend-env: &backend-env
   # (metres, at least 200) reaches the database at `migrate`; changing it rebuilds every page.
   TRAVEL_PUBLIC_SHARING: ${TRAVEL_PUBLIC_SHARING:-}
   TRAVEL_PRIVACY_ZONE_RADIUS_M: ${TRAVEL_PRIVACY_ZONE_RADIUS_M:-1000}
+  # Self-hosted regional basemap (docs/basemap.md): off until archives are fetched
+  # (`./dev basemap fetch …`) and TRAVEL_BASEMAP=on. Fallback outside the extract: "hosted"
+  # (OpenFreeMap) or "none"; PUBLIC lets visitors of public trip pages use it too.
+  TRAVEL_BASEMAP: ${TRAVEL_BASEMAP:-off}
+  TRAVEL_BASEMAP_FALLBACK: ${TRAVEL_BASEMAP_FALLBACK:-hosted}
+  TRAVEL_BASEMAP_PUBLIC: ${TRAVEL_BASEMAP_PUBLIC:-off}
   TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-1x00000000000000000000AA}
   TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-1x0000000000000000000000000000000AA}
   IDENTITY_PROVISIONER: ${IDENTITY_PROVISIONER:-}

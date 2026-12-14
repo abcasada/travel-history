@@ -222,6 +222,11 @@ case "$cmd" in
     "$0" manage load_gazetteer
     "$0" manage load_boundaries
     ;;
+  basemap)
+    # The self-hosted regional basemap (item 46c, docs/basemap.md): fetch an extract with the
+    # pinned pmtiles CLI into var/bulk/reference/basemap, size-guarded; status, assets, remove.
+    exec scripts/basemap.sh dev "$@"
+    ;;
   lane)
     exec scripts/lane.sh "$@"
     ;;
@@ -257,6 +262,9 @@ case "$cmd" in
                           only; every go-live check, then removed (local-check, local-down)
 ./dev golive-smoke https://<host> [--scope all|tracker]   the same checks through Cloudflare
 ./dev load-reference      load the gazetteer, flight reference data and boundaries from var/bulk/reference
+./dev basemap fetch <region|W,S,E,N> [--maxzoom N] [--allow-large]   self-hosted regional basemap
+                          (PMTiles extract into var/bulk/reference/basemap; also: status, assets,
+                          remove; docs/basemap.md). Off until TRAVEL_BASEMAP=on in .env
 ./dev lane new <item>     parallel lane: worktree ../travel-history-lanes/<item>, branch item/<item>,
                           own .env, compose project, ports, DB volume and var/bulk (D-98)
 ./dev lane rm <item> [--force]   remove a lane's stack, volumes and worktree (refuses unmerged)
