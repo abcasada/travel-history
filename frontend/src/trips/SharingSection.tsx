@@ -11,6 +11,7 @@ import {
   useSetPublicProfile,
   useSetTripSharing,
 } from "../api/generated";
+import { useMe } from "../auth/AuthGate";
 import { formatDateRange } from "../lib/time";
 import { Button, inputClass, Section } from "../ui/form";
 import { MutationError } from "../ui/QueryState";
@@ -33,8 +34,9 @@ export const MODE_CHOICES: { value: Mode; label: string; hint: string }[] = [
   },
 ];
 
-/** The trip's public page (item 38, D-420): whether it is shared and how, who agreed to appear
- * on it, which photos it may show, and a preview of exactly what it will show. Core editors see
+/** The trip's public page (items 38 and 39, D-420, D-440): whether it is shared and how, whether
+ * stops show times, who agreed to appear on it, which photos it may show, one's public profile
+ * (name, bio, picture, indexing) and a preview of exactly what it will show. Core editors see
  * it (the Admin read-only); only the owner changes it (`sharing.can_change`). */
 export function SharingSection({ trip }: { trip: TripDetailOut }) {
   const sharing = trip.sharing;
@@ -109,8 +111,9 @@ function SharingState({ sharing }: { sharing: TripSharingOut }) {
       <p className="text-xs text-slate-500">
         The public page shows the title, dates, your description, the routes (cut{" "}
         {sharing.radius_m >= 1000 ? `${sharing.radius_m / 1000} km` : `${sharing.radius_m} m`}{" "}
-        around everyone's homes), stops by town, and only the names, notes, legs and photos of
-        people who agreed. Never times, addresses, private notes, vehicles or raw history.
+        around everyone's homes, a little further at random), stops by town, and only the names,
+        notes, legs and photos of people who agreed. Dates only unless you tick times; never
+        addresses, private notes, vehicles or raw history.
       </p>
     </div>
   );
@@ -119,19 +122,31 @@ function SharingState({ sharing }: { sharing: TripSharingOut }) {
 function SharingForm({ trip, sharing }: { trip: TripDetailOut; sharing: TripSharingOut }) {
   const [mode, setMode] = useState<Mode>(sharing.mode);
   const [description, setDescription] = useState(sharing.description);
+  const [showTimes, setShowTimes] = useState(sharing.show_times);
   const set = useSetTripSharing();
   const invalidate = useInvalidateTrip();
   const name = useId();
-  const changed = mode !== sharing.mode || description !== sharing.description;
-  const save = (data: { mode?: Mode; description?: string; new_link?: boolean }) =>
-    set.mutate({ tripId: trip.id, data }, { onSuccess: () => invalidate(trip.id) });
+  const changed =
+    mode !== sharing.mode ||
+    description !== sharing.description ||
+    showTimes !== sharing.show_times;
+  const save = (data: {
+    mode?: Mode;
+    description?: string;
+    show_times?: boolean;
+    new_link?: boolean;
+  }) => set.mutate({ tripId: trip.id, data }, { onSuccess: () => invalidate(trip.id) });
   return (
     <form
       className="mb-3 space-y-2 rounded border p-3 text-sm"
       aria-label="Sharing settings"
       onSubmit={(e) => {
         e.preventDefault();
-        save({ mode, description });
+        save({
+          mode,
+          description,
+          ...(showTimes !== sharing.show_times && { show_times: showTimes }),
+        });
       }}
     >
       <fieldset className="space-y-1">
@@ -168,6 +183,19 @@ function SharingForm({ trip, sharing }: { trip: TripDetailOut; sharing: TripShar
           onChange={(e) => setDescription(e.target.value)}
         />
       </label>
+      <label className="flex items-start gap-2">
+        <input
+          type="checkbox"
+          checked={showTimes}
+          onChange={(e) => setShowTimes(e.target.checked)}
+        />
+        <span>
+          Show times as well as dates{" "}
+          <span className="text-slate-500">
+            — each stop's local arrival and departure time. Off: dates only.
+          </span>
+        </span>
+      </label>
       <div className="flex flex-wrap gap-2">
         <Button type="submit" variant="primary" disabled={!changed || set.isPending}>
           Save sharing
@@ -185,24 +213,53 @@ function SharingForm({ trip, sharing }: { trip: TripDetailOut; sharing: TripShar
         )}
       </div>
       <MutationError error={set.error} what="sharing" />
-      {mode === "listed" && <ProfileForm />}
+      {mode === "listed" && <ProfileForm tripId={trip.id} />}
     </form>
   );
 }
 
-/** One's own public profile, needed for "On my public profile" to show anywhere. */
-function ProfileForm() {
+/** One's own public profile, needed for "On my public profile" to show anywhere: its address,
+ * name, a few words, a picture (one of your own photos on this trip, or the current one) and
+ * whether search engines may list it (D-440). */
+function ProfileForm({ tripId }: { tripId: number }) {
+  const me = useMe();
   const profile = useGetPublicProfile();
+  const photos = useListTripMedia(tripId);
   const set = useSetPublicProfile();
   const [slug, setSlug] = useState<string | null>(null);
   const [displayName, setDisplayName] = useState<string | null>(null);
+  const [bio, setBio] = useState<string | null>(null);
+  const [avatar, setAvatar] = useState<number | null | undefined>(undefined);
+  const [indexing, setIndexing] = useState<boolean | null>(null);
+  const pictureName = useId();
   if (!profile.data) return null;
   const current = profile.data;
   const slugValue = slug ?? current.slug;
   const nameValue = displayName ?? current.display_name;
+  const bioValue = bio ?? current.bio;
+  const avatarValue = avatar === undefined ? current.avatar_media_id : avatar;
+  const indexingValue = indexing ?? current.allow_indexing;
+  const own = (photos.data ?? []).filter(
+    (m: MediaOut) => m.source === "local" && m.author.id === me.id,
+  );
+  const pictures = [
+    ...(current.avatar_media_id !== null && !own.some((m) => m.id === current.avatar_media_id)
+      ? [{ id: current.avatar_media_id, label: "Your current picture" }]
+      : []),
+    ...own.map((m) => ({ id: m.id, label: "One of your photos on this trip" })),
+  ];
   const save = (enabled: boolean) =>
     set.mutate(
-      { data: { enabled, slug: slugValue, display_name: nameValue } },
+      {
+        data: {
+          enabled,
+          slug: slugValue,
+          display_name: nameValue,
+          bio: bioValue,
+          avatar_media_id: avatarValue,
+          allow_indexing: indexingValue,
+        },
+      },
       { onSuccess: () => profile.refetch() },
     );
   return (
@@ -229,6 +286,67 @@ function ProfileForm() {
           maxLength={150}
           onChange={(e) => setDisplayName(e.target.value)}
         />
+      </label>
+      <label className="block">
+        <span>A few words about you</span>
+        <textarea
+          className={inputClass}
+          rows={2}
+          maxLength={1000}
+          value={bioValue}
+          onChange={(e) => setBio(e.target.value)}
+        />
+      </label>
+      <fieldset aria-label="Profile picture">
+        <legend>Profile picture</legend>
+        <ul className="flex flex-wrap gap-2">
+          <li className="w-24 text-xs">
+            <label className="flex items-center gap-1">
+              <input
+                type="radio"
+                name={pictureName}
+                checked={avatarValue === null}
+                onChange={() => setAvatar(null)}
+              />
+              None
+            </label>
+          </li>
+          {pictures.map((p) => (
+            <li key={p.id} className="w-24 text-xs">
+              <img
+                src={`/api/v1/media/${p.id}/thumb`}
+                alt={p.label}
+                className="h-16 w-16 rounded-full object-cover"
+              />
+              <label className="flex items-center gap-1">
+                <input
+                  type="radio"
+                  name={pictureName}
+                  checked={avatarValue === p.id}
+                  onChange={() => setAvatar(p.id)}
+                />
+                Use
+              </label>
+            </li>
+          ))}
+        </ul>
+        <p className="text-xs text-slate-500">
+          Only your own photos; the profile shows the photo's small copy, without its location or
+          camera details.
+        </p>
+      </fieldset>
+      <label className="flex items-start gap-2">
+        <input
+          type="checkbox"
+          checked={indexingValue}
+          onChange={(e) => setIndexing(e.target.checked)}
+        />
+        <span>
+          Let search engines list my profile and its trips{" "}
+          <span className="text-slate-500">
+            — off: they are asked not to. Trips shared only by link are never listed.
+          </span>
+        </span>
       </label>
       <div className="flex gap-2">
         <Button disabled={set.isPending} onClick={() => save(true)}>
@@ -351,7 +469,14 @@ export function PublicPreview({ tripId }: { tripId: number }) {
             // biome-ignore lint/suspicious/noArrayIndexKey: stops repeat; the order is the key
             <li key={i}>
               {s.label}
-              {s.date && <span className="text-slate-500"> {s.date}</span>}
+              {s.date && (
+                <span className="text-slate-500">
+                  {" "}
+                  {s.date}
+                  {s.arrive_time && ` ${s.arrive_time}`}
+                  {s.depart_time && s.depart_time !== s.arrive_time && `\u2013${s.depart_time}`}
+                </span>
+              )}
             </li>
           ))}
         </ol>

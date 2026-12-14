@@ -1,6 +1,11 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { PublicPreviewOut, TripSharingOut } from "../api/generated";
+import type {
+  MediaOut,
+  PublicPreviewOut,
+  PublicProfileOut,
+  TripSharingOut,
+} from "../api/generated";
 import { lastBody, renderAt, requests } from "../test/render";
 import { ACCESS, EMPTY_MAP, makeDetail, makeParticipant } from "../test/trips";
 
@@ -15,6 +20,7 @@ function makeSharing(over: Partial<TripSharingOut> = {}): TripSharingOut {
     path: null,
     profile_path: null,
     description: "",
+    show_times: false,
     published_at: null,
     pending: false,
     failed: false,
@@ -51,6 +57,41 @@ const PREVIEW: PublicPreviewOut = {
   photos_total: 1,
   stops_total: 1,
 };
+
+function makeProfile(over: Partial<PublicProfileOut> = {}): PublicProfileOut {
+  return {
+    enabled: false,
+    slug: "",
+    display_name: "",
+    bio: "",
+    avatar_media_id: null,
+    allow_indexing: false,
+    indexing_allowed_at: null,
+    path: null,
+    ...over,
+  };
+}
+
+function photo(id: number, authorId: number): MediaOut {
+  return {
+    id,
+    trip_id: 10,
+    author: { id: authorId, display_name: authorId === 1 ? "Synthetic Member" : "Someone Else" },
+    public_consent: false,
+    created_at: "2026-12-01T10:00:00Z",
+    can_edit: authorId === 1,
+    can_delete: authorId === 1,
+    leg_id: null,
+    stop_id: null,
+    source: "local",
+    width: 2048,
+    height: 1536,
+    captured_at: null,
+    captured_tz: "",
+    caption: "",
+    public_selected: false,
+  };
+}
 
 const people = [
   makeParticipant(1, "Synthetic Carol", { public_consent: true }),
@@ -99,7 +140,7 @@ test("a shared trip shows its link and status, and can get a new link", async ()
     { method: "PUT", path: "/api/v1/trips/10/sharing", body: makeSharing() },
     {
       path: "/api/v1/public-profile",
-      body: { enabled: false, slug: "", display_name: "", path: null },
+      body: makeProfile(),
     },
   ]);
   const section = await screen.findByRole("region", { name: "Public sharing" });
@@ -167,4 +208,121 @@ test("people who can't read the sharing settings see no section", async () => {
   renderAt("/trips/10", [MAP, MEDIA, detail(null, { access: ACCESS.participant })]);
   await screen.findByRole("region", { name: "Notes" });
   expect(screen.queryByRole("region", { name: "Public sharing" })).not.toBeInTheDocument();
+});
+
+test("the owner shows times as well as dates", async () => {
+  const { fetchMock } = renderAt("/trips/10", [
+    MAP,
+    MEDIA,
+    detail(makeSharing({ mode: "unlisted", path: "/t/CCCCCCCCCCCCCCCCCCCCCC" })),
+    {
+      method: "PUT",
+      path: "/api/v1/trips/10/sharing",
+      body: makeSharing({ mode: "unlisted", show_times: true }),
+    },
+  ]);
+  const section = await screen.findByRole("region", { name: "Public sharing" });
+  const times = within(section).getByLabelText(/Show times as well as dates/);
+  expect(times).not.toBeChecked();
+  await userEvent.click(times);
+  await userEvent.click(within(section).getByRole("button", { name: "Save sharing" }));
+  await waitFor(() =>
+    expect(lastBody(fetchMock, "PUT", "/api/v1/trips/10/sharing")).toEqual({
+      mode: "unlisted",
+      description: "",
+      show_times: true,
+    }),
+  );
+});
+
+test("the profile takes a bio, one of your own photos and the indexing opt-in", async () => {
+  const { fetchMock } = renderAt("/trips/10", [
+    MAP,
+    { path: "/api/v1/trips/10/media", body: [photo(5, 1), photo(6, 2)] },
+    detail(makeSharing({ mode: "listed", path: "/t/DDDDDDDDDDDDDDDDDDDDDD" })),
+    {
+      path: "/api/v1/public-profile",
+      body: makeProfile({ enabled: true, slug: "synthetic-m", display_name: "M", path: "/u/m" }),
+    },
+    {
+      method: "PUT",
+      path: "/api/v1/public-profile",
+      body: makeProfile({ enabled: true, slug: "synthetic-m", display_name: "M" }),
+    },
+  ]);
+  const profile = await screen.findByRole("group", { name: "Public profile" });
+  await userEvent.type(within(profile).getByLabelText("A few words about you"), "Hello");
+  const picture = within(profile).getByRole("group", { name: "Profile picture" });
+  // Only my own photo is offered, not someone else's on the same trip.
+  expect(within(picture).getAllByRole("img")).toHaveLength(1);
+  expect(within(picture).getByRole("img")).toHaveAttribute("src", "/api/v1/media/5/thumb");
+  await userEvent.click(within(picture).getByLabelText("Use"));
+  const indexing = within(profile).getByLabelText(/Let search engines list my profile/);
+  expect(indexing).not.toBeChecked();
+  await userEvent.click(indexing);
+  await userEvent.click(within(profile).getByRole("button", { name: "Save profile" }));
+  await waitFor(() =>
+    expect(lastBody(fetchMock, "PUT", "/api/v1/public-profile")).toEqual({
+      enabled: true,
+      slug: "synthetic-m",
+      display_name: "M",
+      bio: "Hello",
+      avatar_media_id: 5,
+      allow_indexing: true,
+    }),
+  );
+});
+
+test("a current picture from another trip stays offered and can be removed", async () => {
+  const { fetchMock } = renderAt("/trips/10", [
+    MAP,
+    MEDIA,
+    detail(makeSharing({ mode: "listed", path: "/t/EEEEEEEEEEEEEEEEEEEEEE" })),
+    {
+      path: "/api/v1/public-profile",
+      body: makeProfile({
+        enabled: true,
+        slug: "synthetic-m",
+        display_name: "M",
+        avatar_media_id: 42,
+        allow_indexing: true,
+        indexing_allowed_at: "2026-12-01T10:00:00Z",
+        path: "/u/synthetic-m",
+      }),
+    },
+    { method: "PUT", path: "/api/v1/public-profile", body: makeProfile() },
+  ]);
+  const profile = await screen.findByRole("group", { name: "Public profile" });
+  expect(within(profile).getByRole("img", { name: "Your current picture" })).toHaveAttribute(
+    "src",
+    "/api/v1/media/42/thumb",
+  );
+  expect(within(profile).getByLabelText(/Let search engines list my profile/)).toBeChecked();
+  await userEvent.click(within(profile).getByLabelText("None"));
+  await userEvent.click(within(profile).getByRole("button", { name: "Save profile" }));
+  await waitFor(() =>
+    expect(lastBody(fetchMock, "PUT", "/api/v1/public-profile")).toMatchObject({
+      avatar_media_id: null,
+      allow_indexing: true,
+    }),
+  );
+});
+
+test("the preview shows stop times only when the builder includes them", async () => {
+  renderAt("/trips/10", [
+    MAP,
+    MEDIA,
+    detail(makeSharing()),
+    {
+      path: "/api/v1/trips/10/sharing/preview",
+      body: {
+        ...PREVIEW,
+        stops: [{ label: "Synthetic Town", date: "2024-05-02", arrive_time: "21:30" }],
+      },
+    },
+  ]);
+  const section = await screen.findByRole("region", { name: "Public sharing" });
+  await userEvent.click(within(section).getByRole("button", { name: "Preview" }));
+  const stops = await screen.findByRole("list", { name: "Public stops" });
+  expect(stops).toHaveTextContent("Synthetic Town 2024-05-02 21:30");
 });
