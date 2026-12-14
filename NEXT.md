@@ -2,31 +2,15 @@
 
 Handoff note for the next session or subagent. Keep it short; overwrite, don't append history.
 
-## Autonomous run resumed (2026-12-12, orchestrator)
+## Autonomous run ended (2026-12-14; summary for Adam)
 
-- Adam: "continue orchestration in autonomous mode" (no end time given: work until out of unblocked work, then leave the end-of-run summary here). Check-in every 20 min resumes builders after usage limits.
-- Merged: 44 (D-310; Android skeleton, `./dev android build|test`), 34 (D-320; duplicate check on trip/edit pages and /review, merge (same owner, whoever can edit both; earlier trip survives), join (your trip into one you're on); trips 0014 applied in dev). Full suite on main green before them (4116 + 439).
-- For Adam (34): an Admin can't merge two owners' trips (narrower than the matrix said); try the duplicate offer and merge on two of his own overlapping trips.
-- For item 35 (transfers): a pending transfer blocks a merge or join of that trip. For T37 (38): drop public snapshots of deleted trips (a merge already does).
-- Merged: 36 (D-330; request access at /request-access, admin decisions at /app/admin with a fresh sign-in, first-login welcome; `TRAVEL_REQUEST_ACCESS` on in dev, off in production; accounts 0007 applied in dev). Item 37 seams (webpush channel, invites/QR): `git log --all -- NEXT-36.md`. The dev→prod copy still carries dev's access requests and allowlist rows (none in real dev).
-- Merged: 43h (D-340; round trips and revisits in trip sheets no longer warn "arrives after leaving"; e2e leaves nothing behind).
-- Merged: 45 (D-350; Android companion: share photos to a trip by number, resumable uploads, upload list, notifications; Adam's real-device steps in docs/android.md).
-- Merged: 35 (D-360; transfers: offer trips (one or bulk) and vehicles to another account, accept/decline/withdraw, 30-day expiry, /transfers page, offers on the first-login welcome; trips 0015 applied in dev; vehicle handover to an account's person now needs an offer). Open from 35: home periods can't be offered; push for offers waits for 37; no nav badge.
-- Merged: 37 (D-370; Web Push on/off per device in the account menu and Me tab, `./dev vapid-keys`; production email-only until Adam adds a VAPID key (go-live.md); Admin invite links with QR at /app/admin; accounts 0008 applied in dev). Transfer-offer push seam: `git log --all -- NEXT-37.md`. Flaky: `TripEditPage.test.tsx` once under load.
-- Merged: 46a-1 (D-380; /app/imports "Import flights from an app": MyFlightRadar24 and Flighty CSV, format detected from the header; medium-confidence formats, check against a real export; export steps in docs/flights/README.md).
-- Delta review done: docs/review/2026-12-13-delta.md (no blockers; fixes in 42b now, 42c after 44b; still to run before 40e: `./dev test` on the deploy commit, golive-smoke, full-history gitleaks).
-- Merged: 42b (D-400; review fixes D-2, M-1, M-2, M-3, M-4 runbook, M-5, M-10; vehicles 0004 applied in dev).
-- Merged: 44b (D-390; companion tokens get a `trips_read` scope: the Android share screen lists trips to pick; existing paired phones keep photos-only until re-paired; accounts 0009, trips 0016 applied in dev).
-- Merged: 42c (D-410; review fixes D-1, M-4 second half (`deactivate_account --revoke-devices`), M-6, M-7, M-8, M-9; upload tokens can no longer read trip rows; core 0004/0005, trips 0017 applied in dev). Delta review: everything fixed but F-4/F-5 (40c-2/40e).
-- Merged: 44c (D-430; phones paired with "Timeline uploads" ticked on /devices can upload a Google Timeline export from the Android app; imports run like browser uploads; accounts 0010, history 0017 applied in dev).
-- Merged: 38 (D-420; public sharing core: per-trip private / unlisted link / public on profile, owner only; snapshot pages at /t/<slug> and /u/<profile> with dates only, towns, consent per person, routes cut 1 km around homes (TRAVEL_PRIVACY_ZONE_RADIUS_M); off in production until `TRAVEL_PUBLIC_SHARING` and go-live; public 0002 applied in dev). For Adam: a leg with only non-consenting people stays off the public page (the preview shows it).
-- Merged: 43i (transfer offers now also push once a VAPID key exists; `policy.can_import_with_token`).
-- Merged: 40 (go-live runbook: "0. Pre-exposure checks" and optional extras A email, B Web Push, C request access, D public sharing, each step marked Adam or Claude).
-- Merged: 39 (D-440; public profiles with bio and picture, an interactive map on shared trips, stop times only if ticked, indexing opt-in, a keyed extra trim at zone edges; accounts 0011, public 0003 applied in dev).
-- Second delta review: docs/review/2026-12-14-delta-2.md (no blockers; public-sharing fixes in 42d, needed before sharing is turned on).
-- In flight: 42d [H] lane 1. Lane 2 idle: everything else is Adam-gated or optional. (companion `trips_read` scope + session endpoint, Android picker).
-- Next: 44c, 38, push for transfer offers (small). D-301: [S]/[M] items run on Sonnet.
-- Adam's to-do page: https://claude.ai/artifact/4N9BpVQnBHexNz9Cojniw5 (read its answers only when he asks).
+- **Merged (17 items, 2026-12-12 to 14):** 44 + 45 + 44b + 44c Android companion (share photos to a trip picked from a list, Timeline export upload, resumable queue; `./dev android build|test`); 34 duplicate check, merge and join; 35 transfers (trips, bulk, vehicles); 36 request access (off in production); 37 Web Push and invite links/QR; 38 + 39 public sharing (snapshot pages, consent, privacy zones, profiles, map; off in production); 43h trip-sheet round-trip warning fix; 46a-1 MyFlightRadar24 + Flighty importers; 40 go-live runbook (pre-exposure checks, email, push, request access, sharing); 43i small follow-ups; 42b, 42c, 42d fixes from two delta security reviews. Quick suite green at every merge (last: 5122 + 520); full suite at the end (see ROADMAP changelog).
+- **Security:** two delta reviews (docs/review/2026-12-13-delta.md, 2026-12-14-delta-2.md) replaced the full review 41: no blockers; every finding fixed except F-4 (40c-2) and F-5 (40e), as scheduled. Before 40e: go-live.md "0. Pre-exposure checks".
+- **Decisions made for Adam:** D-301 (his: model and effort per item; Sonnet for settled work) and D-310 to D-450 (one per item). Worth a look: D-320 (an Admin can't merge two owners' trips), D-360 (a vehicle handover to an account's person now needs an offer), D-390 (already-paired phones keep photos-only until re-paired), D-430 (Timeline uploads opt-in per phone), D-450 (a trip can't be shared while anyone on it has a home without a map pin).
+- **For Adam:** his to-do page https://claude.ai/artifact/4N9BpVQnBHexNz9Cojniw5 (read its answers only when he asks): the backup key, Authentik, the exposure "go", homes at /app/homes, the new tools to try, the Android app on a real phone, the production push key (yes/no), questions on flight apps and Admin merge.
+- **Waiting on Adam:** AGE_RECIPIENT; Authentik provider values (40c-2); exposure "go" + tunnel change (40e); flight spreadsheet; replacement HDD; Android release key; optional Resend/Turnstile accounts. Production after its next deploy: `load_boundaries`, `build_territories`, `rebuild_territories`, `geocode_places`, and the migrations since its last deploy.
+- **Not started (optional, to save usage):** 46a's other flight apps (waits on his answer), 46b Tauri desktop wrapper, 46c regional basemap (needs his storage OK), 46d mypy. Say the word to run them.
+- **Next when resumed:** 40c-2 once Authentik values are in `.env.prod`, then 40c-3, 40e; item 4 after go-live.
 
 ## Autonomous run ended (22:00 Tue 2026-12-08; summary for Adam)
 
