@@ -109,18 +109,18 @@ pub fn run() {
                 .build(),
         )
         .invoke_handler(tauri::generate_handler![
-            commands::setup_info,
-            commands::set_server,
-            commands::cancel_setup,
-            commands::desktop_info,
-            commands::save_file,
-            commands::watch_choose,
-            commands::watch_stop,
-            commands::watch_list,
-            commands::watch_read,
-            commands::watch_handled,
-            commands::notify,
-            commands::set_global_shortcut,
+            crate::commands::setup_info,
+            crate::commands::set_server,
+            crate::commands::cancel_setup,
+            crate::commands::desktop_info,
+            crate::commands::save_file,
+            crate::commands::watch_choose,
+            crate::commands::watch_stop,
+            crate::commands::watch_list,
+            crate::commands::watch_read,
+            crate::commands::watch_handled,
+            crate::commands::notify,
+            crate::commands::set_global_shortcut,
         ])
         .setup(|app| {
             let settings_path = app.path().app_config_dir()?.join("settings.json");

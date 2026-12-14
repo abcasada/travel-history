@@ -21,9 +21,9 @@ bundle_dir=var/desktop/target/release/bundle
 usage() {
   cat <<'HELP'
 ./dev desktop build      the Linux package (.deb) in var/desktop/target/release/bundle/deb/
-./dev desktop test       unit tests of desktop/core (origin, navigation, watched-folder scope)
-                         and rustfmt over desktop/
-./dev desktop check      compile the Tauri app without bundling (quicker than build)
+./dev desktop test       unit tests of desktop/core (origin, navigation, watched-folder scope),
+                         clippy over it and rustfmt over desktop/
+./dev desktop check      clippy over the Tauri app (compiles it without bundling)
 ./dev desktop fmt        format desktop/ with rustfmt
 ./dev desktop cargo <args>  any cargo command in desktop/
 ./dev desktop image      build the image only
@@ -72,9 +72,11 @@ case "$cmd" in
     ls -1 "$bundle_dir"/deb/*.deb 2>/dev/null | sed 's/^/package: /'
     ;;
   test)
-    run -- bash -c 'cargo test --locked -p travel-desktop-core && cargo fmt --all --check'
+    run -- bash -c 'cargo test --locked -p travel-desktop-core \
+      && cargo clippy --locked -p travel-desktop-core --all-targets -- -D warnings \
+      && cargo fmt --all --check'
     ;;
-  check)  run -- cargo check --locked -p travel-desktop "$@" ;;
+  check)  run -- cargo clippy --locked -p travel-desktop "$@" -- -D warnings ;;
   fmt)    run -- cargo fmt --all ;;
   cargo)  run -- cargo "$@" ;;
   image)  ensure_image ;;
