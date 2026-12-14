@@ -476,13 +476,13 @@ P1. **[H] Parallel readiness (Adam, 2026-11-23; D-98).** Runs alone, in the main
       - Status: todo
     - **46b [M] T41:** the Tauri desktop wrapper.
       - Footprint: `desktop` (new top-level dir), fe:platform. Flags: none.
-      - Status: todo
+      - Status: in progress (2026-12-14, lane 2; run at [H]: remote-content IPC surface)
     - **46c [M] T42:** a regional PMTiles basemap. Check its storage against resource-budget.md first; ask Adam if it would exceed the budget.
       - Footprint: fe:map (basemap), compose files (tile serving) (?), docs. Flags: none.
       - Status: todo
     - **46d [M] T45:** backend type checking (mypy + django-stubs).
       - Footprint: every backend app and `config`, `dev` (lint). Flags: none. It overlaps every backend item, so it pairs only with frontend-only or Android items.
-      - Status: todo
+      - Status: in progress (2026-12-14, lane 1)
 
 **Later, only when I ask:**
 - T40 Immich [X, then H].
@@ -690,3 +690,4 @@ Nature: mech = mechanical, mod = moderate, hard. Size is S/M/L/XL with approxima
 - 2026-12-14: item 39 verified and merged (D-440; `./dev test-quick` 5082 + 516 in the main checkout, lint clean; e2e green in the lane; OpenAPI regenerated after the rebase (no diff); go-live.md conflict with 40 resolved into 40's section D). accounts 0011, public 0003 applied in dev. Delta review step 28. Every buildable item before go-live is done. Re-plan of 41 [R] (full review): replaced by a second delta review (4d7cf9c..HEAD, read-only, worktree) on top of 41a and the first delta review, which together covered everything before; dispatched now. 42/43 (fixes from 41) follow from its findings.
 - 2026-12-14: second delta review done (docs/review/2026-12-14-delta-2.md, read-only at 5170e67): no blockers; 3 fix soon (S-1 trim convergence, S-2 pinless homes, S-3 stuck rebuild), 7 minor, all in public sharing (off in production); every earlier fix verified. Added 42d [H], to lane 1.
 - 2026-12-14: item 42d verified and merged (D-450; `./dev test-quick` 5122 + 520 in the main checkout, lint clean; e2e green in the lane). public 0004 applied in dev. End-of-run full suite on main green (5157 + 520, `./dev test`). Autonomous run ended: every unblocked item is done; what remains is Adam-gated (40c-2, 40c-3, 40e, item 4) or optional and not started to save usage (46a rest, 46b, 46c, 46d). Summary at the top of NEXT.md.
+- 2026-12-14: Adam asked for the optional items. Dispatched 46d [M] (lane 1, Sonnet high) beside 46b (lane 2, stepped up to [H]: the wrapper loads remote content and grants it IPC); 46c follows (storage check first). 46a's rest still waits on his answer. Also marked 41/42/43 done (replaced by the delta reviews and 42b–42d).
