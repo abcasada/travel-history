@@ -13,7 +13,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.db import connection
 from django.utils import timezone
 
-from tests.factories import upload_token
+from tests.factories import UserFactory, upload_token
 from tests.helpers import as_owner
 from tests.permissions.test_matrix import _rolled_back, deletes, inserts, sees, uid, updates
 from tests.permissions.test_rls_coverage import UPLOAD_TOKEN_OPEN, _tables
@@ -558,3 +558,34 @@ def test_an_inactive_or_viewer_accounts_import_token_sees_nothing(scenario):
         _import(f.ivan, ivans)
     _as_token(f.ivan, ivans)
     assert UploadSession.objects.count() == ImportBatch.objects.count() == 0
+
+
+# --- policy.can_import_with_token (item 43i) ---------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("role", "scopes", "revoked", "other_owner", "expected"),
+    [
+        (Role.MEMBER, ["photos", "imports"], False, False, True),
+        (Role.ADMIN, ["photos", "imports"], False, False, True),
+        (Role.MEMBER, ["photos", "trips_read"], False, False, False),  # no imports scope
+        (Role.MEMBER, ["photos", "imports"], True, False, False),  # revoked
+        (Role.VIEWER, ["photos", "imports"], False, False, False),  # role can't import
+        (Role.MEMBER, ["photos", "imports"], False, True, False),  # someone else's token
+    ],
+)
+def test_can_import_with_token(role, scopes, revoked, other_owner, expected):
+
+    with as_owner():
+        user = UserFactory(role=role)
+        owner = UserFactory(role=Role.MEMBER) if other_owner else user
+        token, _secret = upload_token(owner, revoked=revoked, scopes=scopes)
+    assert policy.can_import_with_token(user, token) is expected
+
+
+@pytest.mark.parametrize(("role", "expected"), [(Role.MEMBER, True), (Role.VIEWER, False)])
+def test_can_import_with_token_without_a_token_is_the_role(role, expected):
+
+    with as_owner():
+        user = UserFactory(role=role)
+    assert policy.can_import_with_token(user, None) is expected

@@ -770,3 +770,52 @@ def test_sql_errors_are_mapped(scenario):
     assert refused.value.status == 403
     with pytest.raises(DatabaseError):
         transfers._call("SELECT 1/0", [])
+
+
+def test_the_recipients_browser_is_pushed_the_same_offer_without_names(
+    client, scenario, settings, monkeypatch
+):
+    """Item 43i: the push channel carries the offer too (title generic, path /app/transfers)."""
+    from tests.test_webpush import ENDPOINT, Browser, FakePushService
+    from travel.accounts import webpush
+    from travel.accounts.models import PushSubscription
+
+    settings.VAPID_PRIVATE_KEY = webpush.generate_private_key()
+    settings.VAPID_SUBJECT = "https://travel.example.org"
+    settings.NOTIFY_CHANNELS = ["email", "webpush"]
+    fake = FakePushService()
+    monkeypatch.setattr(webpush, "_session", lambda: fake)
+    f = scenario
+    browser = Browser()
+    with as_owner():
+        PushSubscription.objects.create(
+            user=f.bob, endpoint=ENDPOINT, p256dh=browser.p256dh, auth=browser.auth_b64
+        )
+    as_actor(client, f, "alice")
+    body = _offer(client, f.bob.pk, trips=[f.trips["family"].pk, f.trips["private"].pk]).json()
+    assert transfers.notify_recipient(body["batch"], f.bob.pk) is True
+    (sent,) = fake.posts
+    pushed = browser.decrypt(sent["data"])
+    assert pushed["path"] == "/app/transfers"
+    assert pushed["title"] == webpush.APP_TITLE
+    assert "2 trips" in pushed["body"]
+    text = json.dumps(pushed)
+    for secret in (f.trips["family"].title, f.trips["private"].title, "Alice", f.bob.email):
+        assert secret not in text
+    assert len(mail.outbox) == 1  # email still goes out beside it
+
+
+def test_without_a_subscription_the_offer_is_only_emailed(client, scenario, settings, monkeypatch):
+    from tests.test_webpush import FakePushService
+    from travel.accounts import webpush
+
+    settings.VAPID_PRIVATE_KEY = webpush.generate_private_key()
+    settings.NOTIFY_CHANNELS = ["email", "webpush"]
+    fake = FakePushService()
+    monkeypatch.setattr(webpush, "_session", lambda: fake)
+    f = scenario
+    as_actor(client, f, "alice")
+    body = _offer(client, f.bob.pk, trips=[f.trips["family"].pk]).json()
+    assert transfers.notify_recipient(body["batch"], f.bob.pk) is True
+    assert fake.posts == []
+    assert len(mail.outbox) == 1

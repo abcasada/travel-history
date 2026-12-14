@@ -647,6 +647,19 @@ def can_import(user) -> bool:
     return can_create(user)
 
 
+def can_import_with_token(user, token: UploadToken | None) -> bool:
+    """Importing as `user`, with the companion's upload token or without one (item 43i, D-430).
+    A browser or OIDC request has no token: the role decides. A token must be live and owned by
+    `user`, hold the `imports` scope, and its owner must still be allowed to import."""
+    if token is None:
+        return can_import(user)
+    return (
+        can_use_upload_token(user, token)
+        and token.has_scope(token.Scope.IMPORTS)
+        and can_import(user)
+    )
+
+
 def can_commit_trip_sheet(user, batch) -> bool:
     """Preview, commit or discard a trip spreadsheet import (§28.10): only its owner, never the
     Admin (imports are raw history)."""
@@ -735,6 +748,11 @@ def can_use_upload_token(user, token: UploadToken) -> bool:
     """A companion request acting as the token's owner, while the token is live and the owner
     may still add photos anywhere."""
     return can_create(user) and token.user_id == user.pk and token.revoked_at is None
+
+
+def token_has_scope(token: UploadToken, scope: str) -> bool:
+    """The pairing's opt-in scopes (D-390, D-430): what `UploadTokenAuth(scope=…)` asks for."""
+    return token.has_scope(scope)
 
 
 def can_list_trips_with_token(user, token: UploadToken) -> bool:

@@ -98,7 +98,7 @@ def _raise(error: uploads.UploadError):
 def create_upload(request, payload: UploadIn):
     """Start an import upload. The companion's upload token (scope `imports`) may send only
     `google_timeline` and `gpx` (422 otherwise)."""
-    if not policy.can_import(request.user):
+    if not policy.can_import_with_token(request.user, _token(request)):
         raise HttpError(403, "your role cannot import data")
     via = (
         RawFile.UploadedVia.COMPANION

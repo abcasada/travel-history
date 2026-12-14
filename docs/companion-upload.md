@@ -249,3 +249,5 @@ was removed from the trip meanwhile), "the upload device was revoked".
   GPX files from the phone use the same API but have no button yet.
 - The trip list is built (item 44b, D-390, above); the Android app still takes a typed number
   as the fallback ([android.md](android.md)).
+
+The decision for an import upload goes through `policy.can_import_with_token(user, token)`: a live token owned by the account, holding `imports`, whose owner's role may import (no token: the role alone). The auth class asks the same module for the scope (item 43i).

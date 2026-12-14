@@ -267,6 +267,7 @@ budget ~2–2.5 GB RAM (§21, §26).
   run inside that account's RLS context) per name in `CHANNELS`, chosen by `NOTIFY_CHANNELS`;
   `notify_user` and `notify_admins` (each active Admin in their own context, via
   `app.job_user_ids`). A `Message` has a subject, a body and an app path.
+- **Transfer offers (item 43i, D-450):** the offer's recipient gets the push through the same `notify_user` call as the email: subject only ("you've been offered 2 trips"), path `/app/transfers`, no names or titles.
 - **Web Push as built (item 37, D-370):**
   - **Keys:** `VAPID_PRIVATE_KEY`, one P-256 key as base64url; the public key browsers subscribe
     with is derived from it. `./dev vapid-keys` writes one into a checkout's `.env`;

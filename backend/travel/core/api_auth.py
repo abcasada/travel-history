@@ -12,7 +12,7 @@ from ninja.security import HttpBearer, SessionAuth
 
 from travel.accounts import oidc, provisioning, upload_tokens
 from travel.accounts.models import UploadToken, User
-from travel.core import ratelimit
+from travel.core import policy, ratelimit
 from travel.core.ratelimit import Rate
 from travel.core.rls import set_context
 
@@ -130,7 +130,7 @@ class UploadTokenAuth(HttpBearer):
             user, device = upload_tokens.resolve(token_hash)
         except upload_tokens.Refused:
             raise HttpError(401, UPLOAD_TOKEN_REFUSED) from None
-        if self.scope is not None and not device.has_scope(self.scope):
+        if self.scope is not None and not policy.token_has_scope(device, self.scope):
             raise HttpError(403, f"this device's pairing can't do that (no {self.scope} scope)")
         request.user = user
         request.upload_token = device
