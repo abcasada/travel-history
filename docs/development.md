@@ -5,6 +5,37 @@ The main checkout's dev stack is the compose project `travel-history`; its datab
 data (Adam's Timeline import, hand-entered trips), so tests and experiments that might disturb
 it belong in a lane.
 
+## Type checking (backend)
+
+`./dev typecheck [args]` runs mypy with the django-stubs plugin over `backend/travel` and
+`backend/config` in the tools container (nothing on the host); `./dev lint` runs it after ruff, so
+a green lint means a green type check (D-460). Pinned in `backend/requirements-dev.txt`: `mypy`,
+`django-stubs` and `django-stubs-ext` (they must move together), and the `types-*` packages the
+libraries lack (openpyxl, qrcode, defusedxml, Authlib; requests and PyYAML too). The cache lives
+in `backend/.mypy_cache` (git- and docker-ignored), so a second run takes about half a minute.
+Django Ninja ships its own types, so it needs no plugin.
+
+The config is in `backend/pyproject.toml` (`[tool.mypy]`). Its intent is a baseline that finds
+real mistakes without a rewrite, not `--strict`:
+
+- `check_untyped_defs`, `no_implicit_optional`, `warn_unused_ignores` and `warn_redundant_casts`
+  are on; unannotated functions are still checked, and a stale `# type: ignore` is an error.
+- Migrations and `tests/` are not checked. Tests build objects through factory_boy, which mypy
+  types as the factory class rather than the model, so most findings would be noise.
+- Libraries with no types at all (`ijson`, `pywebpush`, `py_vapid`, `http_ece`, `gunicorn`) are
+  `ignore_missing_imports`.
+- Two override blocks list modules that have a known, documented gap. `travel.tracking.payloads`
+  disables `valid-type` (its bounded strings come from a helper). The long list is the ratchet:
+  modules where nullable model fields and `.get()` on a dict keyed by a nullable `*_id` aren't
+  narrowed yet. They keep every check not named there. When you narrow a module, delete it from
+  the list; new code should type-check without being added.
+- Real exceptions are a line `# type: ignore[code]  # why`, never a bare ignore. The usual
+  reasons: a functional `StrEnum(...)` (the schema names need it), a custom attribute on a
+  request, a duck-typed upload session.
+
+New public functions need type hints (CLAUDE.md); mypy checks what is annotated and the bodies of
+everything else.
+
 ## Parallel lanes
 
 Parallel build lanes (D-98, work-order item P1) let two builders work at once, each in its own
