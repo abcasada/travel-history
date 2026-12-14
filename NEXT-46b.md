@@ -1,6 +1,6 @@
 # NEXT-46b (lane 2, item/46b): Tauri desktop wrapper
 
-Status: built and checked; see the end for the suite results.
+Status: done, all checks green (results at the end).
 
 ## What landed (D-470)
 
@@ -40,3 +40,11 @@ Status: built and checked; see the end for the suite results.
   unpinned), a shell auto-updater (Q-22: needs Adam's signing key and an update host).
 - **For Adam (To-do page):** install the .deb on his Linux desktop and try docs/desktop.md's
   first run; answer Q-22.
+
+## Results (2026-12-14, lane 2)
+
+- `./dev test-quick`: 5122 passed (35 deselected) + Vitest 534 passed, EXIT=0.
+- `./dev lint`: EXIT=0. `./dev e2e`: EXIT=0 (PWA check ok: the PWA is unchanged).
+- `./dev desktop test`: 26 passed, clippy and rustfmt clean; `./dev desktop check`: clean;
+  `./dev desktop build`: the .deb; `./dev desktop smoke`: setup ok, server ok.
+
