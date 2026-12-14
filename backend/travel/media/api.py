@@ -97,7 +97,7 @@ def _origin(request: HttpRequest) -> str:
 
 
 def _session(request: HttpRequest, upload_id: uuid.UUID) -> PhotoUpload:
-    uploads_ = PhotoUpload.objects.filter(pk=upload_id, owner=request.user)
+    uploads_ = PhotoUpload.objects.filter(pk=upload_id, owner=request.user)  # type: ignore[misc]
     token = getattr(request, "upload_token", None)
     if token is not None:
         uploads_ = uploads_.filter(upload_token=token)  # its own only (RLS says the same)
@@ -199,7 +199,7 @@ def abort_photo_upload(request, upload_id: uuid.UUID):
 
 def _photo_file(request: HttpRequest, media_id: int, which: Literal["display", "thumb"]):
     media = Media.objects.select_related("trip").filter(pk=media_id, trip__isnull=False).first()
-    if media is None or not policy.can_view_trip(request.user, media.trip):
+    if media is None or media.trip is None or not policy.can_view_trip(request.user, media.trip):
         raise HttpError(404, "photo not found")
     path = store.resolve(media.display_path if which == "display" else media.thumb_path)
     if media.source != Media.Source.LOCAL or path is None:

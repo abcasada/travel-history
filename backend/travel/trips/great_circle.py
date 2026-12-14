@@ -49,7 +49,7 @@ def geodesic(a: tuple[float, float], b: tuple[float, float]) -> tuple[list[list[
         cursor.execute(_SEGMENTIZE, [POINTS - 1, a[0], a[1], b[0], b[1]])
         wkt, distance = cursor.fetchone()
     line = GEOSGeometry(wkt)
-    return [list(c) for c in line.coords], float(distance or 0.0)
+    return [list(c) for c in line.coords]  # type: ignore[attr-defined]  # LineString, float(distance or 0.0)
 
 
 def unwrap(coords: list[list[float]]) -> list[list[float]]:

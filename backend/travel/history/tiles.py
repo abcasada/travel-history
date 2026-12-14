@@ -25,6 +25,7 @@ from __future__ import annotations
 import datetime as dt
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Any
 from zoneinfo import ZoneInfo
 
 import psycopg.errors
@@ -162,7 +163,8 @@ def _filters(
     sources: Sequence[str] | None,
 ) -> tuple[str, dict]:
     """Time and source conditions on location points. Fixed SQL fragments, bound values."""
-    sql, params = "", {}
+    sql = ""
+    params: dict[str, Any] = {}
     if start is not None:
         sql += f" AND {alias}.ts >= %(start)s"
         params["start"] = start
@@ -348,7 +350,7 @@ def _count_parts(
 
     selects = []
     shift = 2 * (KEY_ZOOM - level)
-    periods = [(GRAIN_DAY, lo, hi) for lo, hi in parts.days]
+    periods: list[tuple[int, Any, Any]] = [(GRAIN_DAY, lo, hi) for lo, hi in parts.days]
     if parts.years is not None:
         periods.insert(0, (GRAIN_YEAR, *parts.years))
     for grain, lo, hi in periods:
@@ -578,7 +580,7 @@ def coverage(first: dt.date, last: dt.date, zone: ZoneInfo) -> Coverage:
         raise ValueError("'to' is before 'from'")
     if (last - first).days + 1 > MAX_COVERAGE_DAYS:
         raise ValueError(f"at most {MAX_COVERAGE_DAYS} days per request")
-    params = {
+    params: dict[str, Any] = {
         "tz": zone.key,
         "start": local_midnight(first, zone),
         "end": local_midnight(last + dt.timedelta(days=1), zone),
@@ -592,9 +594,10 @@ def coverage(first: dt.date, last: dt.date, zone: ZoneInfo) -> Coverage:
         """,
         {},
     )
-    days = [first + dt.timedelta(days=i) for i in range((last - first).days + 2)]
+    boundary_days = [first + dt.timedelta(days=i) for i in range((last - first).days + 2)]
     if USE_ROLLUP and all(
-        local_midnight(d, zone).utcoffset().total_seconds() % 3600 == 0 for d in days
+        (local_midnight(d, zone).utcoffset() or dt.timedelta()).total_seconds() % 3600 == 0
+        for d in boundary_days
     ):
         # Every local day is whole UTC hours: sum the roll-up's hourly counts (migration 0013).
         params["first_utc"] = params["start"].astimezone(dt.UTC).date()

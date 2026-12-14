@@ -27,7 +27,7 @@ caller keeps the GPS version and retries later. Nothing here talks to a hosted p
 from __future__ import annotations
 
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 
 from .providers import NoMatch
@@ -50,7 +50,7 @@ Point = tuple[float, float, int, float | None]  # lon, lat, unix seconds, accura
 TraceFn = Callable[..., list[tuple[list[list[float]], int, int]]]
 
 
-def metres(a: tuple[float, float] | list[float], b: tuple[float, float] | list[float]) -> float:
+def metres(a: Sequence[float], b: Sequence[float]) -> float:
     """Haversine distance between two (lon, lat) positions."""
     lon1, lat1, lon2, lat2 = map(math.radians, (a[0], a[1], b[0], b[1]))
     h = (
@@ -174,6 +174,7 @@ class _Builder:
         if not (extends and self._open.before >= index):
             self._close(index)
             self._open = Gap(after=index - 1, before=index + 1, reason=reason)
+        assert self._open is not None
         self._open.before = index + 1
         self._add(p)
 

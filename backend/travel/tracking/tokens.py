@@ -48,7 +48,7 @@ def generate() -> NewToken:
 
 
 def is_well_formed(candidate: str | None) -> bool:
-    return bool(candidate) and TOKEN_PATTERN.fullmatch(candidate) is not None
+    return candidate is not None and TOKEN_PATTERN.fullmatch(candidate) is not None
 
 
 @sensitive_variables()

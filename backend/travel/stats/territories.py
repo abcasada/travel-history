@@ -28,8 +28,9 @@ import datetime as dt
 import hashlib
 import json
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
+from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.conf import settings
@@ -66,7 +67,7 @@ Hit = tuple[str, str]  # (level, code)
 class TripInputs:
     """Everything one trip's territories depend on, as plain values."""
 
-    trip: dict
+    trip: Mapping[str, Any]
     legs: list[dict] = field(default_factory=list)
     stops: list[dict] = field(default_factory=list)
     people: set[int] = field(default_factory=set)  # trip-level participants

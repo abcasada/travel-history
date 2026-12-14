@@ -25,7 +25,9 @@ from __future__ import annotations
 
 import logging
 from collections import defaultdict
+from collections.abc import Mapping
 from dataclasses import dataclass, field
+from typing import Any
 
 from django.conf import settings
 from django.contrib.auth import SESSION_KEY
@@ -376,7 +378,7 @@ class DeactivateReport:
     sessions: int = 0
     live_tokens: int = 0
     # The companion's live upload tokens: id, name, prefix (never the hash).
-    upload_tokens: list[dict] = field(default_factory=list)
+    upload_tokens: list[Mapping[str, Any]] = field(default_factory=list)
     push_subscriptions: int = 0
     devices_revoked: bool = False
     already: bool = False

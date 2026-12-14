@@ -10,6 +10,7 @@ import itertools
 import math
 import random
 import time
+from collections.abc import Sequence
 
 import requests
 from django.conf import settings
@@ -24,7 +25,7 @@ HEADERS = {"User-Agent": "travel-history/valhalla-smoke"}
 EARTH_RADIUS_M = 6_371_000.0
 
 
-def _metres(a: tuple[float, float], b: tuple[float, float]) -> float:
+def _metres(a: Sequence[float], b: Sequence[float]) -> float:
     lat = math.radians((a[1] + b[1]) / 2)
     dx = math.radians(b[0] - a[0]) * math.cos(lat)
     dy = math.radians(b[1] - a[1])

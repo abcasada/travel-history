@@ -134,7 +134,7 @@ class DetectOut(Schema):
 class HomePeriodListParams(Schema):
     person: int | None = None
     status: list[StatusValue] = Field(
-        default_factory=lambda: ["suggested", "confirmed"],
+        default_factory=lambda: ["suggested", "confirmed"],  # type: ignore[arg-type,return-value]
         description="repeat for any of; default suggested and confirmed",
     )
     kind: KindValue | None = None

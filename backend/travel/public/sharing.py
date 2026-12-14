@@ -141,7 +141,7 @@ def set_sharing(
         trip.public_show_times = show_times
     if turning_on:
         trip.visibility = Visibility.PUBLIC
-        trip.public_mode = mode
+        trip.public_mode = mode or ""
     elif mode == "off" and trip.visibility == Visibility.PUBLIC:
         trip.visibility = VISIBILITY_WHEN_OFF
         trip.public_mode = ""

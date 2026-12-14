@@ -16,6 +16,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 from dataclasses import dataclass
+from collections.abc import Callable
 from typing import Any
 
 from django.db import DatabaseError, connection, transaction
@@ -79,7 +80,7 @@ def recipients(user) -> list[dict]:
         ids = [row[0] for row in cursor.fetchall()]
     rows = UserDirectory.objects.filter(pk__in=ids).values("id", "display_name", "person_id")
     return sorted(
-        ({**r, "has_person": r.pop("person_id") is not None} for r in rows),
+        ({**r, "has_person": r["person_id"] is not None} for r in rows),
         key=lambda r: (r["display_name"].casefold(), r["id"]),
     )
 
@@ -186,7 +187,7 @@ def accept(user, ids: list[int]) -> dict:
 
 def _answer(user, ids: list[int], status: str) -> list[TransferOffer]:
     offers = _offers(user, ids)
-    allowed = {
+    allowed: dict[str, Callable[[Any, Any], bool]] = {
         TransferOffer.Status.DECLINED: policy.can_decline_transfer_offer,
         TransferOffer.Status.WITHDRAWN: policy.can_withdraw_transfer_offer,
     }[status]

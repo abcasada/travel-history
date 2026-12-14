@@ -103,7 +103,7 @@ def user_for_claims(claims: dict) -> User:
     else:
         if not user.is_active:
             raise AccessDenied("this account is deactivated")
-        changed = []
+        changed: list[str] = []
         if (
             email
             and user.email != email

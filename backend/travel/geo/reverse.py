@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from typing import Any
 
 from django.db import connection
 
@@ -82,7 +83,7 @@ def nearest_place(lon: float, lat: float, radius_m: float = PLACE_RADIUS_M) -> N
     next door, but a village beats a city twice the radius off (D-112)."""
     boxes = _envelopes(lon, lat, radius_m)
     in_boxes = " OR ".join(["p.point && ST_MakeEnvelope(%s, %s, %s, %s, 4326)"] * len(boxes))
-    params: list[object] = [lon, lat]
+    params: list[Any] = [lon, lat]
     for box in boxes:
         params.extend(box)
     params.extend([list(NOT_TOWNS), radius_m])

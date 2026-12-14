@@ -43,6 +43,7 @@ import bisect
 import datetime as dt
 import math
 from collections import Counter
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -396,7 +397,7 @@ class Site:
 
 
 def snap_sites(
-    nights: list[NightLocation], hints: list[tuple[float, float]] = ()
+    nights: list[NightLocation], hints: Sequence[tuple[float, float]] = ()
 ) -> tuple[list[Site], list[int]]:
     """Step 3: a site id per night location (in order), and the sites."""
     sites: list[Site] = []
@@ -538,7 +539,7 @@ def from_nights(
     located: list[NightLocation],
     first: dt.date,
     last: dt.date,
-    hints: list[tuple[float, float]] = (),
+    hints: Sequence[tuple[float, float]] = (),
     summary: dict | None = None,
 ) -> tuple[list[Suggestion], dict]:
     """Steps 3-5 on night locations (separate from the database for tests)."""

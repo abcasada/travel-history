@@ -136,9 +136,10 @@ def _session() -> requests.Session:
 
 
 def _latest_commit(session: requests.Session, source: Source) -> tuple[str, dt.date | None]:
+    query: dict[str, str | int] = {"path": source.path, "per_page": 1}
     response = session.get(
         f"https://api.github.com/repos/{source.repo}/commits",
-        params={"path": source.path, "per_page": 1},
+        params=query,
         timeout=TIMEOUT,
     )
     response.raise_for_status()

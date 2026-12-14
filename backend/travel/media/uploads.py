@@ -102,7 +102,15 @@ def receive_chunk(
     path = part_path(session)
     if session.status == PhotoUpload.Status.OPEN and not path.is_file():
         raise UploadError(410, "this upload is gone; add the photo again")
-    return history_uploads.receive_chunk(session, index, stream, length, sha256, path=path)
+    # PhotoUpload is duck-typed as the import upload session (same fields), hence the ignores.
+    return history_uploads.receive_chunk(  # type: ignore[return-value]
+        session,  # type: ignore[arg-type]
+        index,
+        stream,
+        length,
+        sha256,
+        path=path,
+    )
 
 
 def complete(session: PhotoUpload) -> PhotoUpload:

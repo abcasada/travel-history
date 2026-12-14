@@ -173,10 +173,10 @@ def territory_stats(request, params: Query[TerritoryFilterIn]):
     for row in rows:
         codes_by_level[row["level"]].append(row["code"])
     for level, codes in codes_by_level.items():
-        for territory in Territory.objects.filter(level=level, code__in=codes).only(
+        for found in Territory.objects.filter(level=level, code__in=codes).only(
             "level", "code", "name", "country_code", "region_code"
         ):
-            names[(territory.level, territory.code)] = territory
+            names[(found.level, found.code)] = found
     lists: dict[str, list[dict]] = {"country": [], "region": [], "county": []}
     for row in rows:
         key = (row["level"], row["code"])

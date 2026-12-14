@@ -123,7 +123,7 @@ def process_row(raw: dict[str, Any], row_number: int, *, dayfirst: bool = False)
     destination = n.airport_code(get("to"))
     if not origin and not destination and (route := n.split_route(get("route"))):
         origin, destination = route
-    resolved = {}
+    resolved: dict[str, Any] = {}
     for key, code in (("from", origin), ("to", destination)):
         result = resolve_airport(code, when) if code else None
         if result is None:

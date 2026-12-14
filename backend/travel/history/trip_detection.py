@@ -442,7 +442,7 @@ def fetch_chunk(
             [owner_id, start, end],
         )
         for row in cursor.fetchall():
-            seg = Seg(*row[:8], row[8] or "", row[9], row[10] or "")
+            seg = Seg(*row[:8], row[8] or "", row[9], row[10] or "")  # type: ignore[call-arg]  # *row
             segs[seg.id] = seg
             if lo <= seg.start < hi:
                 samples.append(Sample(seg.start, seg.lon, seg.lat, seg.id))
@@ -529,6 +529,7 @@ class Scanner:
         self.excursion.last_away = s.t
 
     def _close(self, end: float, kind: str) -> None:
+        assert self.excursion is not None
         self.excursion.end = max(end, self.excursion.start)
         self.excursion.end_kind = kind
 

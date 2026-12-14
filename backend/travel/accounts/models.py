@@ -12,7 +12,7 @@ class Role(models.TextChoices):
     VIEWER = "viewer", "Viewer"
 
 
-class UserManager(BaseUserManager):
+class UserManager(BaseUserManager["User"]):
     def create_user(self, email: str, display_name: str = "", **extra) -> "User":
         user = self.model(email=self.normalize_email(email), display_name=display_name, **extra)
         user.set_unusable_password()  # logins are OIDC only
@@ -32,7 +32,7 @@ class User(AbstractBaseUser):
     person = models.OneToOneField(
         "accounts.Person", null=True, blank=True, on_delete=models.DB_SET_NULL, related_name="user"
     )
-    is_active = models.BooleanField(default=True)
+    is_active = models.BooleanField(default=True)  # type: ignore[misc]  # shadows the base class's plain attribute
     privacy_notice_ack_at = models.DateTimeField(null=True, blank=True)
     onboarding_done_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

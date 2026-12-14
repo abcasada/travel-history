@@ -129,8 +129,8 @@ def final_ids(vehicle_ids) -> dict[int, int]:
     result = {}
     for pk in ids:
         seen, current = {pk}, pk
-        while parents.get(current) is not None and parents[current] not in seen:
-            current = parents[current]
+        while (parent := parents.get(current)) is not None and parent not in seen:
+            current = parent
             seen.add(current)
         result[pk] = current
     return result

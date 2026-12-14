@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import logging
 import time
+from typing import Any
 
 from django.conf import settings
 from django.contrib.gis.geos import Point
@@ -236,7 +237,7 @@ def run(attempt_id: int, owner_id: int, trace=None) -> dict:
             points = load_points(owner_id, leg.start_utc, leg.end_utc)
     if reason:
         return _finish(attempt_id, owner_id, failed, reason)
-    stats = {"points": len(points)}
+    stats: dict[str, Any] = {"points": len(points)}
     if len(matching.thin(points)) < 2:
         return _finish(attempt_id, owner_id, failed, MapMatch.Reason.NO_POINTS, stats=stats)
     inside = _inside()

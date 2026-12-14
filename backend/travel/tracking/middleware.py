@@ -40,8 +40,10 @@ def take_token(request: HttpRequest) -> None:
     header = request.META.pop("HTTP_AUTHORIZATION", None)
     query_token = _pop_query_token(request)
     candidate = tokens.from_authorization(header) if header is not None else query_token
-    request.ingest_token_hash = (
-        tokens.hash_token(candidate) if tokens.is_well_formed(candidate) else None
+    request.ingest_token_hash = (  # type: ignore[attr-defined]  # read back with getattr
+        tokens.hash_token(candidate)
+        if candidate is not None and tokens.is_well_formed(candidate)
+        else None
     )
 
 

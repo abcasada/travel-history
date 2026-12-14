@@ -155,7 +155,7 @@ def write_suggestions(
             summary.created += 1
             continue
         kept.add(match.pk)
-        current = {
+        current: dict[str, Any] = {
             "point": match.point,
             "valid_from": match.valid_from,
             "valid_to": match.valid_to,

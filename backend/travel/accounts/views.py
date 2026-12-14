@@ -115,7 +115,7 @@ def callback_view(request: HttpRequest) -> HttpResponse:
     now = int(time.time())
     auth_time = claims.get("auth_time")
     fresh = isinstance(auth_time, int | float) and not isinstance(auth_time, bool)
-    request.session["auth_at"] = min(int(auth_time), now) if fresh else now
+    request.session["auth_at"] = min(int(auth_time), now) if fresh else now  # type: ignore[arg-type]
     request.session["id_token"] = token.get("id_token", "")
     sessions.mark_checked(request)
     return redirect(next_url)

@@ -13,6 +13,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import logging
+from typing import Any
 from dataclasses import dataclass
 
 from django.conf import settings
@@ -47,7 +48,7 @@ ENDPOINT_KINDS = {
         {DeviceToken.Kind.OVERLAND, DeviceToken.Kind.COLOTA, DeviceToken.Kind.GENERIC}
     ),
 }
-SOURCE_BY_KIND = {
+SOURCE_BY_KIND: dict[str, PointSource] = {
     DeviceToken.Kind.OWNTRACKS: PointSource.OWNTRACKS,
     DeviceToken.Kind.OVERLAND: PointSource.OVERLAND,
     DeviceToken.Kind.GPSLOGGER: PointSource.GPSLOGGER,
@@ -166,7 +167,7 @@ def _insert(token: DeviceToken, batch: list[Fix], flags: list[list[str]]) -> int
         [f.battery_pct for f in batch],
         [json.dumps({"flags": reasons}) if reasons else None for reasons in flags],
     ]
-    params = [token.user_id, SOURCE_BY_KIND[token.kind], token.pk, *columns]
+    params: list[Any] = [token.user_id, SOURCE_BY_KIND[token.kind], token.pk, *columns]
     try:
         with transaction.atomic(), connection.cursor() as cursor:
             cursor.execute(INSERT_SQL, params)
