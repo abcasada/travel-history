@@ -340,3 +340,40 @@ is sampled every second from the container's `memory.stat`.
   `.deb` is 3.0 MiB (an 8.5 MB binary).
 - **Headroom:** two jobs peak at about 1.3 GiB, well under the 3 GiB cap; `DESKTOP_JOBS=4` should
   fit too but competes with a lane's tests for the four cores.
+
+### 21.13 Measured: the self-hosted regional basemap (2026-12-14, work-order item 46c)
+
+`./dev basemap fetch …` in lane 1 on the Xeon W3565 (go-pmtiles 1.31.2, no AVX needed), against
+Protomaps build 20261213/14 (planet 140.4 GB, tiles to zoom 15, Protomaps basemap schema 4.15.2).
+Sizes are what `pmtiles extract --dry-run` reports (it reads only the archive's directories), and
+the two real fetches matched their dry runs (265 MB and 45 MB).
+
+| Extract | to z6 | to z7 | to z8 | to z10 | to z12 | to z13 | to z14 | to z15 |
+|---|---|---|---|---|---|---|---|---|
+| World | 45 MB | 191 MB | 566 MB | | | | | |
+| Lower 48 states (`-125,24.4,-66.9,49.4`) | | | | 387 MB | 1.9 GB | 4.3 GB | 8.9 GB | 19 GB |
+| North America (`-170,5,-50,84`) | | | | | 4.3 GB | 9.0 GB | 18 GB | 36 GB |
+| Kansas (`-102.05,36.99,-94.59,40`) | | | | 8.3 MB | 33 MB | 66 MB | 130 MB | 265 MB |
+| A 40 km box round Wichita | | | | | | | | 14 MB |
+
+- **Budget check:** Kansas to zoom 15 plus the world to zoom 6 is **310 MB**, well inside the
+  28 GB free on the SSD, so those two are fetched without asking. The lower 48 to zoom 13 (4.3 GB)
+  fits but is 15 % of the free space on a host whose database budget (60 GB, §21) already doesn't;
+  to zoom 14 (8.9 GB), to zoom 15 (19 GB) and anything North American (9 to 36 GB) wait for
+  Adam's yes and, for the large ones, the Ryzen host. The fetch command's default limit is 1000
+  MB, so those need `--allow-large`, and a free-space check (extract plus 2 GB) can't be
+  overridden.
+- **Time:** the Kansas fetch took 13 s of extraction at 20 MB/s (the whole command 51 s with the
+  container starts and the 14 MB of fonts and sprites); the world to zoom 6, 39 s in all. The
+  planet's range reads cost the same per byte, so the lower 48 to zoom 14 is about 8 minutes.
+- **Memory:** the pmtiles container peaked at 377 MiB reading the lower 48's zoom 14 directories
+  (3.7 M entries); the command caps it at 3 GB (`BASEMAP_PMTILES_MEM`).
+- **Serving** (the view alone, warm page cache, bytes straight from the file): 1.1 ms for a 16
+  KiB range, 1.6 ms for 64 KiB, 5.4 ms for 1 MiB. Each request also pays the app's session
+  lookup like every other endpoint. A map view of Kansas at zoom 7 and then 11 made 47 range
+  requests and no third-party request (`./dev e2e --basemap`).
+- **Disk:** fonts (four Noto Sans stacks) and sprites (light and dark): 14 MB, from a 6.4 MB
+  download.
+- **Frontend:** the style generator and PMTiles reader are a separate chunk loaded only when
+  the self-hosted basemap is on; the default setup's bundle is unchanged apart from the small
+  decision logic.

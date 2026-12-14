@@ -13,6 +13,9 @@ sources*, `/app/about`; the loaded reference datasets come from `dataset_version
 |---|---|---|
 | OpenStreetMap data (basemap, routing, geocoding derivatives) | ODbL 1.0 | "© OpenStreetMap contributors" on every map |
 | OpenFreeMap / OpenMapTiles | OpenFreeMap terms; OpenMapTiles schema | "OpenFreeMap © OpenMapTiles Data from OpenStreetMap" |
+| Protomaps basemap builds (self-hosted extract, item 46c) | ODbL 1.0 (OpenStreetMap data); Protomaps' tooling BSD-3-Clause | "© OpenStreetMap contributors" and "Protomaps" (carried in the archive's metadata, shown by the map's attribution control) |
+| `@protomaps/basemaps`, `pmtiles` (npm), go-pmtiles (container), basemaps-assets sprites | BSD-3-Clause | notice in THIRD_PARTY_NOTICES; the assets' licence files are kept beside the downloaded files |
+| Noto Sans (glyph ranges served by the self-hosted basemap) | SIL OFL 1.1 | notice in THIRD_PARTY_NOTICES; `LICENSE-fonts-OFL.txt` beside the downloaded glyphs |
 | Valhalla | MIT | notice in THIRD_PARTY_NOTICES |
 | OpenRouteService results | CC-BY-SA 4.0 | "© openrouteservice by HeiGIT, data © OpenStreetMap" where ORS-derived routes are shown |
 | FOSSGIS OSRM | service terms | attribution + "fix the map" link when used |

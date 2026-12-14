@@ -101,6 +101,14 @@ because `-d` compares with the branch's upstream, which still holds the pre-reba
 refuses an unmerged branch or uncommitted changes unless `--force` is given, which keeps the
 branch.
 
+**The self-hosted basemap in a lane (item 46c, [basemap.md](basemap.md)):** a lane has its own
+`var/bulk`, so `./dev basemap fetch kansas` and `./dev basemap fetch world` (310 MB, a minute)
+put the archives there; add `TRAVEL_BASEMAP=on` to the lane's `.env`, `./dev up`, then
+`./dev e2e --basemap`: it signs in, zooms into Kansas and expects ranged answers from `/basemap/`,
+glyphs and sprites from the same origin and no request to a third party, then drags out of the
+extract and expects the hosted style. Remove the line afterwards for the ordinary `./dev e2e`
+(which waits for the hosted style).
+
 **The hourly re-check in a lane:** development turns it off (`OIDC_SESSION_RECHECK_SECONDS=0`).
 To see the SPA's automatic sign-in redirect (D-120), add `OIDC_SESSION_RECHECK_SECONDS=15` to
 the lane's `.env` (never the main one), `./dev up`, then `./dev e2e --recheck`: it signs in at

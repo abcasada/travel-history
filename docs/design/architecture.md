@@ -31,7 +31,7 @@ flowchart LR
   AK["Authentik (separate project, later)"]
   ORS["OpenRouteService (hosted)"]
   OSRM["FOSSGIS OSRM (emergency)"]
-  OFM["OpenFreeMap tiles"]
+  OFM["OpenFreeMap tiles (default and fallback; the app can serve its own regional PMTiles instead, D-480)"]
   HDD[("HDD /storage/hdd1/travel-history<br/>raw/ · media/ · backup-outbox/")]
   NAS["Home NAS<br/>pulls backups, keeps snapshots"]
 

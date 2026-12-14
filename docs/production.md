@@ -58,6 +58,7 @@ All through `./dev prod` (`scripts/prod.sh`); `./dev prod help` lists them.
 | `./dev prod smoke` | The local smoke test (below). |
 | `./dev prod down` | Stops the stack. The database volume stays. |
 | `./dev prod tracker start\|stop\|logs\|ps\|smoke` | The internet-facing tracker endpoint (`ingest`, docs/tracking/exposure.md). `./dev tracker …` does the same. |
+| `./dev prod basemap fetch\|status\|assets\|remove` | The self-hosted basemap's files in production's bulk directory (see [Self-hosted basemap](#self-hosted-basemap-item-46c-d-480)). |
 
 None of the development commands (`./dev up`, `test`, `manage`, `psql`, `e2e`, `restore-test` …)
 can reach the production database: they use the other compose project, whose containers aren't
@@ -314,6 +315,27 @@ log row.
 
 A production server refuses to start unless `VALHALLA_URL` is the compose service
 (`http://valhalla:8002`) or a private address (map matching sends it raw points; D-410).
+
+## Self-hosted basemap (item 46c, D-480)
+
+Off until Adam enables it; production draws OpenFreeMap until then. Steps, once a deploy has
+put this feature in the image (the guide with sizes and the region choice is
+[basemap.md](basemap.md)):
+
+1. `./dev prod basemap fetch kansas` (265 MB) and `./dev prod basemap fetch world` (45 MB), or a
+   larger region once Adam has said yes to its size (`--allow-large`; the command refuses above
+   1000 MB and when the disk can't hold the extract). Files go to
+   `<TRAVEL_PROD_DIR>/bulk/reference/basemap/`, the fonts and sprites too; check with
+   `./dev prod basemap status`.
+2. In `.env.prod` set `TRAVEL_BASEMAP=on` (and, if wanted, `TRAVEL_BASEMAP_FALLBACK=none`), then
+   `./dev prod up`. Reload the app once.
+3. `./dev prod smoke` is unchanged. The content security policy doesn't change: the tiles,
+   glyphs and sprites come from the app's own origin at `/basemap/`, members only.
+4. Public trip pages keep OpenFreeMap unless `TRAVEL_BASEMAP_PUBLIC=on` too (go-live.md "Public
+   sharing" decides when): that serves the same files to anyone at `/pm/basemap/`, rate-limited
+   (`PUBLIC_BASEMAP_RATE_PER_IP`).
+5. Off again: `TRAVEL_BASEMAP=off`, `./dev prod up`. The files stay; `./dev prod basemap remove
+   all` deletes them.
 
 ## Memory
 

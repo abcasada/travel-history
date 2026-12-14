@@ -830,7 +830,11 @@ sweep and the other second-delta-review fixes in item 42d (D-450).
   may load only the map bundle from this origin (`script-src 'self'`, no inline script, no
   eval; the bundle's hashed names from the SPA build's Vite manifest,
   `travel/public/assets.py`), its styles from this origin, and tiles, styles and glyphs from
-  the basemap's host (`BASEMAP_ORIGIN`, OpenFreeMap: no new third party). The server-drawn
+  the basemap's host (`BASEMAP_ORIGIN`, OpenFreeMap: no new third party). With the self-hosted
+  basemap (D-480) the same page may load tiles, glyphs and sprites from `/pm/basemap/…` on this
+  origin: no login, no cookie, rate-limited per address, only while public pages are on and
+  `TRAVEL_BASEMAP_PUBLIC` is set (default off), an allowlist of archive and asset paths with
+  nothing user-owned behind it (`/basemap/…` for members stays behind the login wall). The server-drawn
   SVG stays until the map has drawn, so nothing depends on the script. Pages read and set no
   cookie (`PublicPagesMiddleware` strips them before the session middleware). Unlisted pages
   are at `/t/<22-character random slug>`; listed trips also appear on the owner's profile

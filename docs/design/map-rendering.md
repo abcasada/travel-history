@@ -5,8 +5,39 @@ like "PLAN.md §N" still resolve; the section map in PLAN.md says which file hol
 
 ## 14. Map rendering
 
-- Basemap: hosted OpenFreeMap style (no key). The style URL is configuration, so a self-hosted
-  regional PMTiles basemap can replace it later without code changes.
+- Basemap: hosted OpenFreeMap style (no key) by default (`config.basemapStyle`, overridable at
+  build time). **Self-hosted regional PMTiles (item 46c, D-480, [basemap.md](../basemap.md)):**
+  off until `TRAVEL_BASEMAP=on` and archives are fetched.
+  - *Data:* `./dev basemap fetch <region|bbox>` cuts an extract out of a dated Protomaps planet
+    build (pinned `pmtiles` CLI, HTTP range reads, so nothing planet-sized lands on disk) into
+    `<bulk>/reference/basemap/region.pmtiles`; an optional world low-zoom archive (z0 to 6)
+    `world.pmtiles`; Noto Sans glyphs and the light/dark sprite sheets from Protomaps'
+    `basemaps-assets` (pinned commit and SHA-256) under `assets/`. A size guard refuses an
+    extract over 1000 MB unless `--allow-large` and any extract the disk can't hold. Sizes:
+    [resource-budget.md §21.12](resource-budget.md).
+  - *Serving:* `/basemap/<path>` (travel/geo/basemap_views.py), same origin, so no new CSP host:
+    a fixed allowlist (`region.pmtiles`, `world.pmtiles`, glyph ranges of four fonts, sprite
+    files; no directory walk), `Accept-Ranges`, single byte ranges (206/416, `If-Range`, strong
+    ETag), `Cache-Control: private`. **Behind the login wall**: the app serves no reference data
+    to anonymous visitors today, so neither does this. Public trip pages get `/pm/basemap/<path>`
+    (no cookies, rate-limited, only with `TRAVEL_BASEMAP_PUBLIC` and public pages on); without
+    it they keep OpenFreeMap. An app route, not an nginx container: in production the tunnel
+    reaches only `web`, so a second server would need its own route (shared infrastructure).
+  - *Choosing:* `GET /me` carries a `basemap` block (archives' zooms and bounds read from their
+    PMTiles headers, the fallback setting) only when the setting is on and an archive and the
+    assets are installed, so a half-finished install changes nothing and the map knows its style
+    before the first draw (no extra request).
+  - *Style:* `frontend/src/map/selfHostedStyle.ts` (a lazy chunk): Protomaps' "light" flavor
+    from `@protomaps/basemaps` over `pmtiles://<origin>/basemap/…` sources, glyphs and sprite on
+    the same origin. With both archives the world one draws below zoom 7 and the region from 7
+    (each layer's min/max zoom), so nothing draws twice. The fonts' names match the stacks our
+    own label layers use ("Noto Sans Regular").
+  - *Outside the extract:* past the world archive's zoom, a view whose centre is outside the
+    region's bounds switches to the hosted style (and back), evaluated on `moveend`
+    (`map/basemap.ts`; custom layers survive: react-map-gl re-adds its sources and layers, the
+    route editor re-adds on `style.load`). `TRAVEL_BASEMAP_FALLBACK=none` never asks a third
+    party; the map is then empty there beyond the world layer. A public trip page picks once
+    from the trip's bounding box: self-hosted if it lies wholly inside the extract.
 - **Raw points as vector tiles**, never GeoJSON: `GET /api/v1/history/tiles/{z}/{x}/{y}.mvt?from=&to=&source=`
   generated in PostGIS with `ST_AsMVTGeom`/`ST_AsMVT` inside the request's RLS transaction, so a
   user can only ever tile their own points. At low zooms points are aggregated to a grid

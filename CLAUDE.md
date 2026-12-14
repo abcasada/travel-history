@@ -81,6 +81,7 @@ All commands run in containers through `./dev` (see `./dev help`):
 - `./dev restore-test` — backup → restore into a scratch DB → verify
 - `./dev desktop build|test` — the Tauri desktop wrapper in a pinned Rust container: Linux `.deb`
   in `var/desktop/target/release/bundle/deb/`, unit tests (docs/desktop.md)
+- `./dev basemap fetch <region|W,S,E,N> [--maxzoom N] [--allow-large]` — self-hosted regional PMTiles basemap into `var/bulk/reference/basemap` (size-guarded; also `status`, `assets`, `remove`; `./dev prod basemap …`; off until `TRAVEL_BASEMAP=on`; docs/basemap.md); `./dev e2e --basemap` checks it in a browser
 - `./dev golive-smoke local [--keep] | local-check | local-down | https://<host>` — go-live smoke: local mode runs the production image with scope `all` on loopback against a throwaway DB (docs/go-live.md)
 - `./dev prod deploy|status|logs|manage|psql|smoke|…` — the separate production stack (`compose.prod.yaml`, files in `~/apps/travel-history-prod/`; deploys only from a clean, pushed main; docs/production.md)
 - Dev URLs (LAN/VPN only): app with hot reload `http://<lan-host>:5173/app/`, Django `:8780`, mock OIDC `:8781`, Mailpit `:8782`

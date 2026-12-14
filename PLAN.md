@@ -67,7 +67,7 @@ means §6.3 in the file below.
 | 28 | Trip spreadsheet import (design; template in docs/trips/) | [docs/design/trip-sheet.md](docs/design/trip-sheet.md) |
 
 Frontend conventions: [docs/design/frontend-patterns.md](docs/design/frontend-patterns.md) (pages, data, forms, errors, map layers, tests). Other guides: [the production stack](docs/production.md), [backups to the NAS](docs/backup-nas.md), [restore](docs/restore.md),
-[Timeline export](docs/timeline-export.md); research notes in `docs/research/` (read only when needed).
+[Timeline export](docs/timeline-export.md), [self-hosted basemap](docs/basemap.md); research notes in `docs/research/` (read only when needed).
 
 ## Decisions (one line each; full text and reasoning in [docs/decisions.md](docs/decisions.md))
 
@@ -225,6 +225,7 @@ Frontend conventions: [docs/design/frontend-patterns.md](docs/design/frontend-pa
 - D-450 Public sharing fixes (item 42d, second delta review): privacy zones moved off each home by a keyed amount (≤ radius/3, keyed by the home's cell) and widened to match; trims keyed by zone and crossing sector, so every page leaving home by one road is cut alike; a trip with a pinless home of anyone on it isn't published and can't be shared (counted in preview/status; Homes marks it); the sweep builds whenever any row is dirty (+ a retry after a skipped row); keyed photo ids; transfers reset times/description/picks/link; the owner always withdraws (`app.public_unshare`, Viewers too); stops of left-out legs left out; new link on re-share and listed→unlisted; description and link owner-only in SQL; go-live D pre-checks
 - D-460 Backend type checking (item 46d): mypy + django-stubs pinned in dev requirements, `./dev typecheck` (also in `./dev lint`); baseline not strict, tests/migrations unchecked, small neutral fixes plus a documented per-module override list as the ratchet
 - D-470 Desktop wrapper (item 46b): Tauri 2.12 in `desktop/` (core rules + app), server chosen on first run (https; http only on the LAN), the app's commands granted only to that origin and re-checked per call, no plugin commands or page scripts (tauri-plugin-dialog's `confirm` is always truthy), sign-in provider only via the server's own OIDC request, other links to the browser; native save dialog, opt-in watched folder (Import on click), native notifications (no Web Push), one fixed global shortcut (off); `./dev desktop build` makes a Linux .deb in a pinned container; Windows/macOS documented; no shell auto-updater (Q-22)
+- D-480 Self-hosted regional PMTiles basemap (item 46c, T42): off until `TRAVEL_BASEMAP=on`; extracts of Protomaps builds via the pinned pmtiles container (`./dev basemap fetch`, size guard 1000 MB unless `--allow-large`); served by the app itself at `/basemap/` with range requests behind the login wall (no new CSP host), glyphs and sprites self-hosted; OpenFreeMap stays the default and the fallback outside the extract; public trip pages keep it unless `TRAVEL_BASEMAP_PUBLIC`; lower 48 and larger need Adam's storage OK ([basemap.md](docs/basemap.md))
 
 ## 25. Open questions (for Adam, answer whenever — nothing is blocked on these)
 

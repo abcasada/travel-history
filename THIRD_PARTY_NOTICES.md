@@ -75,6 +75,13 @@ the repository or the APK.
 
 - Map data © OpenStreetMap contributors (ODbL 1.0).
 - Basemap: OpenFreeMap © OpenMapTiles, data from OpenStreetMap.
+- Self-hosted basemap (optional, docs/basemap.md): tiles cut from Protomaps' daily planet builds
+  (© OpenStreetMap contributors, ODbL 1.0; Protomaps); style generator `@protomaps/basemaps` and
+  reader `pmtiles` (both BSD-3-Clause, Protomaps LLC; npm dependencies); glyphs (Noto Sans, SIL
+  Open Font License 1.1, © The Noto Project Authors) and sprite sheets from
+  github.com/protomaps/basemaps-assets (BSD-3-Clause), downloaded at a pinned commit into the bulk
+  directory with their licence files, not committed; the `pmtiles` command-line tool
+  (go-pmtiles, BSD-3-Clause) runs in its own container.
 - Routing: Valhalla (MIT); OpenRouteService results © openrouteservice by HeiGIT (CC-BY-SA 4.0);
   FOSSGIS OSRM demo server (routing.openstreetmap.de).
 - Airports: OurAirports (public domain).
