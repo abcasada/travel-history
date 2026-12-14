@@ -53,6 +53,9 @@ export function SharingSection({ trip }: { trip: TripDetailOut }) {
     >
       <SharingState sharing={sharing} />
       {sharing.can_change && <SharingForm trip={trip} sharing={sharing} />}
+      {!sharing.can_change && sharing.can_withdraw && sharing.mode !== "off" && (
+        <Withdraw trip={trip} />
+      )}
       <Consents trip={trip} />
       {sharing.can_change && <PublicPhotos trip={trip} />}
       {previewing && <PublicPreview tripId={trip.id} />}
@@ -76,6 +79,15 @@ function SharingState({ sharing }: { sharing: TripSharingOut }) {
     <div className="mb-2 space-y-1 text-sm">
       {!sharing.available && (
         <p className="text-amber-800">Public sharing is turned off on this server.</p>
+      )}
+      {sharing.unprotected_homes > 0 && (
+        <p className="text-amber-800" role="alert">
+          {sharing.unprotected_homes === 1
+            ? "1 home of people on this trip has no map pin"
+            : `${sharing.unprotected_homes} homes of people on this trip have no map pin`}
+          , so the routes can't be kept away from it. Nothing is published until every home has a
+          pin (on the Homes page).
+        </p>
       )}
       {sharing.mode === "off" ? (
         <p>Not public.</p>
@@ -101,18 +113,20 @@ function SharingState({ sharing }: { sharing: TripSharingOut }) {
         <p className="text-slate-600">
           {sharing.failed
             ? "The last update failed, so the page is down until it's fixed."
-            : sharing.pending
-              ? "Updating the public page…"
-              : sharing.published_at
-                ? `Public page updated ${new Date(sharing.published_at).toLocaleString()}.`
-                : "Not published yet."}
+            : sharing.unprotected_homes > 0
+              ? "The page is down until every home has a map pin."
+              : sharing.pending
+                ? "Updating the public page…"
+                : sharing.published_at
+                  ? `Public page updated ${new Date(sharing.published_at).toLocaleString()}.`
+                  : "Not published yet."}
         </p>
       )}
       <p className="text-xs text-slate-500">
-        The public page shows the title, dates, your description, the routes (cut{" "}
+        The public page shows the title, dates, your description, the routes (cut at least{" "}
         {sharing.radius_m >= 1000 ? `${sharing.radius_m / 1000} km` : `${sharing.radius_m} m`}{" "}
-        around everyone's homes, a little further at random), stops by town, and only the names,
-        notes, legs and photos of people who agreed. Dates only unless you tick times; never
+        around everyone's pinned homes, a little further at random), stops by town, and only the
+        names, notes, legs and photos of people who agreed. Dates only unless you tick times; never
         addresses, private notes, vehicles or raw history.
       </p>
     </div>
@@ -173,6 +187,12 @@ function SharingForm({ trip, sharing }: { trip: TripDetailOut; sharing: TripShar
           page).
         </p>
       )}
+      {((mode !== "off" && sharing.mode === "off") ||
+        (mode === "unlisted" && sharing.mode === "listed")) && (
+        <p className="text-xs text-slate-600">
+          The page gets a new link: any link you gave out before stops working.
+        </p>
+      )}
       <label className="block">
         <span className="font-medium">Description on the public page</span>
         <textarea
@@ -215,6 +235,29 @@ function SharingForm({ trip, sharing }: { trip: TripDetailOut; sharing: TripShar
       <MutationError error={set.error} what="sharing" />
       {mode === "listed" && <ProfileForm tripId={trip.id} />}
     </form>
+  );
+}
+
+/** The owner who may no longer share (a Viewer now) may still take the page down (D-450). */
+function Withdraw({ trip }: { trip: TripDetailOut }) {
+  const set = useSetTripSharing();
+  const invalidate = useInvalidateTrip();
+  return (
+    <div className="mb-3 space-y-1 text-sm">
+      <Button
+        disabled={set.isPending}
+        onClick={() =>
+          window.confirm("Take the public page down? The trip stays visible to the family.") &&
+          set.mutate(
+            { tripId: trip.id, data: { mode: "off" } },
+            { onSuccess: () => invalidate(trip.id) },
+          )
+        }
+      >
+        Take the page down
+      </Button>
+      <MutationError error={set.error} what="sharing" />
+    </div>
   );
 }
 

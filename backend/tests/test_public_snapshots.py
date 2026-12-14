@@ -902,6 +902,7 @@ def test_listed_trips_make_the_profile_unlisted_ones_dont():
 
 # --- 5. Second delta review, 2026-12-14 (item 42d, D-450) --------------------------------------
 
+
 def toward(origin: Point, bearing: float, metres: float) -> Point:
     """The point `metres` from `origin` on `bearing` (degrees; flat, fine for a few km)."""
     north = metres * math.cos(math.radians(bearing)) / 111_320
@@ -1004,8 +1005,7 @@ def test_a_marked_trip_left_without_a_job_is_queued_by_the_sweep(from_home):
     _alice, trip = from_home
     with as_owner(), connection.cursor() as cursor:
         cursor.execute(
-            "UPDATE public_publictripstate SET dirty = true, queued_at = now() "
-            "WHERE trip_id = %s",
+            "UPDATE public_publictripstate SET dirty = true, queued_at = now() WHERE trip_id = %s",
             [trip.pk],
         )
         cursor.execute("DELETE FROM procrastinate_jobs WHERE task_name = 'public.build_snapshots'")

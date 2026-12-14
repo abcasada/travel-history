@@ -81,6 +81,23 @@ test("shows the timeline with its gap, the current home and the map pins", async
   expect(await screen.findByTestId("source-home-periods")).toHaveAttribute("data-features", "3");
 });
 
+test("a home entered as an address only says it has no map pin", async () => {
+  const typed = makePeriod({
+    id: 3,
+    label: "Synthetic Cottage",
+    lat: null,
+    lon: null,
+    address: "SYNTHETIC 1 Main St",
+  });
+  renderAt("/homes", routes([CHILDHOOD, typed]), MINE);
+  const tl = await screen.findByRole("region", { name: "Timeline" });
+  const row = within(tl).getByRole("listitem", { name: "Home Synthetic Cottage" });
+  expect(within(row).getByText("No map pin")).toBeInTheDocument();
+  const pinned = within(tl).getByRole("listitem", { name: "Home Synthetic Farm" });
+  expect(within(pinned).queryByText("No map pin")).not.toBeInTheDocument();
+  expect(screen.getByText(/Only a home with a map pin/)).toBeInTheDocument();
+});
+
 test("a suggestion shows its evidence; confirm and reject send the status", async () => {
   const user = userEvent.setup();
   const { fetchMock } = renderAt(

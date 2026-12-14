@@ -17,6 +17,7 @@ function makeSharing(over: Partial<TripSharingOut> = {}): TripSharingOut {
     mode: "off",
     available: true,
     can_change: true,
+    can_withdraw: true,
     path: null,
     profile_path: null,
     description: "",
@@ -25,6 +26,7 @@ function makeSharing(over: Partial<TripSharingOut> = {}): TripSharingOut {
     pending: false,
     failed: false,
     radius_m: 1000,
+    unprotected_homes: 0,
     ...over,
   };
 }
@@ -52,6 +54,7 @@ const PREVIEW: PublicPreviewOut = {
   media: [{ media_id: 7, width: 2048, height: 1536 }],
   attribution: [],
   radius_m: 1000,
+  unprotected_homes: 0,
   legs_total: 2,
   notes_total: 3,
   photos_total: 1,
@@ -194,6 +197,44 @@ test("the Admin sees the sharing but can't change it", async () => {
   const section = await screen.findByRole("region", { name: "Public sharing" });
   expect(within(section).queryByRole("form", { name: "Sharing settings" })).not.toBeInTheDocument();
   expect(within(section).getByRole("button", { name: "Preview" })).toBeInTheDocument();
+});
+
+test("a Viewer who owns a shared trip can only take its page down", async () => {
+  const { fetchMock } = renderAt("/trips/10", [
+    MAP,
+    MEDIA,
+    detail(makeSharing({ can_change: false, mode: "unlisted", path: "/t/synthetic" }), {
+      access: { ...ACCESS.owner, share: false },
+    }),
+    { method: "PUT", path: "/api/v1/trips/10/sharing", body: makeSharing({ can_change: false }) },
+  ]);
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  const section = await screen.findByRole("region", { name: "Public sharing" });
+  expect(within(section).queryByRole("form", { name: "Sharing settings" })).not.toBeInTheDocument();
+  await userEvent.click(within(section).getByRole("button", { name: "Take the page down" }));
+  await waitFor(() => expect(requests(fetchMock)).toContain("PUT /api/v1/trips/10/sharing"));
+  expect(lastBody(fetchMock, "PUT", "/api/v1/trips/10/sharing")).toEqual({ mode: "off" });
+});
+
+test("homes without a map pin are counted and keep the page down", async () => {
+  renderAt("/trips/10", [
+    MAP,
+    MEDIA,
+    detail(makeSharing({ mode: "unlisted", path: "/t/synthetic", unprotected_homes: 2 })),
+  ]);
+  const section = await screen.findByRole("region", { name: "Public sharing" });
+  expect(within(section).getByRole("alert")).toHaveTextContent(
+    "2 homes of people on this trip have no map pin",
+  );
+  expect(within(section).getByText(/down until every home has a map pin/)).toBeInTheDocument();
+});
+
+test("turning sharing on says the link is new", async () => {
+  renderAt("/trips/10", [MAP, MEDIA, detail(makeSharing())]);
+  const section = await screen.findByRole("region", { name: "Public sharing" });
+  expect(within(section).queryByText(/gets a new link/)).not.toBeInTheDocument();
+  await userEvent.click(within(section).getByLabelText(/Anyone with the link/));
+  expect(within(section).getByText(/gets a new link/)).toBeInTheDocument();
 });
 
 test("sharing switched off on the server: only 'Not public' can be chosen", async () => {

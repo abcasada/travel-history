@@ -1915,6 +1915,8 @@ export interface PublicPreviewOut {
   stops: PublicPreviewStopOut[];
   stops_total: number;
   title: string;
+  /** homes without a map pin of people on the trip (never which or whose): nothing is published while there are any */
+  unprotected_homes: number;
 }
 
 export interface PublicProfileIn {
@@ -2837,13 +2839,16 @@ export const TripSharingOutMode = {
 
 /**
  * Public sharing (item 38, D-420); only for the trip's core editors (§6.3: the owner, or
- * the Admin, who may read but not change it).
+ * the Admin, who may read but not change it) and its owner whatever their role (who may turn
+ * it off, D-450).
  */
 export interface TripSharingOut {
   /** public sharing is on on this server */
   available: boolean;
   /** the caller may change it (the trip's owner) */
   can_change: boolean;
+  /** the caller may turn it off (the trip's owner, whatever their role) */
+  can_withdraw: boolean;
   /** the owner's words for the public page */
   description: string;
   /** the last build failed: the page is withdrawn */
@@ -2858,10 +2863,12 @@ export interface TripSharingOut {
   profile_path: string | null;
   /** when the public page was last built */
   published_at: string | null;
-  /** privacy zones: routes are cut this far around homes */
+  /** privacy zones: routes are cut at least this far around every pinned home */
   radius_m: number;
   /** stops show their local times as well as dates (off: dates only) */
   show_times: boolean;
+  /** homes without a map pin of people on the trip: none of them is a privacy zone, so nothing is published (and sharing can't be turned on) until each has a pin */
+  unprotected_homes: number;
 }
 
 export type TripStatus = typeof TripStatus[keyof typeof TripStatus];

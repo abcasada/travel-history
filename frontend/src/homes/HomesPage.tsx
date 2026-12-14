@@ -64,7 +64,8 @@ export function HomesPage() {
       <h2 className="mb-1 text-lg font-semibold">Homes</h2>
       <p className="mb-3 text-sm text-slate-600">
         Where you lived, and long stays away from home. Homes are private: they never show on shared
-        or public pages.
+        or public pages. Only a home with a map pin keeps public trips' routes away from it: a trip
+        of someone whose home is an address only isn't published until it has a pin.
       </p>
       {mine.length > 1 && (
         <div className="mb-3 max-w-72">
@@ -454,6 +455,14 @@ function PeriodRow({
         {current && <span className="rounded-full bg-green-100 px-2 text-xs">Current</span>}
         {period.overlap_allowed && (
           <span className="rounded-full bg-slate-100 px-2 text-xs">May overlap</span>
+        )}
+        {period.lat === null && (
+          <span
+            className="rounded-full bg-amber-100 px-2 text-xs"
+            title="Not a privacy zone for public pages until it has a pin"
+          >
+            No map pin
+          </span>
         )}
       </div>
       {period.near && name !== period.near && <p className="text-slate-600">{period.near}</p>}

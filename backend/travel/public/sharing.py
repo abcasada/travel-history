@@ -115,9 +115,7 @@ def set_sharing(
     (N-3, D-450). A link is new whenever sharing is turned on again or a listed trip becomes
     unlisted (N-5; `app.public_guard_trip` makes it)."""
     if not policy.can_share_trip(user, trip):
-        only_off = (
-            mode == "off" and description is None and show_times is None and not new_link
-        )
+        only_off = mode == "off" and description is None and show_times is None and not new_link
         if only_off and policy.can_unshare_trip(user, trip):
             with guarded_write():
                 builder.unshare(trip.pk)

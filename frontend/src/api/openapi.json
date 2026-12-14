@@ -6886,6 +6886,11 @@
           "title": {
             "title": "Title",
             "type": "string"
+          },
+          "unprotected_homes": {
+            "description": "homes without a map pin of people on the trip (never which or whose): nothing is published while there are any",
+            "title": "Unprotected Homes",
+            "type": "integer"
           }
         },
         "required": [
@@ -6903,6 +6908,7 @@
           "media",
           "attribution",
           "radius_m",
+          "unprotected_homes",
           "legs_total",
           "notes_total",
           "photos_total",
@@ -11704,7 +11710,7 @@
         "type": "object"
       },
       "TripSharingOut": {
-        "description": "Public sharing (item 38, D-420); only for the trip's core editors (\u00a76.3: the owner, or\nthe Admin, who may read but not change it).",
+        "description": "Public sharing (item 38, D-420); only for the trip's core editors (\u00a76.3: the owner, or\nthe Admin, who may read but not change it) and its owner whatever their role (who may turn\nit off, D-450).",
         "properties": {
           "available": {
             "description": "public sharing is on on this server",
@@ -11714,6 +11720,11 @@
           "can_change": {
             "description": "the caller may change it (the trip's owner)",
             "title": "Can Change",
+            "type": "boolean"
+          },
+          "can_withdraw": {
+            "description": "the caller may turn it off (the trip's owner, whatever their role)",
+            "title": "Can Withdraw",
             "type": "boolean"
           },
           "description": {
@@ -11779,7 +11790,7 @@
             "title": "Published At"
           },
           "radius_m": {
-            "description": "privacy zones: routes are cut this far around homes",
+            "description": "privacy zones: routes are cut at least this far around every pinned home",
             "title": "Radius M",
             "type": "integer"
           },
@@ -11787,12 +11798,18 @@
             "description": "stops show their local times as well as dates (off: dates only)",
             "title": "Show Times",
             "type": "boolean"
+          },
+          "unprotected_homes": {
+            "description": "homes without a map pin of people on the trip: none of them is a privacy zone, so nothing is published (and sharing can't be turned on) until each has a pin",
+            "title": "Unprotected Homes",
+            "type": "integer"
           }
         },
         "required": [
           "mode",
           "available",
           "can_change",
+          "can_withdraw",
           "path",
           "profile_path",
           "description",
@@ -11800,7 +11817,8 @@
           "published_at",
           "pending",
           "failed",
-          "radius_m"
+          "radius_m",
+          "unprotected_homes"
         ],
         "title": "TripSharingOut",
         "type": "object"
