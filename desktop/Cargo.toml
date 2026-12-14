@@ -1,0 +1,23 @@
+# The desktop wrapper (D-470; android-desktop.md §19.2, docs/desktop.md). Built only in the
+# container: `./dev desktop build|test` (scripts/desktop.sh).
+#   core/  plain Rust: the server address rules, navigation, the watched folder's scope, the
+#          origin guard, settings. No Tauri, so `./dev desktop test` builds in seconds.
+#   app/   the Tauri 2 shell: window, menu, the commands the page may call, plugins.
+[workspace]
+members = ["core", "app"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+license = "MIT"
+edition = "2021"
+rust-version = "1.92"
+publish = false
+
+[profile.release]
+# Small and quick to link on the build host (11 GiB, shared with a lane's tests).
+codegen-units = 4
+lto = false
+opt-level = "s"
+strip = true
+panic = "abort"

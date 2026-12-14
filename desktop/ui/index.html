@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Travel History</title>
+    <link rel="stylesheet" href="setup.css" />
+    <script src="setup.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <h1>Travel History</h1>
+      <p>Type the address of your Travel History server. The app opens it in this window.</p>
+      <form id="server-form" novalidate>
+        <label for="address">Server address</label>
+        <input id="address" name="address" type="url" autocomplete="url" spellcheck="false"
+               placeholder="https://travel.example.com" required />
+        <p id="error" role="alert" hidden></p>
+        <div class="buttons">
+          <button type="submit" id="save">Open</button>
+          <button type="button" id="cancel" hidden>Cancel</button>
+        </div>
+      </form>
+      <p class="note">
+        Use https://. Plain http:// works only for a server on this computer or your home
+        network. You can change the server later from the Travel menu.
+      </p>
+      <p class="note" id="version"></p>
+    </main>
+  </body>
+</html>

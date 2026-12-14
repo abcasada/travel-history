@@ -1,0 +1,4 @@
+# Build output lives in var/desktop/ (CARGO_TARGET_DIR); nothing else is generated here except
+# Tauri's schema files.
+/app/gen/
+/target/

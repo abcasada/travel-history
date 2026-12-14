@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "setup",
+  "description": "The bundled setup page (first run, Change server…): it may only read and choose the server. The server's own pages get the 'server' capability at start-up (src/shell.rs), for the chosen origin only.",
+  "local": true,
+  "windows": ["main"],
+  "permissions": ["allow-setup-info", "allow-set-server", "allow-cancel-setup"]
+}

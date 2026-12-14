@@ -4,7 +4,9 @@ import { Link, useSearchParams } from "react-router";
 import { getListImportsQueryKey, type ImportBatchOut, useListImports } from "../api/generated";
 import { CoverageStrip } from "../history/CoverageStrip";
 import { type HistoryFilter, readFilter, writeFilter } from "../history/filter";
+import { WatchedFolder } from "../history/WatchedFolder";
 import { pickFiles } from "../platform/files";
+import { notifyHere } from "../platform/notifications";
 import { reviewPath } from "../review/paths";
 import { type Progress, uploadFile } from "../upload/chunkedUpload";
 
@@ -139,19 +141,26 @@ export function HistoryPage() {
     },
   });
 
-  async function importTimeline() {
+  /** Uploads a Timeline export; true when the server has it. */
+  async function uploadTimeline(file: Blob & { name: string; type: string }) {
     setError(null);
-    const [file] = await pickFiles({ accept: ".json,application/json" });
-    if (!file) return;
     try {
       setProgress({ sentBytes: 0, totalBytes: file.size });
       await uploadFile(file, "google_timeline", setProgress);
+      if (document.hidden) void notifyHere("Timeline uploaded", `${file.name} is being imported.`);
+      return true;
     } catch {
       setError("The upload failed. Check your connection and try again; it will resume.");
+      return false;
     } finally {
       setProgress(null);
       await queryClient.invalidateQueries({ queryKey: getListImportsQueryKey() });
     }
+  }
+
+  async function importTimeline() {
+    const [file] = await pickFiles({ accept: ".json,application/json" });
+    if (file) await uploadTimeline(file);
   }
 
   return (
@@ -198,6 +207,7 @@ export function HistoryPage() {
         </div>
       )}
       {error && <p className="mt-3 text-sm text-red-700">{error}</p>}
+      <WatchedFolder busy={progress !== null} onImport={uploadTimeline} />
       <details className="mt-3 text-sm text-slate-600">
         <summary className="cursor-pointer">How do I export my Timeline?</summary>
         <p className="mt-1">

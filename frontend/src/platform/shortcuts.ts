@@ -1,10 +1,13 @@
 /**
  * Keyboard shortcuts adapter (PLAN.md §18.4, §19.2). Bindings are single keys ("?", "/", "[")
  * or two-key sequences ("g m"). No Ctrl/Alt/Meta combinations are ever bound, so browser and OS
- * shortcuts keep working. Keys typed into form fields are ignored, except Escape. A desktop
- * wrapper can replace this module to add global shortcuts.
+ * shortcuts keep working. Keys typed into form fields are ignored, except Escape. The same
+ * in-page handling runs in the desktop app (D-470), which adds one system-wide shortcut that
+ * brings its window to the front: off by default, keys fixed by the app (a page can't choose
+ * keys to listen for outside its window).
  */
 import { useEffect, useRef } from "react";
+import { type DesktopInfo, desktopInvoke, isDesktop } from "./desktop";
 
 export type ShortcutHandler = (event: KeyboardEvent) => void;
 export type ShortcutMap = Record<string, ShortcutHandler>;
@@ -96,4 +99,14 @@ export function useShortcuts(map: ShortcutMap, enabled = true) {
     }
     return bindShortcuts(proxy);
   }, [enabled]);
+}
+
+/** The desktop app's "show Travel" shortcut exists only there. */
+export function globalShortcutAvailable(): boolean {
+  return isDesktop();
+}
+
+/** Turns it on or off; `globalShortcut` false afterwards means another program has the keys. */
+export function setGlobalShortcut(enabled: boolean): Promise<DesktopInfo> {
+  return desktopInvoke<DesktopInfo>("set_global_shortcut", { enabled });
 }

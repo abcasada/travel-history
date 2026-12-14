@@ -1,16 +1,20 @@
 /**
  * Notifications adapter (auth.md §7.5, §19.2; item 37): Web Push through the app's service
- * worker. The browser's permission is asked only from a click ("Turn on"), never on load. A
- * desktop wrapper could use native notifications behind the same functions.
+ * worker. The browser's permission is asked only from a click ("Turn on"), never on load.
+ *
+ * The desktop app (D-470) has no Web Push (an embedded webview has no push service to wake
+ * it); it shows native notifications for what happens on that computer instead: a new Timeline
+ * export in the watched folder (from the wrapper itself) and `notifyHere` from the page.
  *
  * A browser's subscription belongs to one account on the server (accounts 0008). This device
  * remembers which account subscribed it (`ACCOUNT_KEY`), so a second person signing in on a
  * shared browser sees notifications as off here and gets none of the first person's until
  * they turn them on themselves (which moves the subscription to them).
  */
+import { desktopInvoke, isDesktop } from "./desktop";
 import { isIos, isStandalone } from "./install";
 
-export type PushSupport = "supported" | "ios-install" | "unsupported";
+export type PushSupport = "supported" | "ios-install" | "desktop" | "unsupported";
 
 const ACCOUNT_KEY = "travel.push.account";
 
@@ -20,6 +24,7 @@ export function notificationsSupported(): boolean {
 
 /** iOS has Web Push only in a home-screen app (16.4+); Safari tabs have no PushManager. */
 export function pushSupport(): PushSupport {
+  if (isDesktop()) return "desktop";
   if (notificationsSupported()) return "supported";
   if (isIos() && !isStandalone()) return "ios-install";
   return "unsupported";
@@ -132,4 +137,19 @@ export async function ownSubscription(accountId: number): Promise<BrowserSubscri
   if (subscribedAccount() !== accountId) return null;
   const subscription = await currentSubscription();
   return subscription ? toBody(subscription) : null;
+}
+
+/**
+ * A notification about something this device just did (an import finished while the page was
+ * in the background). Native in the desktop app; in a browser only where this site may
+ * already notify (never asks), through the service worker.
+ */
+export async function notifyHere(title: string, body: string): Promise<void> {
+  if (isDesktop()) {
+    await desktopInvoke<void>("notify", { title, body }).catch(() => undefined);
+    return;
+  }
+  if (!notificationsSupported() || permission() !== "granted") return;
+  const reg = await registration();
+  await reg?.showNotification(title, { body }).catch(() => undefined);
 }

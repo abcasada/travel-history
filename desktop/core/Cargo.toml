@@ -1,0 +1,14 @@
+[package]
+name = "travel-desktop-core"
+description = "Travel History desktop app: rules without Tauri"
+version.workspace = true
+license.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# Direct dependencies at releases at least 14 days old (D-78); Cargo.lock pins the rest.
+[dependencies]
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0.154"
+url = "2.5.7"

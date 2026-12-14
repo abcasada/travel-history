@@ -2,9 +2,10 @@
  * Install adapter (PLAN.md §19.2, D-19). The PWA installs through the browser: Chromium
  * (Android, Windows, Linux) fires `beforeinstallprompt`, which we hold until the menu's
  * "Install app" asks for it; iOS has no prompt, only Share → Add to Home Screen, so the menu
- * explains that instead. A desktop wrapper would report "installed".
+ * explains that instead. The desktop app (D-470) is installed by definition: no entry.
  */
 import { useSyncExternalStore } from "react";
+import { isDesktop } from "./desktop";
 
 export type InstallMethod = "prompt" | "ios" | "installed" | "unsupported";
 
@@ -57,7 +58,7 @@ export function isIos(nav: Navigator = navigator): boolean {
 }
 
 export function installMethod(): InstallMethod {
-  if (installedHere || isStandalone()) return "installed";
+  if (installedHere || isDesktop() || isStandalone()) return "installed";
   if (deferred) return "prompt";
   if (isIos()) return "ios";
   return "unsupported";

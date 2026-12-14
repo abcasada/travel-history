@@ -1,0 +1,30 @@
+[package]
+name = "travel-desktop"
+description = "Travel History desktop app"
+version.workspace = true
+license.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "travel-history"
+path = "src/main.rs"
+
+# Direct dependencies at releases at least 14 days old (D-78); Cargo.lock pins the rest.
+[build-dependencies]
+tauri-build = { version = "=2.7.6", features = [] }
+
+[dependencies]
+travel-desktop-core = { path = "../core" }
+tauri = { version = "=2.12.7", features = [] }
+tauri-plugin-global-shortcut = "=2.4.1"
+tauri-plugin-opener = "=2.7.3"
+# Not tauri-plugin-dialog or -notification: both add scripts to every page, and the dialog one
+# turns window.confirm into a Promise, which is always truthy (D-470). Their native libraries
+# are used directly instead, at the versions those plugins use.
+rfd = { version = "=0.17.2", default-features = false, features = ["gtk3", "common-controls-v6"] }
+notify-rust = "=4.19.0"
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0.154"
+url = "2.5.7"

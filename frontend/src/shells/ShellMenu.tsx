@@ -6,6 +6,7 @@ import { importPaths } from "../imports/paths";
 import { promptInstall, useInstallMethod } from "../platform/install";
 import { transfersPath } from "../transfers/paths";
 import { paths } from "../trips/paths";
+import { DesktopEntry } from "./DesktopEntry";
 import { PushEntry } from "./PushEntry";
 import { type ShellOverride, useShellMode } from "./useShellMode";
 
@@ -70,6 +71,7 @@ export function ShellMenu() {
           </Link>
         ))}
         <InstallEntry />
+        <DesktopEntry />
         <PushEntry />
         <SignOut />
       </div>

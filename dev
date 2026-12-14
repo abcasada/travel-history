@@ -229,6 +229,10 @@ case "$cmd" in
     # The Android companion (android/, D-310): pinned JDK + SDK container, capped memory.
     exec scripts/android.sh "$@"
     ;;
+  desktop)
+    # The desktop wrapper (desktop/, D-470): pinned Rust + WebKitGTK container, capped memory.
+    exec scripts/desktop.sh "$@"
+    ;;
   help|*)
     cat <<'HELP'
 ./dev setup               first-time setup: git hooks, .env with generated secrets, bulk dirs, networks
@@ -259,6 +263,8 @@ case "$cmd" in
 ./dev lane list           lanes with their port blocks
 ./dev android build|test|release|verify-deps|gradle|image|clean   the Android companion in a
                           pinned JDK + Android SDK container (debug APK, JVM tests; docs/android.md)
+./dev desktop build|test|check|fmt|cargo|image|clean   the Tauri desktop wrapper in a pinned
+                          Rust container (Linux .deb, unit tests; docs/desktop.md)
 ./dev prod <command>      the production stack (127.0.0.1:8784; ./dev prod help): init, deploy,
                           status, ps, logs, migrate, manage, shell, psql, backup-now,
                           restore-test, smoke, down, tracker start|stop|logs|ps|smoke
