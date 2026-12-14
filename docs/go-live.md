@@ -328,14 +328,18 @@ public before then.
    `./dev prod up`).
 3. **Check, as the owner:** on one of your trips, **Public sharing** → **Preview** (exactly
    what will be public: names only of people who agreed, routes cut around homes, towns
-   instead of places, no times) → **Anyone with the link** → save.
+   instead of places, no times unless you tick them) → **Anyone with the link** → save.
 4. **Check, anonymously:** copy the link and open it in a **private window** (or on a phone
    that isn't signed in). Expect the trip with no sign-in, no street addresses, no times, no
    names of people who didn't agree, nothing near home. Search the page for your own street
-   name once. Set the trip back to **Not public** and reload: it must answer "not found" at
-   once.
+   name once. The interactive map should show the route ending short of home. Set the trip back
+   to **Not public** and reload: it must answer "not found" at once.
 5. **Profiles:** **On my public profile** puts a trip on `/u/<your address>` once the profile
-   is on in the same section. Pages ask search engines not to list them.
+   is on in the same section, with a few words and a picture (one of your own photos) if you
+   like. Pages ask search engines not to list them unless you tick **Let search engines list my
+   profile and its trips** (item 39, D-440; trips shared only by link are never listed). That
+   needs a `/robots.txt` that doesn't disallow `/u/`: Cloudflare's managed robots.txt is aimed at
+   AI crawlers; check it doesn't disallow search engines.
 
 **Turn it off:** `TRAVEL_PUBLIC_SHARING=false`, `./dev prod up`: every public page answers 404
 at once (snapshots stay and return if you turn it on again; setting one trip back to private
