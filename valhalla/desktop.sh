@@ -105,7 +105,7 @@ EOF
     echo "== service"
     vc ps valhalla
     cat data/current/BUILD_INFO.json 2>/dev/null || echo "no finished build yet"
-    curl -fsS -m 5 "http://localhost:$port/status" && echo || echo "not answering on port $port yet"
+    curl -fsS -m 5 "http://localhost:$port/status" 2>/dev/null && echo || echo "not answering on port $port yet"
     ;;
   logs)  docker logs -f --tail 50 "$builder" ;;
   smoke)
