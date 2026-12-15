@@ -398,8 +398,11 @@ check_not_found() {
   fi
   status="$(request GET "$canonical" /robots.txt)"
   if [ "$status" = 200 ] && [ "$mode" = remote ]; then
-    # Cloudflare's managed robots.txt answers when the origin has none (the app has none).
-    grep -qi '^user-agent:' "$work/body" && ! from_app &&
+    # Cloudflare's managed robots.txt answers when the origin has none (the app has none). With
+    # the whole host routed to the app, Cloudflare swaps the app's 404 body but keeps its
+    # headers, so tell the file by its body (Content-Signal lines), not by a missing CSP.
+    grep -qi '^user-agent:' "$work/body" &&
+      { grep -qi '^content-signal:' "$work/body" || ! from_app; } &&
       pass "GET /robots.txt 200 (Cloudflare's managed file)" ||
       fail "GET /robots.txt 200 but not Cloudflare's managed file"
   elif [ "$status" = 404 ]; then
