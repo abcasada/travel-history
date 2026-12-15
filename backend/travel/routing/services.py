@@ -84,6 +84,17 @@ def _within(scope: str, *rates: Rate) -> bool:
     return all(ratelimit.hit(scope, SERVER, rate).allowed for rate in rates)
 
 
+def _self_hosted(waypoints: list[Waypoint]) -> tuple[dict, providers.Provenance]:
+    """Valhalla alone, for bulk work (`route_legs`, D-520) that must not hand a lifetime of
+    trip end points to a hosted service or take FOSSGIS's shared capacity."""
+    if not in_valhalla_coverage(waypoints):
+        raise RoutingFailed(422, "outside the self-hosted routing coverage")
+    try:
+        return providers.valhalla(waypoints)
+    except Unavailable as error:
+        raise RoutingFailed(503, "the self-hosted routing service isn't answering") from error
+
+
 def _chain(waypoints: list[Waypoint]) -> tuple[dict, providers.Provenance]:
     attempts: list[Callable[[], tuple[dict, providers.Provenance]]] = []
     if in_valhalla_coverage(waypoints):
@@ -117,9 +128,12 @@ def _chain(waypoints: list[Waypoint]) -> tuple[dict, providers.Provenance]:
         raise RoutingFailed(503, "no routing service is available right now") from error
 
 
-def propose_route(user, waypoints: list[Waypoint], profile: str = "auto") -> dict[str, Any]:
+def propose_route(
+    user, waypoints: list[Waypoint], profile: str = "auto", *, self_hosted_only: bool = False
+) -> dict[str, Any]:
     """An OSRM-format proposal with `provenance` and `cached`. Raises `RateLimited` (429) when
-    the user routes too fast, `RoutingFailed` otherwise."""
+    the user routes too fast, `RoutingFailed` otherwise. `self_hosted_only`: Valhalla or
+    nothing (no hosted fallback)."""
     ratelimit.enforce("routing-user", str(user.pk), USER_RATE)
     ratelimit.enforce("routing-burst", str(user.pk), USER_BURST)
     now = timezone.now()
@@ -128,7 +142,7 @@ def propose_route(user, waypoints: list[Waypoint], profile: str = "auto") -> dic
     if hit is not None:
         return {**hit, "cached": True}
     try:
-        answer, provenance = _chain(waypoints)
+        answer, provenance = _self_hosted(waypoints) if self_hosted_only else _chain(waypoints)
     except NoRoute as error:
         raise RoutingFailed(422, "no road route connects these points") from error
     response = {**answer, "provenance": {**provenance.as_dict(), "produced_at": now.isoformat()}}
