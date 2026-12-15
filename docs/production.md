@@ -372,6 +372,15 @@ put this feature in the image (the guide with sizes and the region choice is
 5. Off again: `TRAVEL_BASEMAP=off`, `./dev prod up`. The files stay; `./dev prod basemap remove
    all` deletes them.
 
+## Serving the app's files (item 43l, D-510)
+
+The image build pre-compresses the built SPA (`.gz` and `.br` beside every file); WhiteNoise
+answers with the variant the browser accepts and `Vary: Accept-Encoding`. Hashed bundles under
+`/app/assets/` are `immutable` with a ten-year `max-age`; `index.html`, `sw.js` and the manifest
+stay at `max-age=60` (the SPA route itself is `no-cache`), so a release reaches the installed PWA
+within a minute. All of it sits inside the CSP, framing and body-limit middleware as before. First
+cold load, JS and CSS: 2.59 MB raw, 0.70 MB gzip, 0.58 MB brotli.
+
 ## Memory
 
 Measured with both stacks, Authentik and Valhalla running: resource-budget.md §21.4. The caps

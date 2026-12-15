@@ -350,15 +350,16 @@ SPA_ROOT = Path(env.str("SPA_ROOT", str(BASE_DIR / "spa_root")))
 if SPA_ROOT.exists():
     WHITENOISE_ROOT = SPA_ROOT
 WHITENOISE_MIMETYPES = {".webmanifest": "application/manifest+json"}
-# Vite's content-hashed bundles never change under their name: cache them for a year. WhiteNoise's
-# own default only covers collectstatic's hashed names, and everything else under the SPA root
-# (index.html, sw.js, the manifest) keeps the short max-age so a release reaches the installed PWA
-# within a minute. `-<8 hash chars>.<ext>` is Vite's default asset naming.
+# Vite's content-hashed bundles never change under their name: cache them for good (WhiteNoise
+# sends ten years, immutable). Its own default only covers collectstatic's hashed names.
+# Everything else under the SPA root (index.html, sw.js, the manifest) keeps the short max-age so
+# a release reaches the installed PWA within a minute. `-<8 hash chars>.<ext>` is Vite's naming.
 _HASHED_ASSET = re.compile(r"^/app/assets/.+-[A-Za-z0-9_-]{8}\.[A-Za-z0-9]+$")
 
 
-def WHITENOISE_IMMUTABLE_FILE_TEST(_path: str, url: str) -> bool:  # noqa: N802 - a setting
+def WHITENOISE_IMMUTABLE_FILE_TEST(_path: str, url: str) -> bool:
     return _HASHED_ASSET.match(url) is not None
+
 
 # Bulk storage on the HDD: raw import files, photo derivatives, backup outbox.
 BULK_DIR = Path(env.str("TRAVEL_BULK_DIR_IN_CONTAINER", "/bulk"))

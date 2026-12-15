@@ -94,7 +94,7 @@ def built_spa(spa):
 def test_hashed_assets_are_cached_for_a_year_and_immutable(built_spa):
     cache = Client().get(HASHED)["Cache-Control"]
     assert "immutable" in cache
-    assert "max-age=31536000" in cache
+    assert "max-age=315360000" in cache  # WhiteNoise's "forever" (ten years)
 
 
 @pytest.mark.parametrize("path", ["/app/index.html", "/app/sw.js", "/app/manifest.webmanifest"])
