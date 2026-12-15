@@ -178,6 +178,10 @@ ROUTING_USER_AGENT = env.str(
     "ROUTING_USER_AGENT", "travel-history/1 (+https://travel.adamcasada.com)"
 )
 ROUTING_TIMEOUT = env.float("ROUTING_TIMEOUT", 15.0)  # seconds per provider request
+# Valhalla may run on another machine on the LAN (the desktop, D-520): connecting to it gives up
+# after this many seconds, and after a failed connection routes skip it for VALHALLA_RETRY_SECONDS.
+VALHALLA_CONNECT_TIMEOUT = env.float("VALHALLA_CONNECT_TIMEOUT", 3.0)
+VALHALLA_RETRY_SECONDS = env.float("VALHALLA_RETRY_SECONDS", 60.0)
 ROUTING_CACHE_SECONDS = env.int("ROUTING_CACHE_SECONDS", 600)  # identical requests (§13.1)
 # Map matching of drive legs (§13.3): seconds per Valhalla trace_route request (a 16,000-point
 # chunk takes longer than a route).

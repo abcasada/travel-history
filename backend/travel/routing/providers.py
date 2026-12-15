@@ -158,7 +158,13 @@ def _valhalla_request(method: str, url: str, **kwargs: Any) -> requests.Response
     """Every request to VALHALLA_URL (rule 13: map matching sends raw points): no proxy from
     the environment, and no redirect, so the points can only reach the address configured
     (which production checks is the compose service or a private one, `production_problems`;
-    delta review M-7, D-410). A redirect raises TooManyRedirects, a RequestException."""
+    delta review M-7, D-410). A redirect raises TooManyRedirects, a RequestException.
+
+    `timeout` (seconds) is the read timeout; connecting gets at most VALHALLA_CONNECT_TIMEOUT,
+    so a Valhalla on another machine that is off or asleep (the desktop, D-520) fails over in
+    seconds rather than after the whole read timeout."""
+    read = float(kwargs.pop("timeout", _timeout()))
+    kwargs["timeout"] = (min(settings.VALHALLA_CONNECT_TIMEOUT, read), read)
     session = requests.Session()
     session.trust_env = False
     session.max_redirects = 0
@@ -166,6 +172,26 @@ def _valhalla_request(method: str, url: str, **kwargs: Any) -> requests.Response
         return session.request(method, url, **kwargs)
     finally:
         session.close()
+
+
+# After Valhalla couldn't be reached, routes skip it for VALHALLA_RETRY_SECONDS (per process), so
+# while the desktop is off each proposal goes straight to the fallback instead of waiting for
+# the connect timeout every time (D-520). Map matching has no fallback and always tries.
+_valhalla_down_until = 0.0
+
+
+def reset_valhalla_backoff() -> None:
+    global _valhalla_down_until
+    _valhalla_down_until = 0.0
+
+
+def _valhalla_backing_off() -> bool:
+    return time.monotonic() < _valhalla_down_until
+
+
+def _valhalla_unreachable() -> None:
+    global _valhalla_down_until
+    _valhalla_down_until = time.monotonic() + settings.VALHALLA_RETRY_SECONDS
 
 
 def valhalla_provenance() -> Provenance:
@@ -200,6 +226,8 @@ def valhalla(waypoints: list[Waypoint]) -> tuple[dict, Provenance]:
         "shape_format": "geojson",
         "narrative": False,
     }
+    if _valhalla_backing_off():
+        raise Unavailable("valhalla unreachable a moment ago")
     try:
         response = _valhalla_request(
             "POST",
@@ -209,6 +237,11 @@ def valhalla(waypoints: list[Waypoint]) -> tuple[dict, Provenance]:
             timeout=_timeout(),
         )
     except requests.RequestException as error:
+        # Refused, no route to host, or no connection within the connect timeout (ConnectTimeout
+        # is a ConnectionError); a read timeout means Valhalla is there but slow, so it keeps
+        # being asked.
+        if isinstance(error, requests.ConnectionError):
+            _valhalla_unreachable()
         raise Unavailable(type(error).__name__) from error
     if response.status_code >= 500 or response.status_code in (401, 403, 429):
         raise Unavailable(f"valhalla {response.status_code}")
