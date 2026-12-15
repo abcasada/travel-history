@@ -351,6 +351,49 @@ log row.
 A production server refuses to start unless `VALHALLA_URL` is the compose service
 (`http://valhalla:8002`) or a private address (map matching sends it raw points; D-410).
 
+## North America routing (the desktop) (item 48, D-520)
+
+Valhalla with all of North America runs on Adam's Windows desktop and serves production over the
+home LAN ([valhalla-desktop.md](valhalla-desktop.md)); the server's own Kansas Valhalla stays
+for the dev stack. Before switching, Adam has run `./dev valhalla desktop smoke` (four `ok`
+lines), added the two firewall rules, and sent the desktop's IPv4 address (`DESKTOP` below).
+The deployed release must include item 48 (the `north-america` polygon is in the image).
+
+1. From the server: `curl -fsS -m 5 http://DESKTOP:8002/status` answers with Valhalla's JSON.
+2. In `~/apps/travel-history-prod/.env.prod`:
+
+   ```
+   VALHALLA_URL=http://DESKTOP:8002
+   VALHALLA_COVERAGE=north-america
+   VALHALLA_DATA_DATE=<extract_last_modified's date from the desktop's BUILD_INFO.json>
+   ```
+
+   (`VALHALLA_DATA_DATE` is optional; without it versions record the tile build date.) Then
+   `./dev prod up`. A private address passes the startup check (`production_problems`, D-410).
+3. From inside production's web container, status plus one route and a map-match:
+   `docker exec travel-history-prod-web-1 python manage.py valhalla_smoke` (Wichita to Salina,
+   about 145 km). And the polygon:
+   `./dev prod manage shell -c "from travel.routing.coverage import in_valhalla_coverage as c; print(c([(-71.208, 46.8139)]), c([(2.3522, 48.8566)]))"`
+   prints `True False` (Québec City in, Paris out).
+4. Route the imported trips' drive and bus legs once (they have places but no route):
+   `./dev prod manage route_legs` lists what it would do (dry run; `--user ID`, `--trip ID`,
+   `--since`/`--until YYYY-MM-DD`, `--limit N`); then the same with `--apply`. It routes only
+   legs with no saved route at all (rule 5), one per second, as each leg's editor, through the
+   desktop only (legs outside its coverage are skipped; `--hosted` would allow ORS/FOSSGIS and
+   isn't needed). It stops after three "not answering" in a row; running it again carries on.
+
+**When the desktop is off or asleep:** routing falls back as it always has (ORS when a key is
+set, then FOSSGIS OSRM, routing.md §13.1). Connecting gives up after `VALHALLA_CONNECT_TIMEOUT`
+(3 s; a sleeping desktop on the LAN usually fails sooner with "no route to host"), and each web
+or worker process then skips Valhalla for `VALHALLA_RETRY_SECONDS` (60 s), so a user waits for
+it at most once a minute. Map matching has no fallback: a match fails as "Valhalla unavailable"
+and the nightly job tries again. What crosses the LAN: trip waypoints and, for map matching,
+raw points of the leg's time range, to Adam's own machine only (rule 13; threat-model.md).
+
+**Back to the server's Valhalla** (the desktop retired, or after the Ryzen move,
+valhalla-desktop.md section 7): `VALHALLA_URL=http://valhalla:8002` and, unless that Valhalla
+has North America too, `VALHALLA_COVERAGE=kansas`; `./dev prod up`.
+
 ## Self-hosted basemap (item 46c, D-480)
 
 Off until Adam enables it; production draws OpenFreeMap until then. Steps, once a deploy has
