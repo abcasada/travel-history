@@ -138,6 +138,15 @@ def test_production_refuses_to_start_without_production_settings(override, probl
     assert_refused(load_production(**override), problem)
 
 
+@pytest.mark.parametrize(("smtp_host", "silenced"), [("", True), ("smtp.example.org", False)])
+def test_the_dummy_mail_backend_check_is_silenced_only_without_smtp(smtp_host, silenced):
+    # D-490: email is optional; with a host configured, Django's mail checks apply in full.
+    result = loaded(
+        load_settings({**PROD_ENV, "SMTP_HOST": smtp_host}, ["SILENCED_SYSTEM_CHECKS"])
+    )
+    assert ("mail.E001" in result["SILENCED_SYSTEM_CHECKS"]) is silenced
+
+
 _RESOLVE_DOCS = """
 import json, sys
 import django

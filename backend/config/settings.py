@@ -397,6 +397,11 @@ SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 # HttpsRedirectMiddleware redirects instead (production_problems requires it); `check --deploy`
 # must otherwise pass (D-96).
 SILENCED_SYSTEM_CHECKS = ["security.W021", "security.W008"]
+# Email is optional (docs/go-live.md "Email"): without SMTP_HOST the dummy backend sends nothing
+# on purpose, and production_problems refuses the features that need mail (request access).
+# Django 6.1's mail.E001 would otherwise fail `check --deploy` and the smoke test (D-490).
+if not SMTP_HOST:
+    SILENCED_SYSTEM_CHECKS.append("mail.E001")
 # The default request body limit (Django's own default, 2.5 MiB). The upload-chunk and tracker
 # endpoints have their own (travel.core.bodylimit, F-2): chunks are read with request.read(),
 # which this setting doesn't cover.
