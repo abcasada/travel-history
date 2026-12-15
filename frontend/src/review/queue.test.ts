@@ -135,6 +135,26 @@ test("flags from re-imported flights, and an unknown kind, in plain words", () =
   });
 });
 
+test("a trip spreadsheet's Needs review marker shows its words (item 47)", () => {
+  const flag = {
+    id: 1,
+    trip_id: 2,
+    trip_title: "Synthetic",
+    trip_status: "confirmed",
+    reason: "other",
+    details: { source: "trip_sheet_marker", note: "check the dates" },
+    created_at: "2026-12-01T00:00:00Z",
+    resolved_at: null,
+  } as FlagOut;
+  expect(flagLines(flag)).toEqual({
+    reason: "Marked for review in a trip spreadsheet",
+    lines: ["The spreadsheet says: “check the dates”", "Mark it reviewed once you've checked it."],
+  });
+  expect(flagLines({ ...flag, details: { ...flag.details, note: "Yes" } }).lines[0]).toBe(
+    "The spreadsheet marked this trip to be checked.",
+  );
+});
+
 test("a detected trip's legs from and to home say so; unknown ends elsewhere stay ?", () => {
   const out = {
     ...leg(1, 1),

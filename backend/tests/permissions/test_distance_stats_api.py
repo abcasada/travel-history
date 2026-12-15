@@ -81,7 +81,7 @@ def test_api_flights_come_from_the_trips_the_caller_sees(client, flights, actor)
     body = response.json()
     assert {a["code"] for a in body["airports"]} == airports_of(SEES[actor])
     assert body["flights"] == len(SEES[actor])
-    assert body["person"] == {"id": flights.bob.person_id, "display_name": "Bob"}
+    assert body["person"] == {"id": flights.bob.person_id, "display_name": "Bob", "nickname": ""}
     for ref in (body["longest"], body["shortest"]):
         trip = next(t for t in flights.trips.values() if t.pk == ref["trip_id"])
         assert policy.can_view_trip(user, trip)

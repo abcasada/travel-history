@@ -299,15 +299,16 @@ def test_the_command_moves_what_its_filters_choose(scenario):
 @pytest.mark.parametrize(
     ("args", "message"),
     [
-        (["--to", "1"], "choose trips"),
+        (["--to", "CAROL"], "choose trips"),
         (["--to", "nobody@example.test", "--trip", "1"], "no account"),
         (["--to", "VICTOR", "--trip", "1"], "can't own trips"),
-        (["--to", "1", "--before", "1999-13-01"], "not a date"),
+        (["--to", "CAROL", "--before", "1999-13-01"], "not a date"),
     ],
 )
 def test_the_command_refuses(scenario, args, message):
     f = scenario
-    args = [f.victor.email if a == "VICTOR" else a for a in args]
+    names = {"VICTOR": f.victor.email, "CAROL": str(f.carol.pk)}
+    args = [names.get(a, a) for a in args]
     with pytest.raises((CommandError, SystemExit)) as err:
         _command(*args)
     if isinstance(err.value, CommandError):

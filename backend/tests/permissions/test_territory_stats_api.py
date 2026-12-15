@@ -89,7 +89,7 @@ def test_api_shows_bobs_territories_from_the_trips_the_caller_sees(client, stats
     body = response.json()
     assert countries(body) == countries_of(SEES[actor])
     assert body["counts"]["country"] == len(countries_of(SEES[actor]))
-    assert body["person"] == {"id": stats.bob.person_id, "display_name": "Bob"}
+    assert body["person"] == {"id": stats.bob.person_id, "display_name": "Bob", "nickname": ""}
     assert body["pending"] == 0 and body["boundaries_loaded"] is True
     for item in body["countries"]:
         assert item["trip_ids"] and all(
