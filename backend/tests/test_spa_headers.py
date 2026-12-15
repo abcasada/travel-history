@@ -70,3 +70,66 @@ def test_the_middleware_order_wraps_whitenoise(settings):
     ):
         assert middleware.index(name) < whitenoise, name
     assert middleware.index("travel.core.exposure.ExposureGuardMiddleware") < whitenoise
+
+
+# --- Caching and compression (item 43l) ---------------------------------------------------------
+
+HASHED = "/app/assets/index-Ab3_x9Zq.js"  # Vite's `name-<8 hash chars>.ext`
+
+
+@pytest.fixture
+def built_spa(spa):
+    """The SPA root as the image build leaves it: hashed bundle, manifest, and .gz/.br variants."""
+    import gzip
+
+    app = spa / "app"
+    body = b"/* SYNTHETIC bundle */ " + b"x" * 4000
+    (app / "assets" / "index-Ab3_x9Zq.js").write_bytes(body)
+    (app / "assets" / "index-Ab3_x9Zq.js.gz").write_bytes(gzip.compress(body))
+    (app / "assets" / "index-Ab3_x9Zq.js.br").write_bytes(b"SYNTHETIC-BR")
+    (app / "manifest.webmanifest").write_text('{"name": "SYNTHETIC"}')
+    return spa
+
+
+def test_hashed_assets_are_cached_for_a_year_and_immutable(built_spa):
+    cache = Client().get(HASHED)["Cache-Control"]
+    assert "immutable" in cache
+    assert "max-age=31536000" in cache
+
+
+@pytest.mark.parametrize("path", ["/app/index.html", "/app/sw.js", "/app/manifest.webmanifest"])
+def test_the_shell_files_stay_on_the_short_revalidating_cache(built_spa, path):
+    cache = Client().get(path)["Cache-Control"]
+    assert "immutable" not in cache
+    assert "max-age=60" in cache
+
+
+def test_an_unhashed_file_under_assets_is_not_immutable(built_spa):
+    (built_spa / "app" / "assets" / "plain.js").write_bytes(b"/* SYNTHETIC */")
+    assert "immutable" not in Client().get("/app/assets/plain.js")["Cache-Control"]
+
+
+def test_the_spa_view_still_revalidates_every_time(built_spa, client, django_user_model):
+    from tests.factories import UserFactory
+    from tests.helpers import as_owner
+
+    with as_owner():
+        client.force_login(UserFactory())
+    assert client.get("/app/trips")["Cache-Control"] == "no-cache"
+
+
+def test_precompressed_variants_are_served_by_accept_encoding(built_spa):
+    import gzip
+
+    client = Client()
+    plain = client.get(HASHED, headers={"Accept-Encoding": "identity"})
+    assert "Content-Encoding" not in plain
+    gz = client.get(HASHED, headers={"Accept-Encoding": "gzip"})
+    assert gz["Content-Encoding"] == "gzip"
+    assert gzip.decompress(b"".join(gz.streaming_content)).startswith(b"/* SYNTHETIC bundle */")
+    br = client.get(HASHED, headers={"Accept-Encoding": "gzip, br"})
+    assert br["Content-Encoding"] == "br"
+    assert b"".join(br.streaming_content) == b"SYNTHETIC-BR"
+    for response in (plain, gz, br):
+        assert "Accept-Encoding" in response["Vary"]
+        assert_page_headers(response)  # the security headers still wrap the variants

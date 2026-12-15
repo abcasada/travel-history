@@ -40,6 +40,9 @@ COPY backend/ ./
 FROM base AS runtime
 COPY backend/ ./
 COPY --from=frontend /src/dist /app/spa_root/app
+# Pre-compressed .gz and .br beside each file: WhiteNoise serves them by Accept-Encoding, so the
+# bundle crosses the tunnel compressed instead of being re-sent raw (item 43l).
+RUN python -m whitenoise.compress --quiet /app/spa_root/app
 RUN DJANGO_SECRET_KEY=build-only python manage.py collectstatic --noinput >/dev/null
 EXPOSE 8000
 # The access log prints the path without the query string (%(U)s, not the request line), so a

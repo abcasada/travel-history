@@ -8,6 +8,7 @@ Authlib==1.9.1
 requests==2.33.1
 environs==15.2.0
 whitenoise==6.12.0
+brotli==1.2.1  # the build's pre-compressed .br variants (whitenoise.compress, item 43l)
 gunicorn==26.2.0
 ijson==3.6.0
 timezonefinder==9.0.0
