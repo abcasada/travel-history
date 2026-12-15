@@ -51,6 +51,7 @@ class TerritoryShapesIn(TerritoryFilterIn):
 class PersonRefOut(Schema):
     id: int
     display_name: str
+    nickname: str = ""
 
 
 class TerritoryCountsOut(Schema):
@@ -196,7 +197,11 @@ def territory_stats(request, params: Query[TerritoryFilterIn]):
     for items in lists.values():
         items.sort(key=lambda item: (item["first_date"], item["name"]))
     return {
-        "person": {"id": person.pk, "display_name": person.display_name},
+        "person": {
+            "id": person.pk,
+            "display_name": person.display_name,
+            "nickname": person.nickname,
+        },
         "mode": params.mode,
         "year": params.year,
         "counts": {level: len(items) for level, items in lists.items()},
@@ -380,7 +385,11 @@ def distance_stats(request, params: Query[DistanceFilterIn]):
     for row in summary["by_vehicle"]:
         row["name"] = names.get(row["vehicle_id"], "Vehicles you can't see")
     return {
-        "person": {"id": person.pk, "display_name": person.display_name},
+        "person": {
+            "id": person.pk,
+            "display_name": person.display_name,
+            "nickname": person.nickname,
+        },
         "year": params.year,
         **summary,
     }
@@ -471,7 +480,11 @@ def flight_stats(request, params: Query[DistanceFilterIn]):
     ]
     routes.sort(key=lambda r: (-r["flights"], -(r["distance_m"] or 0)))
     return {
-        "person": {"id": person.pk, "display_name": person.display_name},
+        "person": {
+            "id": person.pk,
+            "display_name": person.display_name,
+            "nickname": person.nickname,
+        },
         "year": params.year,
         "flights": summary["flights"],
         "distance_m": summary["distance_m"],

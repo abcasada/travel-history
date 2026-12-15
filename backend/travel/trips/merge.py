@@ -134,7 +134,7 @@ def _names(user_ids) -> dict[int, dict]:
 
 
 def _people_refs(person_ids) -> list[dict]:
-    rows = Person.objects.filter(pk__in=set(person_ids)).values("id", "display_name")
+    rows = Person.objects.filter(pk__in=set(person_ids)).values("id", "display_name", "nickname")
     return sorted(rows, key=lambda p: (p["display_name"].lower(), p["id"]))
 
 

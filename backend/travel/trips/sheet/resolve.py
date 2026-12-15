@@ -267,8 +267,9 @@ class Directory:
         return self._vehicles
 
     def person(self, name: str) -> Person:
-        """`me` is the caller's own person; otherwise a display name (case-insensitive) among
-        the people the caller can see. Unknown and several matches are problems (Q-20)."""
+        """`me` is the caller's own person; otherwise a full name or a nickname (case-insensitive,
+        D-500) among the people the caller can see. Unknown and several matches (two people of
+        that name, or one's name another's nickname) are problems, never a guess (Q-20)."""
         if name.casefold() == "me":
             if self.user.person_id is None:
                 raise CellProblem(
@@ -280,12 +281,18 @@ class Directory:
             if mine is None:
                 raise CellProblem("unknown_person", "'me' needs your own person in the app")
             return mine
-        found = [p for p in self.persons if p.display_name.casefold() == name.casefold()]
+        wanted = name.strip().casefold()
+        found = [
+            p
+            for p in self.persons
+            if p.display_name.strip().casefold() == wanted
+            or (p.nickname and p.nickname.strip().casefold() == wanted)
+        ]
         if len(found) > 1:
             raise CellProblem(
                 "ambiguous_person",
-                f"{len(found)} people are called {name!r}",
-                hint="rename one of them in the app",
+                f"{len(found)} people are called {name!r} (by name or nickname)",
+                hint="type the full name, or change a name or nickname in the app",
             )
         if not found:
             raise CellProblem(

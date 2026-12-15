@@ -73,6 +73,7 @@ class UserRef(Schema):
 class PersonRef(Schema):
     id: int
     display_name: str
+    nickname: str = Field("", description="what the family calls them; empty if none")
 
 
 class PurposeRef(Schema):
@@ -970,7 +971,11 @@ class _TripView:
             row = self.part.trip_level.get(person_id)
             rows.append(
                 {
-                    "person": {"id": person.pk, "display_name": person.display_name},
+                    "person": {
+                        "id": person.pk,
+                        "display_name": person.display_name,
+                        "nickname": person.nickname,
+                    },
                     "on_trip": row is not None,
                     "public_consent": row.public_consent if row else None,
                     "leg_ids": [g.pk for g in self.legs if person_id in self.part.legs[g.pk]],

@@ -188,6 +188,10 @@ SENTINELS = {
     "home_lon": f"{HOME.x:.4f}",
     "other_trip": "SNTL-OTHER-TRIP",
     "avatar_caption": "SNTL-AVATAR-CAPTION",
+    # Nicknames are in-app only (item 47, D-500), even for someone whose name is shown.
+    "carol_nickname": "SNTL-CAROL-NICKNAME",
+    "alice_nickname": "SNTL-ALICE-NICKNAME",
+    "kid_nickname": "SNTL-KID-NICKNAME",
 }
 # What the page must show (so the test isn't vacuous).
 SHOWN = ("Carol Consents", "PUBLIC-OK-NOTE", "Shared description", "Sentinel Town")
@@ -205,8 +209,14 @@ def leaky_trip(tmp_path, settings):
         alice.save(update_fields=["oidc_sub"])
         bob = user_with_person(display_name=s["bob_name"], email=f"{s['bob_email']}@example.test")
         carol = user_with_person(display_name="Carol Consents")
+        for account, nickname in ((alice, s["alice_nickname"]), (carol, s["carol_nickname"])):
+            account.person.nickname = nickname
+            account.person.save(update_fields=["nickname"])
         kid = PersonFactory(
-            created_by=alice, display_name=s["kid_name"], notes=s["kid_person_notes"]
+            created_by=alice,
+            display_name=s["kid_name"],
+            nickname=s["kid_nickname"],
+            notes=s["kid_person_notes"],
         )
         purpose = Purpose.objects.create(owner=alice, name=s["purpose"])
         trip = public_trip(

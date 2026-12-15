@@ -964,6 +964,11 @@ ACTIONS = {
         lambda f, a: updates(Person, f.kid.pk, display_name="Renamed kid"),
         lambda f, u: policy.can_edit_person(u, f.kid),
     ),
+    # A nickname is a column of the person row: the same rule (item 47, D-500).
+    "nickname_alice_person": (
+        lambda f, a: updates(Person, f.alice.person.pk, nickname="Synthetic Nana"),
+        lambda f, u: policy.can_edit_person(u, f.alice.person),
+    ),
     "create_purpose": (
         lambda f, a: inserts(lambda: Purpose.objects.create(owner_id=uid(f, a), name="Synthetic")),
         lambda f, u: policy.can_create_purpose(u),
@@ -1059,6 +1064,7 @@ MATRIX = {
     "edit_own_person":             (T, T, T, T, F, F, F),
     "edit_alice_person":           (T, T, F, F, F, F, F),
     "edit_kid":                    (T, F, F, F, F, F, F),
+    "nickname_alice_person":       (T, T, F, F, F, F, F),
     "create_purpose":              (T, T, T, T, F, F, F),
     "edit_alice_purpose":          (F, T, F, F, F, F, F),
     # Trips API (work-order item 6)

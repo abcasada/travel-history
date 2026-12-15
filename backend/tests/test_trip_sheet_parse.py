@@ -388,6 +388,25 @@ def test_trip_fields(alice):
     assert ("unknown_purpose", "purpose") in {(i.reason, i.field) for i in tab.issues}
 
 
+def test_people_by_full_name_or_nickname(alice):
+    """A traveller is found by full name or nickname, case-insensitively (item 47, D-500); a
+    name that fits two people, by name or nickname, is a problem, never a guess."""
+    with as_owner():
+        gran = PersonFactory(created_by=alice, display_name="Synth Gran Example", nickname="Mamaw")
+    tab = one(alice, example(fields={"Title": "x", "People": "mamaw; Pat Example"}))
+    assert [i for i in tab.issues if i.field == "people"] == []
+    people = {p["person_id"] for p in tab.content["trip"]["people"]}
+    assert gran.pk in people
+    with as_owner():
+        PersonFactory(created_by=alice, display_name="Mamaw")
+    tab = one(alice, example(fields={"Title": "x", "People": "Mamaw"}))
+    problem = next(i for i in tab.issues if i.reason == "ambiguous_person")
+    assert "2 people" in problem.message
+    # The full name still picks one.
+    tab = one(alice, example(fields={"Title": "x", "People": "synth gran example"}))
+    assert {p["person_id"] for p in tab.content["trip"]["people"]} == {gran.pk}
+
+
 def test_me_without_a_person(alice):
     with as_owner():
         user = UserFactory()

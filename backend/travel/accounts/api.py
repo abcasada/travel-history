@@ -119,6 +119,9 @@ def set_preference(request, key: str, payload: PreferenceIn):
 class PersonOut(Schema):
     id: int
     display_name: str
+    nickname: str = Field(
+        description="what the family calls them, shown beside the full name; empty if none"
+    )
     visibility: str
     is_me: bool = Field(description="the caller's own person")
     has_account: bool = Field(description="linked to a family account")
@@ -134,6 +137,7 @@ PersonVisibility = StrEnum("PersonVisibility", [(v.upper(), v) for v in Person.V
 
 class PersonIn(Schema):
     display_name: str = Field(min_length=1, max_length=150)
+    nickname: str = Field("", max_length=80)
     visibility: PersonVisibility = PersonVisibility.FAMILY  # type: ignore[attr-defined]  # functional StrEnum
 
 
@@ -141,6 +145,7 @@ class PersonPatchIn(Schema):
     """Only the fields sent are changed."""
 
     display_name: str | None = Field(None, min_length=1, max_length=150)
+    nickname: str | None = Field(None, max_length=80, description="empty clears it")
     visibility: PersonVisibility | None = None
 
 
@@ -157,6 +162,7 @@ def _people_out(user, people: list[Person]) -> list[dict]:
             {
                 "id": p.pk,
                 "display_name": p.display_name,
+                "nickname": p.nickname,
                 "visibility": p.visibility,
                 "is_me": p.pk == user.person_id,
                 "has_account": p.pk in linked,
@@ -185,8 +191,12 @@ def create_person(request, payload: PersonIn):
     """A traveller without an account (a child, a friend); the caller manages them."""
     if not policy.can_create_person(request.user):
         raise HttpError(403, "your role cannot add people")
+    display_name = payload.display_name.strip()
+    if not display_name:
+        raise HttpError(422, "display_name cannot be blank")
     person = Person.objects.create(
-        display_name=payload.display_name.strip(),
+        display_name=display_name,
+        nickname=payload.nickname.strip(),
         visibility=payload.visibility,
         created_by=request.user,
     )
@@ -195,8 +205,8 @@ def create_person(request, payload: PersonIn):
 
 @people_router.patch("/persons/{person_id}", response=PersonOut, operation_id="updatePerson")
 def update_person(request, person_id: int, payload: PersonPatchIn):
-    """Rename a person or change who sees them: their managing user or the Admin. A person
-    the caller can't see answers 404."""
+    """Rename a person, change their nickname or who sees them: their managing user or the
+    Admin. A person the caller can't see answers 404."""
     user = request.user
     person = Person.objects.filter(pk=person_id).first()
     if person is None or not policy.can_view_person(user, person):
@@ -210,6 +220,8 @@ def update_person(request, person_id: int, payload: PersonPatchIn):
         person.display_name = changes["display_name"].strip()
         if not person.display_name:
             raise HttpError(422, "display_name cannot be blank")
+    if "nickname" in changes:
+        person.nickname = changes["nickname"].strip()
     if "visibility" in changes:
         person.visibility = changes["visibility"]
     if changes:

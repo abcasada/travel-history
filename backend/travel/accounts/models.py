@@ -90,6 +90,9 @@ class Person(models.Model):
         PRIVATE = "private", "Private"
 
     display_name = models.CharField(max_length=150)
+    # What the family calls them ("Mamaw"), shown beside the full name and matched by pickers
+    # and the trip-sheet import. In-app only: never copied into a public snapshot (§6.5).
+    nickname = models.CharField(max_length=80, blank=True, default="", db_default="")
     birth_year = models.PositiveSmallIntegerField(null=True, blank=True)
     created_by = models.ForeignKey(
         User, on_delete=models.DO_NOTHING, related_name="persons_created"

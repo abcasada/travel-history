@@ -34,6 +34,7 @@ OutsideOwnerKind = StrEnum(  # type: ignore[misc]  # functional StrEnum
 class OwnerPersonRef(Schema):
     id: int
     display_name: str
+    nickname: str = ""
 
 
 class OwnershipOut(Schema):
@@ -196,7 +197,11 @@ def _detail(user, vehicle: Vehicle) -> dict:
         "ownership": [
             {
                 "owner_person": (
-                    {"id": p.owner_person_id, "display_name": p.owner_person.display_name}  # type: ignore[union-attr]
+                    {
+                        "id": p.owner_person_id,
+                        "display_name": p.owner_person.display_name,  # type: ignore[union-attr]
+                        "nickname": p.owner_person.nickname,  # type: ignore[union-attr]
+                    }
                     if p.owner_person_id
                     else None
                 ),

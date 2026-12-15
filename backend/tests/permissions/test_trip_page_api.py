@@ -16,6 +16,7 @@ from config.api import api
 from tests.helpers import as_owner
 from tests.permissions.test_trips_api import (
     ACTORS,
+    NEW_TRIP,
     API,
     as_actor,
     assert_no_identity,
@@ -54,6 +55,19 @@ CASES = {
         lambda f, a: f"{API}/persons/{(getattr(f, a).person if a != 'anon' else f.bob.person).pk}",
         {"display_name": "Synthetic me"},
         (200, 200, 200, 200, 403, *R),
+    ),
+    # Nicknames follow the same rule as names (item 47, D-500).
+    "nickname_kid": (
+        "PATCH", lambda f, a: f"{API}/persons/{f.kid.pk}", {"nickname": "Synthetic Bub"},
+        (200, 403, 403, 403, 403, *R),
+    ),
+    "nickname_alice": (
+        "PATCH", lambda f, a: f"{API}/persons/{f.alice.person.pk}", {"nickname": "Synthetic Al"},
+        (200, 200, 403, 403, 403, *R),
+    ),
+    "nickname_alices_private_person": (
+        "PATCH", lambda f, a: f"{API}/persons/{f.alices_private_person.pk}", {"nickname": "X"},
+        (404, 200, 404, 404, 404, *R),
     ),
     "create_purpose": (
         "POST", lambda f, a: f"{API}/purposes", {"name": "Synthetic conference"},
@@ -110,6 +124,38 @@ def test_rename_and_hide_a_person_you_manage(client, scenario):
     # Family-visible now: Carol sees the new name.
     carol = call(as_actor(client, f, "carol"), "GET", f"{API}/persons").json()
     assert "Synthetic colleague" in {p["display_name"] for p in carol}
+
+
+def test_nickname_round_trip(client, scenario):
+    """Create with a nickname, change it, clear it; lists and the trip's participants show it."""
+    f = scenario
+    as_actor(client, f, "alice")
+    response = call(
+        client, "POST", f"{API}/persons", {"display_name": "Synthetic Gran", "nickname": " Nana "}
+    )
+    assert response.status_code == 201
+    created = response.json()
+    assert (created["display_name"], created["nickname"]) == ("Synthetic Gran", "Nana")
+    path = f"{API}/persons/{created['id']}"
+    assert call(client, "PATCH", path, {"nickname": "Mamaw"}).json()["nickname"] == "Mamaw"
+    listed = {p["id"]: p for p in call(client, "GET", f"{API}/persons").json()}
+    assert listed[created["id"]]["nickname"] == "Mamaw"
+    # Every person in the list carries the field (empty when none).
+    assert all(isinstance(p["nickname"], str) for p in listed.values())
+    trip = call(client, "POST", f"{API}/trips", NEW_TRIP).json()
+    added = call(
+        client, "POST", f"{API}/trips/{trip['id']}/participants", {"person_id": created["id"]}
+    )
+    assert added.status_code == 201, added.content[:300]
+    assert added.json()["person"]["nickname"] == "Mamaw"
+    detail = call(client, "GET", f"{API}/trips/{trip['id']}").json()
+    assert {p["person"]["nickname"] for p in detail["participants"]} >= {"Mamaw"}
+    # An empty string clears it; null is refused like the other fields.
+    assert call(client, "PATCH", path, {"nickname": ""}).json()["nickname"] == ""
+    assert call(client, "PATCH", path, {"nickname": None}).status_code == 422
+    assert call(client, "PATCH", path, {"nickname": "x" * 81}).status_code == 422
+    with as_owner():
+        assert Person.objects.get(pk=created["id"]).nickname == ""
 
 
 @pytest.mark.parametrize(
