@@ -19,6 +19,7 @@ after the first real import.
 | Basic photos | — | — | ~10 GB HDD to start | 2048 px display + 400 px thumbs |
 | Backup outbox | — | — | ≈ size of DB dump + raw + photos (encrypted) on HDD | |
 | Valhalla NA (shared) | 1–2 cores | ~2 GB steady (page cache) | ~100 GB SSD budget; 20–35 GB steady after build, 120–150 GB during a build | build peak RAM ≈ 16–28 GB (§13.5) |
+| Valhalla NA on Adam's desktop (item 48, D-520; not this server) | build: 8 threads on 24 cores; serving: 4 threads, idle between requests | build: 24 GB container limit in a 26 GB WSL2 VM (+ 32 GB swap as insurance), estimate ≈ 20 GB peak; serving: 4 GB limit (tile cache 256 MB/thread, the tar memory-mapped) | ≈ 150 GB during the build, ≈ 25–40 GB after (extract kept for rebuilds) on the desktop's NVMe; nothing on the server | measured figures land in that build's `BUILD_INFO.json`; server cost: none beyond LAN requests ([guide](../valhalla-desktop.md)) |
 | Authentik (separate project) | 1 core | ~2–2.5 GB (server 0.5–0.8 GB, worker 0.5–1 GB, PostgreSQL; no Redis since 2025.10) | ~2 GB | |
 | Immich | separate project, not counted | | | ML container needs x86-64-v2 |
 
@@ -118,7 +119,9 @@ Numbers from the build's `BUILD_INFO.json`, cgroup `memory.peak` and `docker sta
 | Service RAM | 130 MiB idle after the smoke test; **237 MiB peak** after a 15,880-point map-match (1 GiB limit) | a few hundred MB |
 | Latency | route Wichita → Salina (144.7 km): 410 ms first request; map-match of 2,891 points: 312 ms; 15,880 points: 0.8 s | — |
 
-All well inside the estimates. The NA figures in §13.5 remain unmeasured estimates.
+All well inside the estimates. The NA figures in §13.5 remain unmeasured estimates; the first NA
+build runs on Adam's desktop (item 48, D-520), and its `BUILD_INFO.json` (seconds per stage, peak
+anonymous and cgroup memory, sizes) is the measurement to copy here when it lands.
 
 ### 21.3 Measured: GeoNames gazetteer (2026-11-18, work-order item 14)
 

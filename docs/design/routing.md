@@ -231,6 +231,14 @@ them once as drawn points with an `engine` claim (credit only).
   | Duration | ≈ 2–6 h on a Ryzen 5 3600 with NVMe and 4 threads; many hours to days on the current host's HDD (and it lacks the RAM) |
   | Serving | a few hundred MB RAM + OS page cache; tiles memory-mapped |
 
+- **As decided (2026-12-15, D-520, item 48):** Adam approved building and serving North America
+  on his Windows desktop (Core Ultra 7, 32 GB, NVMe; Docker Desktop on WSL2 with 26 GB): 8 build
+  threads in a 24 GB container, served on the LAN to production only (Windows firewall), coverage
+  polygon `north-america` (Natural Earth US + Canada + Mexico, buffered, clipped to Geofabrik's
+  extract polygon). The app falls back when the desktop is off (3 s connect timeout, 60 s skip).
+  `route_legs` routes imported road legs once, self-hosted only. Steps:
+  [valhalla-desktop.md](../valhalla-desktop.md); moving the build to the Ryzen later is its
+  section 7.
 - **Options on a shared 32 GB machine** (all need approval):
   1. **Local build on the Ryzen host (recommended for quarterly rebuilds):** `server_threads=4`
      (sets build concurrency), container `mem_limit: 26g`, a temporary 16 GB swap file on the SSD
