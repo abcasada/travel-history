@@ -1,0 +1,32 @@
+# Desktop override (docs/valhalla-desktop.md, D-520): North America routing served from Adam's
+# Windows desktop (Docker Desktop, WSL2) to the production app on the server over the home LAN.
+# Used only through `./dev valhalla desktop …` (valhalla/desktop.sh); the server's own Valhalla
+# keeps using valhalla/compose.yaml alone.
+#
+# - Port 8002 is published on Windows' interfaces (Docker Desktop forwards it); the Windows
+#   firewall rules in the guide let only the server (192.168.1.5) reach it.
+# - The service (valhalla/serve.sh) waits for the first build, then serves it, and restarts itself
+#   on a new build, so one detached `go` builds and serves without a terminal staying open;
+#   Docker restarts it after a reboot (unless-stopped).
+# - Its own project network: the desktop runs no app stack, and a test of this file on the server
+#   must never join the shared `valhalla` network.
+services:
+  valhalla:
+    entrypoint: ["sh", "/scripts/serve.sh", "${VALHALLA_SERVER_THREADS:-4}"]
+    volumes:
+      - ./serve.sh:/scripts/serve.sh:ro
+    ports:
+      - "${VALHALLA_PUBLISH:-8002}:8002"
+    networks: !override [default]
+    # Tiles are memory-mapped from tiles.tar (page cache, reclaimable); the tile cache is 256 MB
+    # per server thread.
+    mem_limit: ${VALHALLA_MEM_LIMIT:-4g}
+    restart: unless-stopped
+    healthcheck:
+      start_period: 2m
+
+  build:
+    mem_limit: ${VALHALLA_BUILD_MEM_LIMIT:-24g}
+
+networks:
+  default: {}

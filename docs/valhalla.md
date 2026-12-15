@@ -70,6 +70,12 @@ cd valhalla/data && ls builds/ && ln -sfn builds/<previous> current.new && mv -T
 
 ## Swap in North America later (ask Adam first)
 
+**Approved 2026-12-15 (D-520) for Adam's Windows desktop:** the build and the service run there
+and production reaches it over the LAN. Steps: [valhalla-desktop.md](valhalla-desktop.md)
+(`./dev valhalla desktop go|progress|smoke|up|down`, which needs no `.env` or app stack); its
+section 7 moves the finished build to the Ryzen later. The steps below remain the way to build on
+the server itself.
+
 The full North America build is on the stop-and-ask list (CLAUDE.md; Q-4, T44): it needs
 ≈ 16–28 GB RAM and 120–150 GB of free SSD, which this host doesn't have. When approved, on the
 Ryzen host or a rented VM:
