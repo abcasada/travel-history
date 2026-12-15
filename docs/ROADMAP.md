@@ -446,10 +446,13 @@ P1. **[H] Parallel readiness (Adam, 2026-11-23; D-98).** Runs alone, in the main
     - Status: done (2026-12-14; no new decision: the push already flowed through `notify_user`, now tested)
 43j. **[S] Flaky rate-limit test** (added 2026-12-14): `tests/test_production.py::test_public_pages_are_limited_per_address` failed once in the end-of-run full suite (200, not 429) and passed 3/3 alone: its three requests can straddle the limiter's epoch-aligned fixed window under load. Pin the window in the test (pass `now` or patch the clock), same for the CF-Connecting-IP test beside it.
     - Footprint: tests only. Flags: none.
-    - Status: todo
+    - Status: building (2026-12-15, lane 2, with 43l)
 43k. **[S] Restore test: report missing raw files instead of crashing** (added 2026-12-15): `backup/verify_raw.py` stops at the first `history_rawfile` row whose encrypted file is absent (dev's two synthetic rows lost with the HDD), so dev's `./dev restore-test` never checks the rest. Report each as MISSING, verify the others, exit non-zero; say in docs/backups.md that dev's two lost rows are expected.
     - Footprint: backup/, docs. Flags: none.
-    - Status: todo
+    - Status: building (2026-12-15, lane 2, with 43l)
+43l. **[S] Static assets: compressed and cached** (added 2026-12-15): production serves the SPA's hashed assets uncompressed (`main-*.js` 735 KB raw, ~200 KB gzipped; ~2.5 MB first load) with `Cache-Control: max-age=60`, so every visit refetches them (painful on a slow phone link). Pre-compress (gzip + brotli) at image build so WhiteNoise serves them, mark hashed `/app/assets/*` immutable (long max-age), keep `index.html`, `sw.js` and the manifest revalidated; a test per header; check the CSP/headers smoke still passes.
+   - Footprint: `config` (WhiteNoise settings), the Dockerfile, fe:pwa (build). Flags: none.
+   - Status: building (2026-12-15, lane 2, with 43j and 43k)
 43h. **[M] Trip-sheet and e2e fixes** (added 2026-12-12 from NEXT's fix list; after 34, which shares `trips`): the sheet parser's false "arrives after leaving" warning on a round trip whose last leg returns to the first stop; e2e leaves a done trip-sheet batch, person "E2E Sheet Cousin" and tag "e2e" behind (extend `e2e_cleanup`); the go-live smoke test's expectations for Cloudflare's robots.txt and 404s.
     - Footprint: `trips` (sheet parser), `history` (e2e_cleanup), scripts (smoke). Flags: none.
     - Status: done (2026-12-13; D-340)
