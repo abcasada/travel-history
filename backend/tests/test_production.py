@@ -480,7 +480,20 @@ def idp(monkeypatch, settings):
     monkeypatch.setattr(oidc, "client", Fake)
     settings.AUTH_RATE_PER_IP = 2
     settings.LANDING_RATE_PER_IP = 2
+    _pin_the_rate_limit_window(monkeypatch)
     return settings
+
+
+def _pin_the_rate_limit_window(monkeypatch):
+    """Count every request into one window: the limiter's fixed windows are epoch-aligned, so
+    three requests made just before a boundary would otherwise land in two buckets (43j)."""
+    import datetime as dt
+
+    from travel.core import ratelimit
+
+    original = ratelimit.window_start
+    pinned = dt.datetime(2030, 1, 1, 0, 0, 0, tzinfo=dt.UTC)
+    monkeypatch.setattr(ratelimit, "window_start", lambda _now, period: original(pinned, period))
 
 
 @pytest.mark.parametrize(
@@ -496,6 +509,22 @@ def test_public_pages_are_limited_per_address(idp, path, allowed_status):
     assert int(limited["Retry-After"]) >= 1
     other = Client(REMOTE_ADDR="198.51.100.8")
     assert other.get(path).status_code == allowed_status
+
+
+def test_the_limit_holds_when_the_clock_crosses_a_window_boundary(idp, monkeypatch):
+    """The clock sits just before a boundary and ticks over it mid-test; the pinned window keeps
+    the three requests in one bucket."""
+    import datetime as dt
+
+    from django.utils import timezone
+
+    edge = dt.datetime(2030, 1, 1, 0, 0, 59, 999000, tzinfo=dt.UTC)
+    ticks = iter(edge + dt.timedelta(milliseconds=i) for i in range(999))
+    monkeypatch.setattr(timezone, "now", lambda: next(ticks))
+    client = Client(REMOTE_ADDR="198.51.100.20")
+    assert client.get("/auth/login").status_code == 302
+    assert client.get("/auth/login").status_code == 302
+    assert client.get("/auth/login").status_code == 429
 
 
 def test_behind_the_tunnel_the_limit_follows_cf_connecting_ip(idp):
