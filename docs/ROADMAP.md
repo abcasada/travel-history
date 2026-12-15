@@ -353,7 +353,7 @@ P1. **[H] Parallel readiness (Adam, 2026-11-23; D-98).** Runs alone, in the main
    - Adam creates the first family account; it signs in as a Member and, linked, sees its trips.
    - Update PLAN.md, phases.md and the threat model's exposure row (D-73's tracker-only period ends).
    - Footprint: the production stack (`.env.prod` scope, redeploy), docs (threat-model.md). Flags: main-checkout.
-    - Status: done (2026-12-15; live at https://travel.adamcasada.com; localhost redirect URIs removed after Adam's phone sign-in)
+    - Status: done (2026-12-15; live at https://travel.adamcasada.com; the localhost redirect URIs go after Adam's phone sign-in (pending))
 40. **[S] The rest of T38:** the go-live checklist's SMTP, Turnstile, request-access and public-page parts, added to 40d's runbook. Re-tiered [M] → [S] 2026-12-14 (docs only).
     - Footprint: docs (go-live.md). Flags: none.
     - Status: done (2026-12-14; docs/go-live.md "0. Pre-exposure checks" and "Optional extras after go-live" A–D)
