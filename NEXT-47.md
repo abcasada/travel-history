@@ -1,6 +1,9 @@
 # NEXT-47 (person nicknames, the Admin's owner change, trip-sheet check)
 
-Branch item/47 (lane 1). D-500 in docs/decisions.md (renumber at merge if taken).
+Branch item/47 (lane 1), rebased on main after 43jkl (D-510). D-500 in docs/decisions.md.
+Verified 2026-12-15: quick suite 5289 + 561 passed, lint (ruff, mypy, Biome) clean, lane e2e
+green (the first e2e attempt failed to reach the lane's Chrome on port 9223, a startup race;
+the retry passed).
 
 ## Built
 
