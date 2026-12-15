@@ -157,6 +157,19 @@ export function flagLines(flag: FlagOut): { reason: string; lines: string[] } {
       ],
     };
   }
+  if (details.source === "trip_sheet_marker") {
+    // The tab's "Review" field (item 47): the importer's own note to come back to this trip.
+    const note = typeof details.note === "string" ? details.note : "";
+    return {
+      reason: "Marked for review in a trip spreadsheet",
+      lines: [
+        note && !["yes", "y", "x", "true", "1"].includes(note.toLowerCase())
+          ? `The spreadsheet says: “${note}”`
+          : "The spreadsheet marked this trip to be checked.",
+        "Mark it reviewed once you've checked it.",
+      ],
+    };
+  }
   if (Array.isArray(details.flight_records)) {
     return {
       reason,

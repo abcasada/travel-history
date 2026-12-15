@@ -173,7 +173,8 @@ function TripDetail({ trip }: { trip: TripDetailOut }) {
         <TripTags trip={trip} />
         {trip.needs_review && trip.access.review_flags && (
           <p className="mt-2 rounded bg-amber-50 p-2 text-sm text-amber-900" role="status">
-            Something this trip was imported from changed since you edited it.{" "}
+            This trip is waiting for review: something it was imported from changed, or its
+            spreadsheet marked it to be checked.{" "}
             <Link to={tripFlagsUrl(trip.id)} className="font-medium underline">
               Review the changes
             </Link>

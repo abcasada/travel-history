@@ -225,6 +225,31 @@ def test_reimport_updates_an_untouched_trip_and_keeps_missing_rows(alice):
         assert link.last_record.import_batch_id == batch_id
 
 
+def test_a_review_marker_puts_the_trip_on_the_review_list_once(alice):
+    """The tab's "Needs review" field (item 47) opens an `other` flag with its words; a
+    re-import with the same words adds nothing, even once it was marked reviewed."""
+    fields = {**FIELDS, "Needs review": "SYNTHETIC check dates"}
+    fields.pop("Tags")  # four fields, so the example's leg references still land on its stops
+    rows = example(fields=fields)
+    trip = import_once(alice, rows)
+    with rls_context(alice.user.pk):
+        trip.refresh_from_db()
+        (flag,) = ReviewFlag.objects.filter(trip=trip)
+        assert trip.needs_review and trip.edited_in_app_at is None
+    assert (flag.reason, flag.details) == (
+        "other",
+        {"source": "trip_sheet_marker", "note": "SYNTHETIC check dates"},
+    )
+    listed = alice.get(f"{API}/review/flags").json()
+    assert [f["id"] for f in listed] == [flag.pk]
+    assert alice.post(f"{API}/review/flags/{flag.pk}/resolve").status_code == 200
+    rows[0][1] = "Synthetic loop, renamed"  # a changed tab: an update, not identical
+    import_once(alice, rows, name="v2.xlsx")
+    with rls_context(alice.user.pk):
+        assert ReviewFlag.objects.filter(trip=trip).count() == 1
+        assert not Trip.objects.get(pk=trip.pk).needs_review
+
+
 def test_remove_missing_rows_only_when_asked(alice):
     trip = import_once(alice)
     batch_id = upload(alice, workbook({"Loop": changed_rows()}), name="v2.xlsx")

@@ -8,6 +8,7 @@ import re
 import zoneinfo
 from dataclasses import dataclass, field
 from functools import cache
+from typing import Any
 
 from travel.flights import normalize as n
 from travel.geo.gazetteer import fold
@@ -76,6 +77,35 @@ MODES = {
     "other": "other",
 }
 STOP_KINDS = ("lodging", "destination", "visit", "waypoint")
+# Everyday words for the four kinds (item 47): where they slept, what they went to see, where
+# they only passed through. The word itself isn't kept (write "KOA campground" as the Name).
+STOP_KIND_ALIASES = {
+    **{kind: kind for kind in STOP_KINDS},
+    **dict.fromkeys(
+        (
+            "campground", "campsite", "camping", "camp", "rv park", "hotel", "motel", "inn",
+            "cabin", "lodge", "b&b", "bnb", "hostel", "stay", "overnight", "sleep",
+        ),
+        "lodging",
+    ),
+    **dict.fromkeys(("sight", "attraction", "relatives", "family", "friends"), "visit"),
+    **dict.fromkeys(("stopover", "pass through", "passing through", "stop"), "waypoint"),
+}  # fmt: skip
+
+# "~1987", "c. 1987", "about June 1987", "1987?": an approximate date (item 47).
+APPROXIMATE = re.compile(
+    r"^\s*(?:~|≈|c\.|ca\.?|circa|about|around|approximately|approx\.?)\s*|\s*\?\s*$", re.I
+)
+
+
+def approximate(value) -> tuple[bool, Any]:
+    """The value without an approximate marker, and whether it had one (text cells only)."""
+    if not isinstance(value, str):
+        return False, value
+    stripped = APPROXIMATE.sub("", value).strip()
+    return stripped != value.strip(), stripped
+
+
 VISIBILITIES = ("private", "participants", "family")
 
 

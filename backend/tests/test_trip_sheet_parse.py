@@ -280,7 +280,7 @@ def test_unknown_zone_needs_a_time_zone(alice):
 
 def test_stop_and_leg_problems(alice):
     stops = [
-        ["a", "Synthville, KS", "", "hotel", "2015-06-12", "", "", ""],
+        ["a", "Synthville, KS", "", "castle", "2015-06-12", "", "", ""],
         ["A", "Fakeburg", "", "", "2015-06-12 10:00", "2015-06-12 09:00", "", ""],
     ]
     legs = [
@@ -291,7 +291,7 @@ def test_stop_and_leg_problems(alice):
     ]
     tab = one(alice, trip_tab({"Title": "x"}, stops, legs))
     problems = issues(tab, "problem")
-    assert (4, "D", "bad_value") in problems  # kind "hotel"
+    assert (4, "D", "bad_value") in problems  # kind "castle" ("hotel" is lodging since item 47)
     assert (5, "A", "duplicate_label") in problems
     assert (5, "F", "end_before_start") in problems
     assert (8, "C", "bad_reference") in problems
@@ -405,6 +405,68 @@ def test_people_by_full_name_or_nickname(alice):
     # The full name still picks one.
     tab = one(alice, example(fields={"Title": "x", "People": "synth gran example"}))
     assert {p["person_id"] for p in tab.content["trip"]["people"]} == {gran.pk}
+
+
+# --- What the family trips need (item 47) ------------------------------------------------------
+
+
+def test_stop_kinds_take_everyday_words(alice):
+    stops = [list(row) for row in STOPS]
+    for row, word in zip(stops, ("Campground", "motel", "sight", "stopover"), strict=True):
+        row[3] = word
+    tab = one(alice, example(stops=stops))
+    assert [s["kind"] for s in tab.content["stops"]] == ["lodging", "lodging", "visit", "waypoint"]
+    stops[0][3] = "castle"
+    tab = one(alice, example(stops=stops))
+    problem = next(i for i in tab.issues if i.field == "kind")
+    assert problem.reason == "bad_value" and "lodging" in problem.message
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "first", "last"),
+    [
+        ("~1987-06", "1987-07?", "1987-06-01", "1987-07-31"),
+        ("about 1987", "", "1987-01-01", "1987-12-31"),
+        ("c. 1987-06-12", "circa 1987-06-20", "1987-06-12", "1987-06-20"),
+        ("approx. 1990", "approximately 1991", "1990-01-01", "1991-12-31"),
+    ],
+)
+def test_approximate_trip_dates(alice, start, end, first, last):
+    fields = {"Title": "x", "Key": "k", "Start": start, "End": end}
+    tab = one(alice, example(fields=fields, stops=[], legs=[]))
+    trip = tab.content["trip"]
+    assert (trip["start_date"], trip["end_date"], trip["date_precision"]) == (
+        first,
+        last,
+        "approximate",
+    )
+    assert [i for i in tab.issues if i.field in ("start", "end")] == []
+
+
+def test_month_and_year_dates_keep_their_precision(alice):
+    fields = {"Title": "x", "Key": "k", "Start": "1987-06", "End": "1987-07"}
+    trip = one(alice, example(fields=fields, stops=[], legs=[])).content["trip"]
+    assert (trip["start_date"], trip["end_date"], trip["date_precision"]) == (
+        "1987-06-01",
+        "1987-07-31",
+        "month",
+    )
+
+
+@pytest.mark.parametrize(
+    ("label", "value", "review"),
+    [
+        ("Needs review", "check the dates with Dad", "check the dates with Dad"),
+        ("Review", "yes", "yes"),
+        ("Review", "no", None),
+        ("Review", "", None),
+    ],
+)
+def test_review_marker(alice, label, value, review):
+    fields = {"Title": "x", "Key": "k", "People": "me", label: value}
+    tab = one(alice, example(fields=fields))
+    assert tab.content["trip"]["review"] == review
+    assert [i for i in tab.issues if i.field == "review"] == []
 
 
 def test_me_without_a_person(alice):

@@ -139,10 +139,13 @@ INSTRUCTIONS = [
     (
         "Title: required. Key: a short stable name for the trip; re-importing a tab with the same "
         "key updates that trip. If blank, the tab name is the key, so renaming the tab later makes "
-        "a new trip. Start / End: YYYY-MM-DD (or YYYY-MM, YYYY); blank = from the stops and legs. "
-        "Purpose: one of your purposes. People: names of people in the app, separated by ; (me = "
-        "you). Tags: separated by ; (new tags are created). Visibility: private, participants or "
-        "family; blank = the purpose's default. Notes: free text.",
+        "a new trip. Start / End: YYYY-MM-DD (or YYYY-MM, YYYY); blank = from the stops and legs; "
+        "~ or about in front (~1987, about June 1987) or ? after (1987?) makes them approximate. "
+        "Purpose: one of your purposes. People: names or nicknames of people in the app, "
+        "separated by ; (me = you); a name two people share is reported, never guessed. Tags: "
+        "separated by ; (new tags are created). Visibility: private, participants or family; "
+        "blank = the purpose's default. Notes: free text. Needs review: anything written here "
+        "(say, check the dates) puts the trip on the review list with those words.",
         None,
     ),
     ("", None),
@@ -153,8 +156,9 @@ INSTRUCTIONS = [
         "an airport code in capitals (DEN, KDEN), coordinates as lat, lon (35.0961, -106.6699), or "
         "geonames:<id>. A name that fits more than one place is reported with the choices; the "
         "importer never guesses. Name: optional display name. Kind: lodging, destination, visit or "
-        "waypoint (blank = destination). Arrive / Depart: local time YYYY-MM-DD HH:MM, or a date "
-        "only. Time zone: IANA name (America/Denver); blank = the place's own zone. Notes: free "
+        "waypoint (blank = destination); campground, motel, hotel and cabin count as lodging, "
+        "sight as visit, stopover as waypoint. Arrive / Depart: local time YYYY-MM-DD HH:MM, or "
+        "a date only. Time zone: IANA name (America/Denver); blank = the place's own zone. Notes: free "
         "text about the stop, private (never on a public page).",
         None,
     ),

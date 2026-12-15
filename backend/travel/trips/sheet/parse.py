@@ -33,12 +33,14 @@ from .resolve import (
     resolve_place,
 )
 from .values import (
+    STOP_KIND_ALIASES,
     STOP_KINDS,
     VISIBILITIES,
     CellProblem,
     Issue,
     LocalTime,
     StopRef,
+    approximate,
     choice,
     coarsest,
     is_blank,
@@ -54,6 +56,7 @@ from .values import (
 )
 
 MAX_NOTES = 20_000
+MAX_REVIEW_NOTE = 500
 MAX_TITLE = 200
 MAX_KEY = 100
 FLIGHT_COLUMNS = (
@@ -172,6 +175,7 @@ class TabParser:
         self.issues: list[Issue] = []
         self.layout: Layout = find_blocks(raw)
         self.unknown_people: list[str] = []
+        self.approximate_dates = False
         self._zone_cache: dict[tuple, tuple[str, str] | None] = {}
 
     # --- issues -----------------------------------------------------------------------------
@@ -258,11 +262,14 @@ class TabParser:
         cell = self.trip_value(name)
         if cell is None:
             return None
+        rough, raw = approximate(cell.value)
         try:
-            value = local_time(cell.value, cell.number_format)
+            value = local_time(raw, cell.number_format)
         except CellProblem as problem:
             self.trip_issue(name, problem)
             return None
+        if rough and value is not None:
+            self.approximate_dates = True
         if value is not None and value.precision == "exact":
             value = LocalTime(dt.datetime.combine(value.date, dt.time()), "day")
         return value
@@ -381,6 +388,18 @@ class TabParser:
                 "notes", CellProblem("bad_value", "Notes are longer than 20,000 characters")
             )
             notes = notes[:MAX_NOTES]
+        # "Review" / "Needs review": anything there puts the trip on the review list (item 47).
+        cell = self.trip_value("review")
+        review = str(cell.value).strip() if cell is not None and not is_blank(cell.value) else None
+        if review and review.casefold() in ("no", "n", "false", "0", "-"):
+            review = None
+        if review and len(review) > MAX_REVIEW_NOTE:
+            self.trip_issue(
+                "review",
+                CellProblem("bad_value", "Review is longer than 500 characters: cut there"),
+                severity="warning",
+            )
+            review = review[:MAX_REVIEW_NOTE]
         return {
             "title": title or None,
             "default_title": self.raw.name[:MAX_TITLE],
@@ -396,6 +415,7 @@ class TabParser:
             "new_tags": new_tags,
             "visibility": visibility,
             "notes": notes,
+            "review": review,
         }
 
     def trip_people_issue(self, problem: CellProblem, creates: str = "") -> None:
@@ -462,7 +482,7 @@ class TabParser:
                     labels[folded] = row
             stop.name = text(get("name"))[:200] or None
             try:
-                stop.kind = choice(get("kind"), STOP_KINDS, "kind")
+                stop.kind = choice(get("kind"), STOP_KINDS, "kind", STOP_KIND_ALIASES)
             except CellProblem as problem:
                 self.cell_issue(block, row, "kind", problem)
             for name in ("arrive", "depart"):
@@ -972,6 +992,8 @@ class TabParser:
         if last < first:
             self.trip_issue("end", CellProblem("end_before_start", "End is before Start"))
         precision = coarsest([t.precision for t in (start, end) if t is not None] or ["day"])
+        if self.approximate_dates:
+            precision = "approximate"
         return first, last, precision
 
     def assign_keys(self, stops: list[_Stop], legs: list[_Leg]) -> None:

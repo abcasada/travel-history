@@ -9,7 +9,20 @@ from dataclasses import dataclass, field
 from .reader import Cell, RawTab, column_letter
 from .values import header_name, is_blank
 
-TRIP_FIELDS = ("title", "key", "start", "end", "purpose", "people", "tags", "visibility", "notes")
+TRIP_FIELDS = (
+    "title",
+    "key",
+    "start",
+    "end",
+    "purpose",
+    "people",
+    "tags",
+    "visibility",
+    "notes",
+    "review",
+)
+# Other labels a trip field goes by (item 47).
+TRIP_FIELD_ALIASES = {"needs review": "review"}
 
 STOP_COLUMNS = {
     "stop": "label",
@@ -126,6 +139,7 @@ def find_blocks(tab: RawTab) -> Layout:
     first_header = min(i for i in (stops_at, legs_at, len(rows)) if i is not None)
     for number, cells in rows[:first_header]:
         label = header_name(cells[0].value) if cells else ""
+        label = TRIP_FIELD_ALIASES.get(label, label)
         value = cells[1] if len(cells) > 1 else Cell(None)
         if not label:
             if any(not is_blank(c.value) for c in cells):

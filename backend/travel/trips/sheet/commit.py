@@ -253,6 +253,27 @@ def flag_for_review(batch: ImportBatch, plan: p.TabPlan) -> None:
         Trip.objects.filter(pk=trip.pk).update(needs_review=True)
 
 
+MARKER = "trip_sheet_marker"
+
+
+def mark_for_review(trip: Trip, note: str | None) -> None:
+    """The tab's "Review" field (item 47): an open `other` flag on the trip with the words
+    written there, so it shows on /review until marked reviewed. Once per note: a re-import
+    with the same words adds nothing, even after the flag was resolved."""
+    if not note:
+        return
+    if ReviewFlag.objects.filter(
+        trip=trip, reason=ReviewFlag.Reason.OTHER, details__source=MARKER, details__note=note
+    ).exists():
+        return
+    with guarded_write():
+        ReviewFlag.objects.create(
+            trip=trip, reason=ReviewFlag.Reason.OTHER, details={"source": MARKER, "note": note}
+        )
+        # A plain UPDATE (no auto_now): the flag is not an edit of the trip.
+        Trip.objects.filter(pk=trip.pk).update(needs_review=True)
+
+
 class Writer:
     """Writes one tab's content into a trip, as the caller, without marking it edited in the
     app (`in_app=False`)."""
@@ -288,6 +309,7 @@ class Writer:
         for sheet_leg in self.content["legs"]:
             leg = self.new_leg(trip, sheet_leg, stops)
             self.leg_people(leg, sheet_leg, new=True)
+        mark_for_review(trip, sheet.get("review"))
         return trip
 
     def update(self, trip: Trip, only: Selection | None = None) -> None:
@@ -301,6 +323,8 @@ class Writer:
             changes = {k: v for k, v in changes.items() if k in only.trip_fields}
         if changes:
             services.update_trip(self.user, trip, changes, in_app=False)
+        if only is None:
+            mark_for_review(trip, self.content["trip"].get("review"))
         self.add_people(trip, None if only is None else only.people)
         self.add_tags(trip, None if only is None else only.tags)
         existing = {
