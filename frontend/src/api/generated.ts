@@ -688,6 +688,7 @@ export interface ExcludedLegsOut {
 export interface PersonRefOut {
   display_name: string;
   id: number;
+  nickname?: string;
 }
 
 export interface DistanceStatsOut {
@@ -1303,6 +1304,8 @@ export interface LegPatchIn {
 export interface PersonRef {
   display_name: string;
   id: number;
+  /** what the family calls them; empty if none */
+  nickname?: string;
 }
 
 export interface LegPeopleDroppedOut {
@@ -1706,6 +1709,7 @@ export interface OverlapOut {
 export interface OwnerPersonRef {
   display_name: string;
   id: number;
+  nickname?: string;
 }
 
 export interface OwnershipIn {
@@ -1768,6 +1772,8 @@ export interface PersonIn {
      * @maxLength 150
      */
   display_name: string;
+  /** @maxLength 80 */
+  nickname?: string;
   visibility?: PersonVisibility;
 }
 
@@ -1782,6 +1788,8 @@ export interface PersonOut {
   is_me: boolean;
   /** the caller is this person's managing user */
   manages: boolean;
+  /** what the family calls them, shown beside the full name; empty if none */
+  nickname: string;
   visibility: string;
 }
 
@@ -1790,6 +1798,8 @@ export interface PersonOut {
  */
 export interface PersonPatchIn {
   display_name?: string | null;
+  /** empty clears it */
+  nickname?: string | null;
   visibility?: PersonVisibility | null;
 }
 
@@ -2070,6 +2080,42 @@ export interface PushSubscriptionOut {
 
 export interface QueuedOut {
   queued: boolean;
+}
+
+export interface ReassignIn {
+  to_user: number;
+  /**
+     * @minItems 1
+     * @maxItems 500
+     */
+  trips: number[];
+}
+
+export interface ReassignOut {
+  /** pending transfer offers of those trips */
+  offers_withdrawn: number[];
+  to_user: UserRef;
+  /** trips whose owner changed */
+  trips: number[];
+  /** trips the account already owned */
+  unchanged: number[];
+}
+
+export type ReassignOwnerOutRole = typeof ReassignOwnerOutRole[keyof typeof ReassignOwnerOutRole];
+
+
+export const ReassignOwnerOutRole = {
+  admin: 'admin',
+  member: 'member',
+} as const;
+
+export interface ReassignOwnerOut {
+  display_name: string;
+  /** linked to a person (can be put on trips) */
+  has_person: boolean;
+  id: number;
+  is_me: boolean;
+  role: ReassignOwnerOutRole;
 }
 
 export interface RefreshOut {
@@ -2793,6 +2839,8 @@ export interface TripAccessOut {
   merge: boolean;
   /** why contribute is false: a Viewer, or not on the trip; null when it is true */
   read_only: TripAccessOutReadOnly;
+  /** change its owner directly, without an offer (the Admin, item 47) */
+  reassign: boolean;
   reorder_legs: boolean;
   /** see and resolve this trip's review flags */
   review_flags: boolean;
@@ -9661,8 +9709,8 @@ export const getUpdatePersonUrl = (personId: number,) => {
 }
 
 /**
- * Rename a person or change who sees them: their managing user or the Admin. A person
- * the caller can't see answers 404.
+ * Rename a person, change their nickname or who sees them: their managing user or the
+ * Admin. A person the caller can't see answers 404.
  * @summary Update Person
  */
 export const updatePerson = async (personId: number,
@@ -14774,6 +14822,199 @@ export const useDeclineTransfers = <TError = unknown,
       > => {
       return useMutation(getDeclineTransfersMutationOptions(options), queryClient);
     }
+
+export const getReassignTripsUrl = () => {
+
+
+
+
+  return `/api/v1/transfers/reassign`
+}
+
+/**
+ * The Admin changes the owner of trips at once, without an offer, all or nothing: what an
+ * accepted transfer does (purpose by name, detection evidence dropped, the giver's public
+ * sharing reset), audited. Others offer their trips instead (`POST /transfers`).
+ * @summary Reassign Trips
+ */
+export const reassignTrips = async (reassignIn: ReassignIn, options?: Parameters<typeof apiFetch>[1]): Promise<ReassignOut> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<ReassignOut>(getReassignTripsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(reassignIn)
+  }
+);}
+
+
+
+
+
+export const getReassignTripsMutationKey = () => ['reassignTrips'] as const;
+
+export const getReassignTripsMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reassignTrips>>, TError,ReassignTripsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reassignTrips>>, TError,ReassignTripsMutationVariables, TContext> => {
+
+const mutationKey = getReassignTripsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reassignTrips>>, ReassignTripsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  reassignTrips(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReassignTripsMutationResult = NonNullable<Awaited<ReturnType<typeof reassignTrips>>>
+    export type ReassignTripsMutationBody = ReassignIn
+    export type ReassignTripsMutationError = unknown
+    export type ReassignTripsMutationVariables = {data: ReassignIn}
+
+    /**
+ * @summary Reassign Trips
+ */
+export const useReassignTrips = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reassignTrips>>, TError,ReassignTripsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof reassignTrips>>,
+        TError,
+        ReassignTripsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReassignTripsMutationOptions(options), queryClient);
+    }
+
+export const getListReassignOwnersUrl = () => {
+
+
+
+
+  return `/api/v1/transfers/reassign/owners`
+}
+
+/**
+ * Who the Admin may give trips to: active Admins and Members (the Admin included).
+ * @summary List Reassign Owners
+ */
+export const listReassignOwners = async ( options?: Parameters<typeof apiFetch>[1]): Promise<ReassignOwnerOut[]> => {
+
+  return apiFetch<ReassignOwnerOut[]>(getListReassignOwnersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListReassignOwnersQueryKey = () => {
+    return [
+    `/api/v1/transfers/reassign/owners`
+    ] as const;
+    }
+
+
+export const getListReassignOwnersQueryOptions = <TData = Awaited<ReturnType<typeof listReassignOwners>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReassignOwners>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListReassignOwnersQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listReassignOwners>>> = ({ signal }) => listReassignOwners({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listReassignOwners>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListReassignOwnersQueryResult = NonNullable<Awaited<ReturnType<typeof listReassignOwners>>>
+export type ListReassignOwnersQueryError = unknown
+
+
+export function useListReassignOwners<TData = Awaited<ReturnType<typeof listReassignOwners>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReassignOwners>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listReassignOwners>>,
+          TError,
+          Awaited<ReturnType<typeof listReassignOwners>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListReassignOwners<TData = Awaited<ReturnType<typeof listReassignOwners>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReassignOwners>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listReassignOwners>>,
+          TError,
+          Awaited<ReturnType<typeof listReassignOwners>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListReassignOwners<TData = Awaited<ReturnType<typeof listReassignOwners>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReassignOwners>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Reassign Owners
+ */
+
+export function useListReassignOwners<TData = Awaited<ReturnType<typeof listReassignOwners>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReassignOwners>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListReassignOwnersQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getListTransferRecipientsUrl = () => {
 

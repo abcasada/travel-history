@@ -287,6 +287,16 @@ def _transfer_actions():
             ),
             lambda f, u: policy.can_receive_transfers(u),
         ),
+        # The Admin's direct owner change (item 47, D-500): to carol (the Admin when carol acts).
+        "reassign_alice_family_trip": (
+            lambda f, a: _rolled_back(
+                lambda: _merge_call(
+                    "SELECT app.reassign_trips(%s, %s)",
+                    [[family(f).pk], f.admin.pk if a == f.carol else f.carol.pk],
+                )
+            ),
+            lambda f, u: policy.can_reassign_trip(u, family(f)),
+        ),
         "read_alices_offer_to_carol": (
             lambda f, a: _with_offer(
                 f, a, f.carol, lambda o: TransferOffer.objects.filter(pk=o.pk).exists()
@@ -1120,6 +1130,7 @@ MATRIX = {
     "offer_alice_family_trip":                  (F, T, F, F, F, F, F),
     "accept_trip_offer_to_self":                (T, T, T, T, F, F, F),
     "read_alices_offer_to_carol":               (F, T, F, T, F, F, F),
+    "reassign_alice_family_trip":               (T, F, F, F, F, F, F),
     # Public sharing (item 38, D-420): the owner alone shares and picks photos; core editors
     # see the preview; every active account keeps its own public profile.
     "share_alice_family_trip":                  (F, T, F, F, F, F, F),

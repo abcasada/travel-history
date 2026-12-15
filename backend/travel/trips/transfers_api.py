@@ -18,7 +18,7 @@ from ninja.errors import HttpError
 
 from travel.core import policy
 
-from . import transfers
+from . import reassign, transfers
 from .api import UserRef
 from .models import TransferOffer
 from .services import TripError
@@ -202,3 +202,56 @@ def withdraw_transfers(request, payload: TransferIdsIn):
     except TripError as error:
         _fail(error)
     return _out(request.user, offers)
+
+
+# --- The Admin's direct owner change (item 47, D-500) -----------------------------------------
+
+
+class ReassignOwnerOut(Schema):
+    id: int
+    display_name: str
+    role: Literal["admin", "member"]
+    has_person: bool = Field(description="linked to a person (can be put on trips)")
+    is_me: bool
+
+
+class ReassignIn(Schema):
+    trips: list[int] = Field(min_length=1, max_length=500)
+    to_user: int
+
+
+class ReassignOut(Schema):
+    trips: list[int] = Field(description="trips whose owner changed")
+    unchanged: list[int] = Field(description="trips the account already owned")
+    to_user: UserRef
+    offers_withdrawn: list[int] = Field(description="pending transfer offers of those trips")
+
+
+@router.get(
+    "/transfers/reassign/owners",
+    response=list[ReassignOwnerOut],
+    operation_id="listReassignOwners",
+)
+def list_reassign_owners(request):
+    """Who the Admin may give trips to: active Admins and Members (the Admin included)."""
+    if not policy.is_admin(request.user):
+        raise HttpError(403, "only the Admin changes a trip's owner directly")
+    return reassign.owners(request.user)
+
+
+@router.post("/transfers/reassign", response=ReassignOut, operation_id="reassignTrips")
+def reassign_trips(request, payload: ReassignIn):
+    """The Admin changes the owner of trips at once, without an offer, all or nothing: what an
+    accepted transfer does (purpose by name, detection evidence dropped, the giver's public
+    sharing reset), audited. Others offer their trips instead (`POST /transfers`)."""
+    _family(request)
+    try:
+        result = reassign.reassign(request.user, payload.trips, payload.to_user)
+    except TripError as error:
+        _fail(error)
+    return {
+        "trips": result["trips"],
+        "unchanged": result["unchanged"],
+        "to_user": transfers.names([payload.to_user])[payload.to_user],
+        "offers_withdrawn": result["offers_withdrawn"],
+    }

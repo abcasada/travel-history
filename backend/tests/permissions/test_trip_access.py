@@ -44,8 +44,9 @@ FLAGS = (
 )
 
 
-def block(*values):
-    return dict(zip(FLAGS, values, strict=True))
+def block(*values, reassign=False):
+    """`reassign` (item 47, D-500) is the Admin's alone, so it is false unless given."""
+    return {**dict(zip(FLAGS, values, strict=True)), "reassign": reassign}
 
 
 # Alice's family trip: alice owns it; bob (Member) and victor (Viewer) are on it; carol (Member)
@@ -53,7 +54,7 @@ def block(*values):
 FAMILY_TRIP = {
     "alice": block(T, T, T, "core", T, T, T, T, T, T, T, F, T, T, None),
     "bob": block(F, F, T, "contribution", F, F, F, F, T, F, F, T, F, F, None),
-    "admin": block(T, F, F, "core", T, T, T, T, T, F, T, F, F, F, "not_on_trip"),
+    "admin": block(T, F, F, "core", T, T, T, T, T, F, T, F, F, F, "not_on_trip", reassign=T),
     "carol": block(F, F, F, None, F, F, F, F, F, F, F, F, F, F, "not_on_trip"),
     "victor": block(F, F, F, None, F, F, F, F, F, F, F, F, F, F, "viewer"),
 }
@@ -97,6 +98,7 @@ def _policy_flags(user, trip) -> dict:
         "merge": policy.can_merge_trip(user, trip),
         "join": policy.can_join_into(user, trip),
         "transfer": policy.can_offer_trip(user, trip),
+        "reassign": policy.can_reassign_trip(user, trip),
         "share": policy.can_share_trip(user, trip),
     }
 

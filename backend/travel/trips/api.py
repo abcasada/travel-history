@@ -134,6 +134,9 @@ class TripAccessOut(Schema):
     transfer: bool = Field(
         description="offer this trip to another account (its owner, Viewers too; item 35)"
     )
+    reassign: bool = Field(
+        description="change its owner directly, without an offer (the Admin, item 47)"
+    )
     share: bool = Field(
         description="share it publicly, change how, or stop (its owner, an Admin or Member; "
         "item 38)"

@@ -30,6 +30,7 @@ from travel.history.models import HomePeriod, PlaceHint
 from travel.media import processing, store
 from travel.media.models import Media
 from travel.public import builder
+from travel.trips import reassign
 from travel.trips.models import (
     LegParticipantOverride,
     Place,
@@ -823,6 +824,31 @@ def test_a_transferred_trip_stops_being_public(from_home):
         trip.refresh_from_db()
     assert (trip.visibility, trip.public_mode) == ("family", "")
     assert trip.public_slug != old_slug and len(trip.public_slug) == 22
+    assert snapshot(trip.pk) is None
+
+
+def test_the_admins_direct_owner_change_resets_sharing_like_a_transfer(from_home):
+    """Item 47 (D-500): the Admin's "Change owner" (here the server command's path, the same
+    SQL core) withdraws the page and clears the giver's times, words, picks and link (N-2)."""
+    alice, trip = from_home
+    assert snapshot(trip.pk) is not None
+    old_slug = trip.public_slug
+    with as_owner():
+        Media.objects.create(
+            trip=trip, author=alice, display_path="x/a.webp", thumb_path="x/a-t.webp",
+            public_selected=True, public_consent=True,
+        )  # fmt: skip
+        Trip.objects.filter(pk=trip.pk).update(
+            public_show_times=True, public_description="Giver's words"
+        )
+        carol = user_with_person(display_name="Carol")
+        reassign.reassign_as_operator([trip], carol)
+        trip.refresh_from_db()
+        picked = Media.objects.filter(trip=trip, public_selected=True).count()
+    assert trip.owner_id == carol.pk
+    assert (trip.visibility, trip.public_mode) == ("family", "")
+    assert trip.public_show_times is False and trip.public_description == ""
+    assert trip.public_slug != old_slug and picked == 0
     assert snapshot(trip.pk) is None
 
 

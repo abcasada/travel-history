@@ -444,6 +444,27 @@ def can_offer_trip(user, trip: Trip) -> bool:
     return is_family(user) and trip.owner_id == user.pk and trip.status == "confirmed"
 
 
+def can_reassign_trip(user, trip: Trip, *, on_trip: bool | None = None) -> bool:
+    """Change a trip's owner directly, without an offer (item 47, D-500, Adam's request): the
+    Admin, on a confirmed trip they can see, as for core edits (vis). Everyone else hands trips
+    on by offer (`can_offer_trip`). `app.can_reassign_trip` and `app.reassign_trips` agree."""
+    return (
+        is_admin(user)
+        and trip.status == "confirmed"
+        and can_view_trip(user, trip, on_trip=on_trip)
+    )
+
+
+def can_own_trips(target: User) -> bool:
+    """Who may be given trips: an active Admin or Member (a Viewer's trips are frozen, D-300;
+    `app.can_own_trips`)."""
+    return bool(target.is_active and target.role in (Role.ADMIN, Role.MEMBER))
+
+
+def can_reassign_trip_to(user, trip: Trip, target: User) -> bool:
+    return can_reassign_trip(user, trip) and can_own_trips(target)
+
+
 def can_offer_vehicle(user, vehicle: Vehicle) -> bool:
     """Offer a vehicle: its managing user only (not the Admin managing it as Admin), and not one
     merged into another."""
@@ -503,6 +524,7 @@ def trip_access(user, trip: Trip, *, on_trip: bool | None = None) -> dict:
         "merge": can_merge_trip(user, trip, on_trip=on_trip),
         "join": can_join_into(user, trip, on_trip=on_trip),
         "transfer": can_offer_trip(user, trip),
+        "reassign": can_reassign_trip(user, trip, on_trip=on_trip),
         "share": can_share_trip(user, trip),
         "read_only": read_only,
     }

@@ -6089,6 +6089,11 @@
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "nickname": {
+            "default": "",
+            "title": "Nickname",
+            "type": "string"
           }
         },
         "required": [
@@ -6312,6 +6317,12 @@
             "title": "Display Name",
             "type": "string"
           },
+          "nickname": {
+            "default": "",
+            "maxLength": 80,
+            "title": "Nickname",
+            "type": "string"
+          },
           "visibility": {
             "allOf": [
               {
@@ -6357,6 +6368,11 @@
             "title": "Manages",
             "type": "boolean"
           },
+          "nickname": {
+            "description": "what the family calls them, shown beside the full name; empty if none",
+            "title": "Nickname",
+            "type": "string"
+          },
           "visibility": {
             "title": "Visibility",
             "type": "string"
@@ -6365,6 +6381,7 @@
         "required": [
           "id",
           "display_name",
+          "nickname",
           "visibility",
           "is_me",
           "has_account",
@@ -6390,6 +6407,19 @@
             ],
             "title": "Display Name"
           },
+          "nickname": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "empty clears it",
+            "title": "Nickname"
+          },
           "visibility": {
             "anyOf": [
               {
@@ -6413,6 +6443,12 @@
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "nickname": {
+            "default": "",
+            "description": "what the family calls them; empty if none",
+            "title": "Nickname",
+            "type": "string"
           }
         },
         "required": [
@@ -6431,6 +6467,11 @@
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "nickname": {
+            "default": "",
+            "title": "Nickname",
+            "type": "string"
           }
         },
         "required": [
@@ -7494,6 +7535,106 @@
           "queued"
         ],
         "title": "QueuedOut",
+        "type": "object"
+      },
+      "ReassignIn": {
+        "properties": {
+          "to_user": {
+            "title": "To User",
+            "type": "integer"
+          },
+          "trips": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Trips",
+            "type": "array"
+          }
+        },
+        "required": [
+          "trips",
+          "to_user"
+        ],
+        "title": "ReassignIn",
+        "type": "object"
+      },
+      "ReassignOut": {
+        "properties": {
+          "offers_withdrawn": {
+            "description": "pending transfer offers of those trips",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Offers Withdrawn",
+            "type": "array"
+          },
+          "to_user": {
+            "$ref": "#/components/schemas/UserRef"
+          },
+          "trips": {
+            "description": "trips whose owner changed",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Trips",
+            "type": "array"
+          },
+          "unchanged": {
+            "description": "trips the account already owned",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Unchanged",
+            "type": "array"
+          }
+        },
+        "required": [
+          "trips",
+          "unchanged",
+          "to_user",
+          "offers_withdrawn"
+        ],
+        "title": "ReassignOut",
+        "type": "object"
+      },
+      "ReassignOwnerOut": {
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "has_person": {
+            "description": "linked to a person (can be put on trips)",
+            "title": "Has Person",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_me": {
+            "title": "Is Me",
+            "type": "boolean"
+          },
+          "role": {
+            "enum": [
+              "admin",
+              "member"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "display_name",
+          "role",
+          "has_person",
+          "is_me"
+        ],
+        "title": "ReassignOwnerOut",
         "type": "object"
       },
       "RefreshOut": {
@@ -10627,6 +10768,11 @@
             "description": "why contribute is false: a Viewer, or not on the trip; null when it is true",
             "title": "Read Only"
           },
+          "reassign": {
+            "description": "change its owner directly, without an offer (the Admin, item 47)",
+            "title": "Reassign",
+            "type": "boolean"
+          },
           "reorder_legs": {
             "title": "Reorder Legs",
             "type": "boolean"
@@ -10670,6 +10816,7 @@
           "merge",
           "join",
           "transfer",
+          "reassign",
           "share",
           "read_only"
         ],
@@ -15936,7 +16083,7 @@
     },
     "/api/v1/persons/{person_id}": {
       "patch": {
-        "description": "Rename a person or change who sees them: their managing user or the Admin. A person\nthe caller can't see answers 404.",
+        "description": "Rename a person, change their nickname or who sees them: their managing user or the\nAdmin. A person the caller can't see answers 404.",
         "operationId": "updatePerson",
         "parameters": [
           {
@@ -18472,6 +18619,82 @@
           }
         ],
         "summary": "Decline Transfers",
+        "tags": [
+          "transfers"
+        ]
+      }
+    },
+    "/api/v1/transfers/reassign": {
+      "post": {
+        "description": "The Admin changes the owner of trips at once, without an offer, all or nothing: what an\naccepted transfer does (purpose by name, detection evidence dropped, the giver's public\nsharing reset), audited. Others offer their trips instead (`POST /transfers`).",
+        "operationId": "reassignTrips",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReassignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReassignOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "Reassign Trips",
+        "tags": [
+          "transfers"
+        ]
+      }
+    },
+    "/api/v1/transfers/reassign/owners": {
+      "get": {
+        "description": "Who the Admin may give trips to: active Admins and Members (the Admin included).",
+        "operationId": "listReassignOwners",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReassignOwnerOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BrowserSession": []
+          },
+          {
+            "OidcBearer": []
+          }
+        ],
+        "summary": "List Reassign Owners",
         "tags": [
           "transfers"
         ]
