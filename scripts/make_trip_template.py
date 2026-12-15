@@ -158,8 +158,8 @@ INSTRUCTIONS = [
         "importer never guesses. Name: optional display name. Kind: lodging, destination, visit or "
         "waypoint (blank = destination); campground, motel, hotel and cabin count as lodging, "
         "sight as visit, stopover as waypoint. Arrive / Depart: local time YYYY-MM-DD HH:MM, or "
-        "a date only. Time zone: IANA name (America/Denver); blank = the place's own zone. Notes: free "
-        "text about the stop, private (never on a public page).",
+        "a date only. Time zone: IANA name (America/Denver); blank = the place's own zone. "
+        "Notes: free text about the stop, private (never on a public page).",
         None,
     ),
     ("", None),
