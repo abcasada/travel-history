@@ -12,6 +12,7 @@
 #   stop-build  stop a running build (its directory is removed on the next go)
 set -euo pipefail
 cd "$(dirname "$0")"
+mkdir -p data
 
 # Tuned for a 24-core machine with a 26 GB WSL2 VM (the decision in D-520 and the guide):
 # 8 threads keeps the estimated peak near 20 GB inside a 24 GB container limit; swap is the
@@ -31,7 +32,11 @@ port="${VALHALLA_PUBLISH##*:}"
 
 vc() { docker compose -p "$project" -f compose.yaml -f compose.desktop.yaml "$@"; }
 die() { echo "error: $*" >&2; exit 1; }
-build_state() { docker inspect -f '{{.State.Status}}' "$builder" 2>/dev/null || echo none; }
+build_state() {
+  local s
+  s=$(docker inspect -f '{{.State.Status}}' "$builder" 2>/dev/null) || s=none
+  echo "${s:-none}"
+}
 
 preflight() {
   docker info >/dev/null 2>&1 || die "Docker isn't reachable from this shell. Start Docker Desktop and turn on
