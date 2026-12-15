@@ -194,7 +194,8 @@ production_headers() {  # description
   [[ "$(header strict-transport-security)" == max-age=* ]] || missing+=("HSTS")
   [ "$(header x-content-type-options)" = nosniff ] || missing+=("nosniff")
   [ "$(header x-frame-options)" = DENY ] || missing+=("X-Frame-Options")
-  [ "$(header referrer-policy)" = same-origin ] || missing+=("Referrer-Policy")
+  # Public pages send the stricter no-referrer (public/views.py), the rest same-origin.
+  [[ "$(header referrer-policy)" =~ ^(same-origin|no-referrer)$ ]] || missing+=("Referrer-Policy")
   [ "$(header cross-origin-opener-policy)" = same-origin ] || missing+=("COOP")
   csp="$(header content-security-policy)"
   [[ "$csp" == *"default-src"* && "$csp" == *"frame-ancestors 'none'"* ]] || missing+=("CSP")
