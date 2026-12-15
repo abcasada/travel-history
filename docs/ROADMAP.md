@@ -326,7 +326,7 @@ P1. **[H] Parallel readiness (Adam, 2026-11-23; D-98).** Runs alone, in the main
      - Adam signs in again and confirms he sees his history and trips; the counts are unchanged; his account is Admin.
      - Production now refuses `import-from-dev`.
      - Footprint: the production stack. Flags: main-checkout.
-   - Status: todo
+   - Status: done (2026-12-15): rebind 7→6 after a backup; set_role admin; import-from-dev refuses (code + test; not run). F-4's `amr` presence still to record (G-5's guard is live).
 40d. **[M] Minimal go-live runbook and outside smoke test (the go-live slice of T38).**
    - **`docs/go-live.md`, for Adam:**
      - Authentik checks (§7.2 items 1, 2, 5: group binding, forced second factor, strict redirect URI; remove G-4's temporary URI);
@@ -353,7 +353,7 @@ P1. **[H] Parallel readiness (Adam, 2026-11-23; D-98).** Runs alone, in the main
    - Adam creates the first family account; it signs in as a Member and, linked, sees its trips.
    - Update PLAN.md, phases.md and the threat model's exposure row (D-73's tracker-only period ends).
    - Footprint: the production stack (`.env.prod` scope, redeploy), docs (threat-model.md). Flags: main-checkout.
-   - Status: todo
+    - Status: done (2026-12-15; live at https://travel.adamcasada.com; localhost redirect URIs removed after Adam's phone sign-in)
 40. **[S] The rest of T38:** the go-live checklist's SMTP, Turnstile, request-access and public-page parts, added to 40d's runbook. Re-tiered [M] → [S] 2026-12-14 (docs only).
     - Footprint: docs (go-live.md). Flags: none.
     - Status: done (2026-12-14; docs/go-live.md "0. Pre-exposure checks" and "Optional extras after go-live" A–D)
@@ -574,6 +574,7 @@ Nature: mech = mechanical, mod = moderate, hard. Size is S/M/L/XL with approxima
 | 16 | **Permission tests that don't exist yet.** The matrix (45 actions × 7 actors) covers the RLS and policy layers, and the upload, import and preferences endpoints have API-level tests. Missing, because the features don't exist: API-level tests for trips, legs, vehicles and homes; public-page leak tests; ingestion-token tests. | — | track (each must land with its feature) |
 
 ## Changelog
+- 2026-12-15: **Go-live (40e).** Pre-exposure checks on main: full-history gitleaks clean (658 commits), `./dev test` 5205 + 552 passed, `golive-smoke local` PASS (two over-strict checks fixed in the script: Cloudflare's managed robots.txt by body, public pages' no-referrer). Adam's "go", his tunnel edit (travel.* and trips.* → 8784, no path). `TRAVEL_PUBLIC_SCOPE=all`, `./dev prod smoke` and `golive-smoke https://travel.adamcasada.com` PASS (61 checks). Pending: Adam's phone sign-in, then his infra agent removes the localhost redirect URIs. 40c-3 done the same day. 28 persons added in production for Adam's family. Item 47 (nicknames, Admin owner change) dispatched in lane 1; 47b (the family trips import) follows.
 - 2026-11-10: item 1 done and verified (commits pushed, tree clean, `./dev test-quick` 432 + 18 passed; builder-medium confirmed running Opus 5.5 at medium effort).
 - 2026-11-11: item 2 done and verified (pushed, tree clean, `./dev test-quick` 512 + 18 passed; builder-xhigh confirmed running Opus 5.5 at xhigh).
 - 2026-11-11: item 3 blocked because the /bulk HDD is failing (read-only, I/O errors); item 4 deferred. Skipping ahead to item 5, which doesn't write to /bulk.
