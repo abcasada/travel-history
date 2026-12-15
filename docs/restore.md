@@ -3,6 +3,12 @@
 Automated end-to-end check (throwaway key, scratch database): `./dev prod restore-test` for
 production, `./dev restore-test` for development.
 
+Step 4 (`backup/verify_raw.py`) prints `MISSING <path>` for every database row whose encrypted raw
+file is absent, still verifies all the others, and exits non-zero at the end. Dev's `history_rawfile`
+has two synthetic rows whose files were lost with the old HDD, so `./dev restore-test` reporting
+exactly those two as MISSING (and failing) is expected; production should report none. The
+script's test: `python3 -m unittest backup/test_verify_raw.py`.
+
 ## Full restore onto a new or rebuilt server
 
 1. Install Docker; clone the repository; run `./dev prod init`, then replace the generated
