@@ -134,6 +134,11 @@ Adam adds `OIDC_ISSUER` (the Authentik provider's issuer,
 `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` (item 40c; auth.md §7.2) and `AGE_RECIPIENT` himself,
 then runs `./dev prod up` to apply them (it recreates only the containers whose settings
 changed, with the deployed image).
+The Android companion's provider (auth.md §7.2 item 3) goes beside them as
+`OIDC_EXTRA_ISSUERS=https://auth.adamcasada.com/application/o/travel-companion/` and
+`OIDC_EXTRA_AUDIENCES=<its public client id>` (not secret; set in 40c-2). They are accepted on
+bearer tokens only; production refuses an extra issuer that isn't `https://` (D-490). Both
+providers sign with the same key, so the web provider's JWKS validates the companion's tokens.
 Until `AGE_RECIPIENT` is set, the nightly backup only logs a warning and `backup-now` refuses.
 
 ## Public names
@@ -280,6 +285,35 @@ moved into `scripts/import-from-dev.sh`, passed the same way (the raw file alrea
 compared, not copied again); dev still had its 2 accounts and 193,033 points. The backup gate (an encrypted
 backup with the real key) stays open until `AGE_RECIPIENT` is set.
 
+**Final copy, 2026-12-15 (item 40c-2, deployed commit 25df4c7):** `./dev manage migrate` in dev
+(nothing to apply), `./dev prod deploy` (smoke PASS), then `./dev prod import-from-dev`: exit 0,
+53 checks identical, 1 raw file verified. Counts after the copy, dev → production: accounts
+2 → 1, import batches 3 → 1, points 193,033 → 193,009 (batch 33), segments 53,448 → 53,438,
+roll-ups 678,964 → 678,836, places 31 → 7, persons 2 → 1, raw files 3 → 1 (the differences are
+dev-member's synthetic rows, pruned); trips 1, legs 3, stops 5, home periods 8, territory visits
+18 equal. The reference data came with the copy (countries 258, regions 4,596, US counties
+3,235, territories 7,975 with 52,673 pieces, GeoNames 385,097, airports 86,371, 10 dataset
+versions; 195 policies on both sides), and no place is left ungeocoded, so `load_boundaries`,
+`build_territories` and `geocode_places` weren't needed; `rebuild_territories` ran as a check
+(1 user ok). `./dev prod smoke` PASS, `./dev prod backup-now` exit 0 (encrypted, `AGE_RECIPIENT`).
+
+**Discovery and keys from inside production's `web` (2026-12-15):** through the public name
+`auth.adamcasada.com`, the app's own client (`travel.accounts.oidc.metadata()` and `jwks()` in
+`./dev prod shell`, or `docker exec travel-history-prod-web-1 python manage.py shell -c …`)
+loads the discovery document: the issuer matches `OIDC_ISSUER`, every endpoint is https on that
+host, RS256, PKCE S256, scopes openid/email/profile, `amr` among `claims_supported`; one RSA
+key. The companion provider's discovery answers too, and its JWKS has the same key id.
+`curl -s -o /dev/null -w '%{http_code} %{redirect_url}' http://localhost:8784/auth/login` answers
+302 to `https://auth.adamcasada.com/application/o/authorize/` with
+`redirect_uri=http://localhost:8784/auth/callback`, `scope=openid email profile`, S256, state and
+nonce; Authentik answers that authorize URL with 302 into its login flow.
+
+**Cloudflare and the User-Agent:** Cloudflare answers error 1010 (403) on `auth.adamcasada.com`
+to Python's default `urllib` User-Agent. Nothing in the sign-in path uses `urllib` (or
+PyJWKClient): discovery, the token exchange (Authlib) and both JWKS fetches use `requests`,
+whose default `python-requests/<version>` passes and carries no personal data (rule 13). New
+server-to-server calls to Authentik must use `requests` too, or set a generic User-Agent.
+
 ## Handing the copied account to Adam's Authentik sign-in (G-3)
 
 Item 40c-3, with the commands built in 40c-1 (D-104, auth.md §7.8). Adam's first Authentik sign-in
@@ -288,13 +322,14 @@ by email. The copied account (`dev-admin`, Admin, all the data) still carries th
 identity, which production can't sign in with. Then:
 
 1. `./dev prod manage rebind_identity` lists the accounts: the new one (Member, Authentik's
-   issuer, only its default purposes) and the copied one (Admin, the mock's `http://` issuer,
-   all the rows).
+   issuer, only its default purposes) and the copied one (the mock's `http://` issuer, all the
+   rows). The copied account is a **Member** (dev never ran `set_role` for `dev-admin`), so
+   after the rebind run `./dev prod manage set_role <Adam's Authentik email> admin`.
 2. `./dev prod manage rebind_identity NEW OLD` is the dry run: it prints the identity that moves,
    the rows the copied account keeps, what is deleted with the empty account and how many
    sessions end.
 3. The same with `--execute` does it in one transaction and writes an audit log row. Adam signs
-   in again (his session ended) and lands on the copied account, still Admin.
+   in again (his session ended) and lands on the copied account, Admin after `set_role`.
 
 It refuses anything else: the wrong way round, an account that owns data, an identity from
 another provider, a target that already has a real identity. Afterwards `import-from-dev` is
