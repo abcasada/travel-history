@@ -125,6 +125,7 @@ def test_production_needs_hsts_once_the_whole_app_is_public():
         ({"DJANGO_SECRET_KEY": "django-insecure-" + "x" * 40}, "DJANGO_SECRET_KEY must be"),
         ({"OIDC_BACKCHANNEL_URL": "http://oidc:8080"}, "OIDC_BACKCHANNEL_URL is for development"),
         ({"OIDC_ISSUER": "http://192.0.2.1:8781/default"}, "OIDC_ISSUER must be an https://"),
+        ({"OIDC_EXTRA_ISSUERS": "http://192.0.2.1:8781/android"}, "OIDC_EXTRA_ISSUERS must be"),
         ({"TRAVEL_CANONICAL_HOST": "elsewhere.example"}, "TRAVEL_CANONICAL_HOST must be one of"),
         ({"TRAVEL_PUBLIC_SCOPE": "everything"}, "TRAVEL_PUBLIC_SCOPE must be"),
         ({"TRAVEL_PUBLIC_HOSTS": f"{CANONICAL},localhost"}, "must not name localhost"),

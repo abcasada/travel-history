@@ -38,6 +38,9 @@ x-backend-env: &backend-env
   OIDC_ISSUER: ${OIDC_ISSUER:-}
   OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
   OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+  # The Android companion's provider (auth.md §7.2 item 3): its issuer and client id, for
+  # bearer tokens.
+  OIDC_EXTRA_ISSUERS: ${OIDC_EXTRA_ISSUERS:-}
   OIDC_EXTRA_AUDIENCES: ${OIDC_EXTRA_AUDIENCES:-}
   SMTP_HOST: ${SMTP_HOST:-}
   SMTP_PORT: ${SMTP_PORT:-587}

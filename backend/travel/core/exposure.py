@@ -306,6 +306,9 @@ def production_problems(conf: Mapping[str, Any]) -> list[str]:
     issuer = conf["OIDC_ISSUER"]
     if issuer and not issuer.startswith("https://"):
         problems.append("OIDC_ISSUER must be an https:// address (no mock provider)")
+    extra = [i for i in conf.get("OIDC_ACCEPTED_ISSUERS", []) if i != issuer]
+    if any(not i.startswith("https://") for i in extra):
+        problems.append("OIDC_EXTRA_ISSUERS must be https:// addresses (no mock provider)")
     signs_in = not conf["TRAVEL_INGEST_ONLY"]  # compose.prod.yaml blanks `ingest`'s secret
     if signs_in and not issuer and conf["TRAVEL_PUBLIC_SCOPE"] == "all":
         # Without an issuer the claims checks skip the issuer comparison (F-9, D-107).
