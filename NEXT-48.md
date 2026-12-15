@@ -52,6 +52,11 @@ for the next minute.
 - Docs: valhalla-desktop.md (incl. section 7, the Ryzen move), valhalla.md, production.md,
   threat-model.md, resource-budget.md, routing.md §13.5, decisions D-520, PLAN.md (D-520, Q-4).
 
+## Tests (lane)
+
+Quick suite 5224 + 552 passed (exit 0); lint exit 0; e2e exit 0; config tests rerun after the
+compose/.env.example change: 147 passed.
+
 ## Open
 
 - Real NA build numbers: copy the desktop's BUILD_INFO.json figures into resource-budget.md §21.2,
