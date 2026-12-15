@@ -225,3 +225,101 @@ test("the first-login welcome shows offers waiting", async () => {
   expect(within(section).getByText("Synthetic lake weekend")).toBeInTheDocument();
   expect(within(section).getByRole("button", { name: "Accept" })).toBeInTheDocument();
 });
+
+// --- The Admin's direct owner change (item 47, D-500) ------------------------------------------
+
+const ADMIN_ME = { ...ME, role: "admin" } as MeOut;
+const OWNERS = {
+  path: "/api/v1/transfers/reassign/owners",
+  body: [
+    { ...ALICE, role: "member", has_person: true, is_me: false },
+    { id: ME.id, display_name: "Synthetic Admin", role: "admin", has_person: true, is_me: true },
+  ],
+};
+
+test("the Admin changes one trip's owner from its page, without an offer", async () => {
+  const user = userEvent.setup();
+  const { fetchMock } = renderAt(
+    "/trips/10",
+    [
+      MAP,
+      OWNERS,
+      {
+        path: "/api/v1/trips/10",
+        body: makeDetail({ id: 10, access: { ...ACCESS.admin, reassign: true } }),
+      },
+      {
+        method: "POST",
+        path: "/api/v1/transfers/reassign",
+        body: { trips: [10], unchanged: [], to_user: ALICE, offers_withdrawn: [] },
+      },
+    ],
+    ADMIN_ME,
+  );
+  await user.click(await screen.findByRole("button", { name: "Change owner…" }));
+  const form = screen.getByRole("form", { name: "Change owner" });
+  expect(within(form).getByText(/without an offer to accept/)).toBeInTheDocument();
+  await user.selectOptions(within(form).getByLabelText("New owner"), "Synthetic Alice (Member)");
+  await user.click(within(form).getByRole("button", { name: "Change owner" }));
+  expect(await screen.findByText(/1 trip now belongs to/)).toBeInTheDocument();
+  expect(lastBody(fetchMock, "POST", "/api/v1/transfers/reassign")).toEqual({
+    trips: [10],
+    to_user: 2,
+  });
+});
+
+test("only a trip whose block says reassign shows Change owner", async () => {
+  renderAt(
+    "/trips/10",
+    [MAP, { path: "/api/v1/trips/10", body: makeDetail({ id: 10, access: ACCESS.owner }) }],
+    ADMIN_ME,
+  );
+  expect(await screen.findByRole("heading", { level: 2 })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Change owner…" })).toBeNull();
+});
+
+test("the bulk bar's Change owner is the Admin's, for every selected trip at once", async () => {
+  const user = userEvent.setup();
+  const admin = { ...ACCESS.admin, reassign: true };
+  const trips = [
+    makeTrip({ id: 10, title: "Synthetic lake weekend", access: admin }),
+    makeTrip({ id: 11, title: "Synthetic coast drive", access: admin }),
+  ];
+  const routes = [
+    MAP,
+    OWNERS,
+    { path: "/api/v1/trips", body: { count: 2, items: trips } },
+    {
+      method: "POST",
+      path: "/api/v1/transfers/reassign",
+      body: { trips: [10], unchanged: [11], to_user: ALICE, offers_withdrawn: [] },
+    },
+    transfers({}),
+  ];
+  const { fetchMock } = renderAt("/trips", routes, ADMIN_ME);
+  await screen.findByRole("link", { name: /Synthetic lake weekend/ });
+  await user.keyboard("jxjx");
+  const bar = screen.getByRole("region", { name: "Selected trips" });
+  await user.click(within(bar).getByRole("button", { name: "Change owner…" }));
+  const form = within(bar).getByRole("form", { name: "Change owner" });
+  expect(within(form).getByText(/Change the owner of 2 trips/)).toBeInTheDocument();
+  await user.selectOptions(within(form).getByLabelText("New owner"), "Synthetic Alice (Member)");
+  await user.click(within(form).getByRole("button", { name: "Change owner" }));
+  expect(await within(bar).findByText(/1 trip already did/)).toBeInTheDocument();
+  expect(lastBody(fetchMock, "POST", "/api/v1/transfers/reassign")).toEqual({
+    trips: [10, 11],
+    to_user: 2,
+  });
+});
+
+test("a Member's bulk bar has no Change owner", async () => {
+  const user = userEvent.setup();
+  renderAt("/trips", [
+    MAP,
+    { path: "/api/v1/trips", body: { count: 1, items: [makeTrip({ id: 10 })] } },
+  ]);
+  await screen.findAllByRole("link");
+  await user.keyboard("jx");
+  const bar = screen.getByRole("region", { name: "Selected trips" });
+  expect(within(bar).queryByRole("button", { name: "Change owner…" })).toBeNull();
+});

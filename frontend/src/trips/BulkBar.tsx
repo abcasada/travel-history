@@ -12,7 +12,9 @@ import {
 } from "../api/generated";
 import { useMe } from "../auth/AuthGate";
 import { useUnsavedInput } from "../auth/unsaved";
+import { personLabel } from "../people/label";
 import { OfferForm } from "../transfers/OfferForm";
+import { ReassignForm } from "../transfers/ReassignForm";
 import { MutationError } from "../ui/QueryState";
 import {
   type BulkPanel,
@@ -35,6 +37,8 @@ const PANELS: { id: BulkPanel; label: string; key: string }[] = [
   { id: "people", label: "People", key: "p" },
   { id: "visibility", label: "Visibility", key: "" },
   { id: "offer", label: "Offer…", key: "" },
+  // The Admin only (item 47, D-500); others offer.
+  { id: "owner", label: "Change owner…", key: "" },
 ];
 
 const select = "rounded border px-1 py-0.5 text-sm";
@@ -95,6 +99,8 @@ export function BulkBar({
   const blocked = panel ? blockedTrips(panel, tripIds, listed) : [];
   const refused = refusals(change.mutation.error);
   const titles = new Map(listed.map((t) => [t.id, t.title]));
+  const me = useMe();
+  const panels = PANELS.filter((p) => p.id !== "owner" || me.role === "admin");
   return (
     <section
       aria-label="Selected trips"
@@ -104,7 +110,7 @@ export function BulkBar({
         <span className="font-medium" aria-live="polite">
           {tripIds.length.toLocaleString()} selected
         </span>
-        {PANELS.map((p) => (
+        {panels.map((p) => (
           <button
             key={p.id}
             type="button"
@@ -153,6 +159,12 @@ export function BulkBar({
           {panel === "visibility" && <VisibilityPanel change={change} disabled={tooMany} />}
           {panel === "offer" && !tooMany && (
             <OfferPanel tripIds={tripIds} titles={titles} onClose={() => setPanel(null)} />
+          )}
+          {panel === "owner" && !tooMany && me.role === "admin" && (
+            <ReassignForm
+              trips={tripIds.map((id) => ({ id, label: titles.get(id) ?? `Trip ${id}` }))}
+              onClose={() => setPanel(null)}
+            />
           )}
         </>
       )}
@@ -336,7 +348,7 @@ function PeoplePanel({ change, disabled }: PanelProps) {
           <option value="">Choose…</option>
           {(persons.data ?? []).map((p) => (
             <option key={p.id} value={p.id}>
-              {p.display_name}
+              {personLabel(p)}
             </option>
           ))}
         </select>

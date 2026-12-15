@@ -312,6 +312,40 @@ test("whoever may edit the trip changes who went on the trip page (D-150)", asyn
   expect(screen.queryByLabelText("Person to add")).toBeNull();
 });
 
+test("who went shows nicknames and the picker finds people by either name (item 47)", async () => {
+  const user = userEvent.setup();
+  const kid = makeParticipant(8, "Synthetic Kid");
+  const owned = makeDetail({
+    participants: [{ ...kid, person: { ...kid.person, nickname: "Bub" } }],
+  });
+  const { fetchMock } = renderAt("/trips/10", [
+    MAP,
+    { path: "/api/v1/trips/10", body: owned },
+    { path: "/api/v1/trips/10/tags", body: [] },
+    { path: "/api/v1/trips/10/notes", body: [] },
+    {
+      path: "/api/v1/persons",
+      body: [
+        { id: 9, display_name: "Synthetic Aunt", nickname: "", is_me: false },
+        { id: 11, display_name: "Synthetic Gran", nickname: "Mamaw", is_me: false },
+      ],
+    },
+    { method: "POST", path: "/api/v1/trips/10/participants", body: {} },
+  ]);
+  const people = await screen.findByRole("region", { name: "Who went" });
+  expect(people).toHaveTextContent("Bub (Synthetic Kid)");
+  await user.click(within(people).getByRole("button", { name: "Edit who went" }));
+  await user.type(await screen.findByLabelText("Find a person"), "mamaw");
+  expect(screen.getByRole("option", { name: "Mamaw (Synthetic Gran)" })).toBeInTheDocument();
+  expect(screen.queryByRole("option", { name: "Synthetic Aunt" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Add" }));
+  await waitFor(() =>
+    expect(lastBody(fetchMock, "POST", "/api/v1/trips/10/participants")).toEqual({
+      person_id: 11,
+    }),
+  );
+});
+
 test("a participant who can't edit the trip gets no Edit for who went", async () => {
   page();
   const people = await screen.findByRole("region", { name: "Who went" });

@@ -2,18 +2,20 @@
 import { ApiError } from "../api/client";
 import type { BulkRefusalOut, PurposeOut, TripAccessOut, TripOut } from "../api/generated";
 
-export type BulkPanel = "tag" | "purpose" | "people" | "visibility" | "offer";
+export type BulkPanel = "tag" | "purpose" | "people" | "visibility" | "offer" | "owner";
 
 /** Which flag of a trip's permissions block (`policy.trip_access`, D-300) each bulk change needs:
  * the server asks the same rule per trip as for the single edit (D-89). Tags are the caller's
  * own contribution; purpose, people and visibility are the trip's core. */
-export const PANEL_NEEDS: Record<BulkPanel, "contribute" | "edit" | "transfer"> = {
+export const PANEL_NEEDS: Record<BulkPanel, "contribute" | "edit" | "transfer" | "reassign"> = {
   tag: "contribute",
   purpose: "edit",
   people: "edit",
   visibility: "edit",
   // Offering them to someone else (item 35, D-360): only the owner's confirmed trips.
   offer: "transfer",
+  // The Admin's direct owner change (item 47, D-500): confirmed trips the Admin can see.
+  owner: "reassign",
 };
 
 /** A trip as the bar knows it: its permissions block when the page has it (the trip list does;
@@ -34,6 +36,8 @@ export function blockedReason(panel: BulkPanel, count: number): string {
   const these = count === 1 ? "1 selected trip" : `${count.toLocaleString()} selected trips`;
   const need = PANEL_NEEDS[panel];
   if (need === "transfer") return `${these} can't be offered: you offer only trips you own.`;
+  if (need === "reassign")
+    return `${these} can't change owner here: only confirmed trips (not candidates) can.`;
   return need === "contribute"
     ? `${these} can't take your tags: you add tags only to trips you own or were on.`
     : `${these} can't take this change: only a trip's owner changes its purpose, people and visibility.`;

@@ -13,6 +13,7 @@ import { useUnsavedInput } from "../auth/unsaved";
 import { invalidateTrip } from "../trips/cache";
 import { Button, inputClass } from "../ui/form";
 import { MutationError, QueryState } from "../ui/QueryState";
+import { personLabel } from "./label";
 
 export const PERSON_VISIBILITY_LABELS: Record<PersonVisibility, string> = {
   family: "Family (everyone can add them to trips)",
@@ -24,15 +25,18 @@ export function validatePerson(name: string): Record<string, string> {
 }
 
 /** `/people`: the people you may change (yourself, people you added such as children; the
- * Admin may rename anyone). Others are listed read-only so names are easy to check. */
+ * Admin may rename anyone). Others are listed read-only so names are easy to check. A nickname
+ * ("Mamaw") shows before the full name everywhere in the app and finds the person in pickers
+ * and spreadsheets; it never appears on public pages. */
 export function PeoplePage() {
   const persons = useListPersons();
   return (
     <div className="p-4">
       <h2 className="mb-1 text-lg font-semibold">People</h2>
       <p className="mb-3 text-sm text-slate-600">
-        Travellers on trips, with or without an account. Rename the people you manage or choose who
-        can see them.
+        Travellers on trips, with or without an account. Rename the people you manage, give them a
+        nickname (what the family calls them, never shown on public pages) or choose who can see
+        them.
       </p>
       <QueryState query={persons} what="people">
         {(rows) => {
@@ -55,7 +59,7 @@ export function PeoplePage() {
                   <ul className="flex flex-wrap gap-2 text-sm">
                     {others.map((p) => (
                       <li key={p.id} className="rounded-full bg-slate-100 px-2 py-0.5">
-                        {p.display_name}
+                        {personLabel(p)}
                       </li>
                     ))}
                   </ul>
@@ -72,8 +76,11 @@ export function PeoplePage() {
 function PersonRow({ person }: { person: PersonOut }) {
   const client = useQueryClient();
   const update = useUpdatePerson();
-  const [name, setName] = useState<string | null>(null);
-  useUnsavedInput(name !== null && name !== person.display_name);
+  const [draft, setDraft] = useState<{ name: string; nickname: string } | null>(null);
+  const nickname = person.nickname ?? "";
+  useUnsavedInput(
+    draft !== null && (draft.name !== person.display_name || draft.nickname !== nickname),
+  );
   const [shown, setShown] = useState<Record<string, string>>({});
   const errors = { ...fieldErrors(update.error), ...shown };
   // Names show on trips and in the participant pickers; "me" carries the person link.
@@ -86,16 +93,24 @@ function PersonRow({ person }: { person: PersonOut }) {
 
   const rename = (event: FormEvent) => {
     event.preventDefault();
-    if (name === null) return;
-    const problems = validatePerson(name);
+    if (draft === null) return;
+    const problems = validatePerson(draft.name);
     setShown(problems);
     if (Object.keys(problems).length) return;
+    // Only what changed, so a rename never touches a nickname someone else just set.
+    const data: { display_name?: string; nickname?: string } = {};
+    if (draft.name.trim() !== person.display_name) data.display_name = draft.name.trim();
+    if (draft.nickname.trim() !== nickname) data.nickname = draft.nickname.trim();
+    if (!Object.keys(data).length) {
+      setDraft(null);
+      return;
+    }
     update.mutate(
-      { personId: person.id, data: { display_name: name.trim() } },
+      { personId: person.id, data },
       {
         onSuccess: async () => {
           await refresh();
-          setName(null);
+          setDraft(null);
         },
       },
     );
@@ -103,9 +118,9 @@ function PersonRow({ person }: { person: PersonOut }) {
 
   return (
     <li className="flex flex-wrap items-center gap-2 text-sm">
-      {name === null ? (
+      {draft === null ? (
         <span className="min-w-32 font-medium">
-          {person.display_name}
+          {personLabel(person)}
           {person.is_me && <span className="text-slate-500"> (me)</span>}
           {!person.manages && <span className="text-slate-500"> (has an account)</span>}
         </span>
@@ -121,15 +136,26 @@ function PersonRow({ person }: { person: PersonOut }) {
               aria-label="Name"
               className={`${inputClass} max-w-48`}
               maxLength={150}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
+              value={draft.name}
+              onChange={(e) => setDraft({ ...draft, name: e.target.value })}
             />
             {errors.display_name && <p className="text-xs text-red-700">{errors.display_name}</p>}
+          </div>
+          <div>
+            <input
+              aria-label="Nickname"
+              placeholder="Nickname (optional)"
+              className={`${inputClass} max-w-40`}
+              maxLength={80}
+              value={draft.nickname}
+              onChange={(e) => setDraft({ ...draft, nickname: e.target.value })}
+            />
+            {errors.nickname && <p className="text-xs text-red-700">{errors.nickname}</p>}
           </div>
           <Button type="submit" variant="primary" disabled={update.isPending}>
             Save
           </Button>
-          <Button onClick={() => setName(null)}>Cancel</Button>
+          <Button onClick={() => setDraft(null)}>Cancel</Button>
         </form>
       )}
       <select
@@ -150,11 +176,11 @@ function PersonRow({ person }: { person: PersonOut }) {
           </option>
         ))}
       </select>
-      {name === null && (
+      {draft === null && (
         <Button
           variant="link"
           aria-label={`Rename ${person.display_name}`}
-          onClick={() => setName(person.display_name)}
+          onClick={() => setDraft({ name: person.display_name, nickname })}
         >
           Rename
         </Button>

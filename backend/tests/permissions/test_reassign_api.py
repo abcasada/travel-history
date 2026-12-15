@@ -123,9 +123,9 @@ def test_all_or_nothing(client, scenario):
     ids = [f.trips["family"].pk, f.trips["public"].pk, f.trips["private"].pk]
     assert _reassign(client, ids, f.carol.pk).status_code == 404
     assert {_owner_of(i) for i in ids} == {f.alice.pk}
-    response = _reassign(client, ids[:2] + [f.admin_private_trip.pk], f.carol.pk)
+    response = _reassign(client, [*ids[:2], f.admin_private_trip.pk], f.carol.pk)
     assert response.status_code == 200, response.content[:300]
-    assert sorted(response.json()["trips"]) == sorted(ids[:2] + [f.admin_private_trip.pk])
+    assert sorted(response.json()["trips"]) == sorted([*ids[:2], f.admin_private_trip.pk])
     assert response.json()["to_user"] == {"id": f.carol.pk, "display_name": "Carol"}
 
 

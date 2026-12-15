@@ -12,6 +12,7 @@ import {
 } from "../api/generated";
 import { useMe } from "../auth/AuthGate";
 import { useUnsavedInput } from "../auth/unsaved";
+import { matchesPerson, personLabel } from "../people/label";
 import { Button, inputClass, Section } from "../ui/form";
 import { MutationError } from "../ui/QueryState";
 import { useInvalidateTrip } from "./cache";
@@ -39,10 +40,13 @@ export function ParticipantsEditor({
   const createMine = useCreateMyPerson();
   const [chosen, setChosen] = useState("");
   const [newName, setNewName] = useState("");
+  const [find, setFind] = useState("");
   useUnsavedInput(chosen !== "" || newName.trim() !== "");
 
   const onTrip = new Set(trip.participants.filter((p) => p.on_trip).map((p) => p.person.id));
   const candidates = (persons.data ?? []).filter((p) => !onTrip.has(p.id));
+  // Full name or nickname (item 47); the chosen person stays listed while the filter changes.
+  const shown = candidates.filter((p) => matchesPerson(p, find) || String(p.id) === chosen);
   const meOnTrip = me.person_id !== null && onTrip.has(me.person_id);
   const busy = add.isPending || createPerson.isPending || createMine.isPending;
 
@@ -50,6 +54,7 @@ export function ParticipantsEditor({
     add.mutateAsync({ tripId: trip.id, data: { person_id: personId } }).then(async () => {
       await invalidate(trip.id);
       setChosen("");
+      setFind("");
     });
 
   const addMe = async () => {
@@ -83,7 +88,7 @@ export function ParticipantsEditor({
             key={p.person.id}
             className="flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5"
           >
-            {p.person.display_name}
+            {personLabel(p.person)}
             {!p.on_trip && <span className="text-slate-500">(some legs)</span>}
             {p.on_trip && (
               <button
@@ -111,6 +116,21 @@ export function ParticipantsEditor({
             Add me
           </Button>
         )}
+        {candidates.length > 0 && (
+          <input
+            aria-label="Find a person"
+            placeholder="Find (name or nickname)"
+            className={`${inputClass} max-w-40`}
+            value={find}
+            onChange={(e) => {
+              const query = e.target.value;
+              setFind(query);
+              const found = candidates.filter((p) => matchesPerson(p, query));
+              const only = found.length === 1 ? found[0] : undefined;
+              if (query.trim() && only) setChosen(String(only.id));
+            }}
+          />
+        )}
         <select
           aria-label="Person to add"
           className={`${inputClass} max-w-48`}
@@ -118,9 +138,9 @@ export function ParticipantsEditor({
           onChange={(e) => setChosen(e.target.value)}
         >
           <option value="">Choose a person…</option>
-          {candidates.map((p) => (
+          {shown.map((p) => (
             <option key={p.id} value={p.id}>
-              {p.display_name}
+              {personLabel(p)}
               {p.is_me ? " (me)" : ""}
             </option>
           ))}

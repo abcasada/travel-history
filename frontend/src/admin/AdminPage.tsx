@@ -24,6 +24,7 @@ import {
 } from "../api/generated";
 import { useMe } from "../auth/AuthGate";
 import { useUnsavedInput } from "../auth/unsaved";
+import { personLabel } from "../people/label";
 import { Button, inputClass, Section } from "../ui/form";
 import { MutationError, QueryState } from "../ui/QueryState";
 import { ReauthNotice } from "./ReauthNotice";
@@ -478,7 +479,7 @@ function AccountRow({ account }: { account: AdminAccountOut }) {
             <option value="">Choose the person…</option>
             {candidates.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.display_name}
+                {personLabel(p)}
               </option>
             ))}
           </select>

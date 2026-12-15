@@ -13,6 +13,7 @@ import {
 } from "../api/generated";
 import { useMe } from "../auth/AuthGate";
 import { formatDateRange } from "../lib/time";
+import { personLabel } from "../people/label";
 import { Button, inputClass, Section } from "../ui/form";
 import { MutationError } from "../ui/QueryState";
 import { useInvalidateTrip } from "./cache";
@@ -415,7 +416,7 @@ function Consents({ trip }: { trip: TripDetailOut }) {
       <ul aria-label="Public consent" className="space-y-0.5">
         {people.map((p) => (
           <li key={p.person.id}>
-            {p.person.display_name}:{" "}
+            {personLabel(p.person)}:{" "}
             {p.public_consent ? (
               <span className="text-green-800">agreed</span>
             ) : p.on_trip ? (

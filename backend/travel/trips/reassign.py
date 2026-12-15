@@ -122,9 +122,7 @@ class Selection:
     after: dt.date | None = None
 
     def is_empty(self) -> bool:
-        return not (
-            self.trips or self.owner or self.participant or self.before or self.after
-        )
+        return not (self.trips or self.owner or self.participant or self.before or self.after)
 
 
 def account(ref: str) -> User:

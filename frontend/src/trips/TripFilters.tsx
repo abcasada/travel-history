@@ -8,6 +8,7 @@ import {
   useListTags,
   type Visibility,
 } from "../api/generated";
+import { personLabel } from "../people/label";
 import { useShellMode } from "../shells/useShellMode";
 import { inputClass } from "../ui/form";
 import {
@@ -130,7 +131,7 @@ function FilterControls({
             <option value="">Anyone</option>
             {(persons.data ?? []).map((p) => (
               <option key={p.id} value={p.id}>
-                {p.display_name}
+                {personLabel(p)}
               </option>
             ))}
           </select>

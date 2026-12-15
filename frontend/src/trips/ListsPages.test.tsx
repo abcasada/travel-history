@@ -191,6 +191,24 @@ test("people: rename and change who sees the people you manage", async () => {
   );
 });
 
+test("people: a nickname is set beside the name and shown before it (item 47)", async () => {
+  const user = userEvent.setup();
+  const kid = { ...PEOPLE[1], nickname: "" };
+  const { fetchMock } = renderAt("/people", [
+    MAP,
+    { path: "/api/v1/persons", body: [PEOPLE[0], kid, { ...PEOPLE[2], nickname: "Cuz" }] },
+    { method: "PATCH", path: "/api/v1/persons/8", body: { ...kid, nickname: "Bub" } },
+  ]);
+  expect(await screen.findByText("Cuz (Synthetic Cousin)")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Rename Synthetic Kid" }));
+  const form = screen.getByRole("form", { name: "Rename Synthetic Kid" });
+  await user.type(within(form).getByLabelText("Nickname"), "Bub");
+  await user.click(within(form).getByRole("button", { name: "Save" }));
+  await waitFor(() =>
+    expect(lastBody(fetchMock, "PATCH", "/api/v1/persons/8")).toEqual({ nickname: "Bub" }),
+  );
+});
+
 test("people: the server's refusal is shown", async () => {
   const user = userEvent.setup();
   renderAt("/people", [

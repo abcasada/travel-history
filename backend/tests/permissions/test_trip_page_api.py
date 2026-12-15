@@ -16,8 +16,8 @@ from config.api import api
 from tests.helpers import as_owner
 from tests.permissions.test_trips_api import (
     ACTORS,
-    NEW_TRIP,
     API,
+    NEW_TRIP,
     as_actor,
     assert_no_identity,
     call,

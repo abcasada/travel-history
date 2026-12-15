@@ -16,6 +16,7 @@ import {
   type ValidationOut,
 } from "../api/generated";
 import { useMe } from "../auth/AuthGate";
+import { personLabel } from "../people/label";
 import { Button, inputClass } from "../ui/form";
 import { MutationError, QueryState } from "../ui/QueryState";
 import { useInvalidateHomes } from "./cache";
@@ -80,7 +81,7 @@ export function HomesPage() {
           >
             {mine.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.display_name}
+                {personLabel(p)}
                 {p.is_me ? " (me)" : ""}
               </option>
             ))}

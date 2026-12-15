@@ -8,6 +8,7 @@ import {
 } from "../api/generated";
 import { useMe } from "../auth/AuthGate";
 import { useUnsavedInput } from "../auth/unsaved";
+import { personLabel } from "../people/label";
 import { Button, inputClass } from "../ui/form";
 import { MutationError } from "../ui/QueryState";
 import { useInvalidateTrip } from "./cache";
@@ -46,7 +47,7 @@ export function LegPeople({ trip, leg }: { trip: TripDetailOut; leg: LegOut }) {
               disabled={set.isPending}
               onChange={(e) => change(p.person.id, e.target.checked)}
             />
-            {p.person.display_name}
+            {personLabel(p.person)}
           </label>
         ))}
       </div>
@@ -61,7 +62,7 @@ export function LegPeople({ trip, leg }: { trip: TripDetailOut; leg: LegOut }) {
             <option value="">Someone else…</option>
             {others.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.display_name}
+                {personLabel(p)}
               </option>
             ))}
           </select>

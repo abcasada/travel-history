@@ -9,6 +9,7 @@ import {
 } from "../api/generated";
 import { useMe } from "../auth/AuthGate";
 import { formatDate } from "../lib/time";
+import { personLabel } from "../people/label";
 import { paths } from "../trips/paths";
 import { QueryState } from "../ui/QueryState";
 import { DistanceStats } from "./DistanceStats";
@@ -123,7 +124,7 @@ function Filters({
             .filter((p) => !p.is_me)
             .map((p) => (
               <option key={p.id} value={p.id}>
-                {p.display_name}
+                {personLabel(p)}
               </option>
             ))}
         </select>
@@ -190,7 +191,7 @@ function Territories({
         </p>
       )}
       <h3 className="mb-2 font-medium">
-        {data.person.display_name}
+        {personLabel(data.person)}
         {data.year !== null ? `, ${data.year}` : ""}
       </h3>
       <div className="mb-4 grid grid-cols-3 gap-2" role="tablist" aria-label="Level">

@@ -21,6 +21,7 @@ import {
 } from "../api/generated";
 import { useMe } from "../auth/AuthGate";
 import { changed, useUnsavedInput } from "../auth/unsaved";
+import { personLabel } from "../people/label";
 import { Button, Field, inputClass } from "../ui/form";
 import { MutationError, QueryState } from "../ui/QueryState";
 import { useInvalidateVehicles } from "./cache";
@@ -269,7 +270,7 @@ function OwnerFields({
             <option value="">Choose…</option>
             {(persons.data ?? []).map((p) => (
               <option key={p.id} value={`person:${p.id}`}>
-                {p.display_name}
+                {personLabel(p)}
                 {p.is_me ? " (me)" : ""}
               </option>
             ))}

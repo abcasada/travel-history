@@ -449,9 +449,7 @@ def can_reassign_trip(user, trip: Trip, *, on_trip: bool | None = None) -> bool:
     Admin, on a confirmed trip they can see, as for core edits (vis). Everyone else hands trips
     on by offer (`can_offer_trip`). `app.can_reassign_trip` and `app.reassign_trips` agree."""
     return (
-        is_admin(user)
-        and trip.status == "confirmed"
-        and can_view_trip(user, trip, on_trip=on_trip)
+        is_admin(user) and trip.status == "confirmed" and can_view_trip(user, trip, on_trip=on_trip)
     )
 
 

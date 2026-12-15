@@ -13,6 +13,7 @@ import {
 import { useMe } from "../auth/AuthGate";
 import { changed, useUnsavedInput } from "../auth/unsaved";
 import type { LngLat } from "../map/store";
+import { personLabel } from "../people/label";
 import { CitySearch, cityLabel, formatPoint } from "../trips/inputs";
 import { Button, Field, inputClass } from "../ui/form";
 import { MutationError, QueryState } from "../ui/QueryState";
@@ -314,7 +315,7 @@ function HomeForm({
             >
               {mine.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.display_name}
+                  {personLabel(p)}
                   {p.is_me ? " (me)" : ""}
                 </option>
               ))}

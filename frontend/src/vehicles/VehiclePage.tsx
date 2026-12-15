@@ -19,6 +19,7 @@ import {
 import { useMe } from "../auth/AuthGate";
 import { changed, useUnsavedInput } from "../auth/unsaved";
 import { formatDate } from "../lib/time";
+import { personLabel } from "../people/label";
 import { OfferForm } from "../transfers/OfferForm";
 import { Button, inputClass, Section } from "../ui/form";
 import { MutationError, QueryState } from "../ui/QueryState";
@@ -157,7 +158,7 @@ function VehicleDetail({ vehicle }: { vehicle: VehicleDetailOut }) {
             {vehicle.ownership.map((p) => (
               <li key={`${p.valid_from}-${p.valid_to}`}>
                 <span className="font-medium">
-                  {p.owner_person?.display_name ?? p.outside_owner_name}
+                  {p.owner_person ? personLabel(p.owner_person) : p.outside_owner_name}
                 </span>
                 {p.outside_owner_kind && (
                   <span className="text-slate-500">
@@ -234,7 +235,7 @@ function OwnershipEditor({ vehicle, onDone }: { vehicle: VehicleDetailOut; onDon
                   <option value="">Choose…</option>
                   {(persons.data ?? []).map((p) => (
                     <option key={p.id} value={`person:${p.id}`}>
-                      {p.display_name}
+                      {personLabel(p)}
                     </option>
                   ))}
                   <option value="outside">Someone outside the family</option>

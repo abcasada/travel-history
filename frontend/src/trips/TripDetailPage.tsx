@@ -12,9 +12,11 @@ import {
 } from "../api/generated";
 import { useMe } from "../auth/AuthGate";
 import { formatDateRange, formatInZone } from "../lib/time";
+import { personLabel } from "../people/label";
 import { useShortcuts } from "../platform/shortcuts";
 import { tripFlagsUrl } from "../review/paths";
 import { OfferForm } from "../transfers/OfferForm";
+import { ReassignForm } from "../transfers/ReassignForm";
 import { Button, Section } from "../ui/form";
 import { MutationError, QueryState } from "../ui/QueryState";
 import { vehiclePaths } from "../vehicles/paths";
@@ -93,6 +95,7 @@ function TripDetail({ trip }: { trip: TripDetailOut }) {
   const remove = useDeleteTrip();
   const me = useMe();
   const [offering, setOffering] = useState(false);
+  const [reassigning, setReassigning] = useState(false);
   useShortcuts({ e: () => trip.access.edit && navigate(paths.edit(trip.id)) });
 
   const onDelete = () => {
@@ -135,6 +138,9 @@ function TripDetail({ trip }: { trip: TripDetailOut }) {
               </Link>
             )}
             {trip.access.transfer && <Button onClick={() => setOffering(!offering)}>Offer…</Button>}
+            {trip.access.reassign && (
+              <Button onClick={() => setReassigning(!reassigning)}>Change owner…</Button>
+            )}
             {trip.access.delete && (
               <Button variant="danger" onClick={onDelete} disabled={remove.isPending}>
                 Delete
@@ -148,6 +154,14 @@ function TripDetail({ trip }: { trip: TripDetailOut }) {
               trips={[{ id: trip.id, label: trip.title }]}
               frozen={me.role === "viewer"}
               onClose={() => setOffering(false)}
+            />
+          </div>
+        )}
+        {reassigning && (
+          <div className="mt-2">
+            <ReassignForm
+              trips={[{ id: trip.id, label: trip.title }]}
+              onClose={() => setReassigning(false)}
             />
           </div>
         )}
@@ -242,7 +256,7 @@ function WhoWent({ trip }: { trip: TripDetailOut }) {
         <ul className="flex flex-wrap gap-2 text-sm">
           {trip.participants.map((p) => (
             <li key={p.person.id} className="rounded-full bg-slate-100 px-2 py-0.5">
-              {p.person.display_name}
+              {personLabel(p.person)}
               {!p.on_trip && <span className="text-slate-500"> (some legs)</span>}
               {p.can_set_consent && <ConsentToggle trip={trip} participant={p} />}
             </li>
@@ -337,7 +351,7 @@ function LegRow({ leg, trip, onEdit }: { leg: LegOut; trip: TripDetailOut; onEdi
   const name = `${label(MODE_LABELS, leg.mode)} ${from} to ${to}`;
   const people = trip.participants
     .filter((p) => leg.participant_ids.includes(p.person.id))
-    .map((p) => p.person.display_name);
+    .map((p) => personLabel(p.person));
   // Core legs are changed on the edit page; contributed legs right here, by their author.
   const own = leg.is_contribution;
   // Who added it, when it wasn't the trip's owner (a participant's own leg, or the Admin's).
