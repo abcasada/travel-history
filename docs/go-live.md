@@ -188,9 +188,14 @@ The app is now public, behind the login wall: anonymous visitors see the landing
 
 Do this once per person, after go-live:
 
-1. **Authentik:** create the user (name, email; or send an invitation, §7.2 item 4) and add
-   them to the group **`travel-users`**. Nothing else: not `travel-admins`, no other app's group
-   unless you mean it.
+1. **Authentik:** create the user (name, email if known, no password) and add them to the
+   group **`travel-users`**. Nothing else: not `travel-admins`, no other app's group unless you
+   mean it. To invite them: **Directory → Users → the person → Create recovery link**, and send
+   the link privately (it works once). They set a password; the link does not sign them in, so
+   their first sign-in below still goes through the second factor. (The brand's recovery flow
+   `admin-recovery` only starts from an admin-made link; there is no "Forgot password?" and no
+   email. Don't use `ak create_recovery_key` for invitations: it signs the person straight in
+   without a second factor.)
 2. **First sign-in:** they open `https://travel.adamcasada.com` and choose **Sign in**. Authentik
    makes them set up a second factor (a passkey, or an authenticator app) before letting them
    in. The app creates their account as a **Member** (never Admin; only
