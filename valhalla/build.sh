@@ -29,15 +29,36 @@ trap 'kill $sampler 2>/dev/null || true' EXIT
 started=$SECONDS
 if [ "${VALHALLA_SKIP_DOWNLOAD:-0}" != "1" ]; then
   step "download $url"
-  part="$pbf.part"; rm -f "$part"
-  since=(); [ -f "$pbf" ] && since=(-z "$pbf")
-  curl -fL --retry 3 --remote-time "${since[@]}" -o "$part" "$url"
+  part="$pbf.part"
+  if [ -s "$part" ]; then
+    # An interrupted download (a 20 GB extract can take an hour): carry on where it stopped.
+    # If Geofabrik published a newer file meanwhile, the md5 check below rejects the mix.
+    # A part that is already complete (stopped during the md5 check) would get HTTP 416.
+    remote_size=$(curl -fsIL "$url" | tr -d '\r' | awk 'tolower($1)=="content-length:"{n=$2} END{print n+0}')
+    if [ "$remote_size" -gt 0 ] && [ "$(stat -c %s "$part")" -ge "$remote_size" ]; then
+      echo "the partial download is complete"; since=(--skip)
+    else
+      echo "resuming $(du -h "$part" | cut -f1) already downloaded"; since=(-C -)
+    fi
+  else
+    since=(); [ -f "$pbf" ] && since=(-z "$pbf")
+  fi
+  # Retries resume too (-C - re-reads the partial file's size on every attempt).
+  ok=0
+  [ "${since[*]:-}" = "--skip" ] && ok=1
+  [ "$ok" = 1 ] || for attempt in 1 2 3 4 5 6 7 8 9 10; do
+    if curl -fL --retry 3 --retry-delay 10 --remote-time "${since[@]}" -o "$part" "$url"; then ok=1; break; fi
+    echo "download attempt $attempt failed; resuming in 30 s"; sleep 30
+    [ -s "$part" ] && since=(-C -)
+  done
+  [ "$ok" = 1 ] || { echo "ERROR: download failed; run the build again to resume" >&2; exit 1; }
   if [ -s "$part" ]; then
     # Geofabrik publishes <file>.md5 next to every extract.
     expected=$(curl -fsL "$url.md5" | awk '{print $1}')
     actual=$(md5sum "$part" | awk '{print $1}')
     if [ -n "$expected" ] && [ "$expected" != "$actual" ]; then
-      echo "ERROR: md5 mismatch for $url (expected $expected, got $actual)" >&2; rm -f "$part"; exit 1
+      echo "ERROR: md5 mismatch for $url (expected $expected, got $actual); run the build again" >&2
+      rm -f "$part"; exit 1
     fi
     mv -f "$part" "$pbf"
   else
@@ -46,6 +67,12 @@ if [ "${VALHALLA_SKIP_DOWNLOAD:-0}" != "1" ]; then
 fi
 [ -s "$pbf" ] || { echo "ERROR: no extract at $pbf" >&2; exit 1; }
 download_s=$((SECONDS - started))
+
+# A build killed outright (out of memory, a reboot) can't run its own cleanup trap: drop any
+# build directory without BUILD_INFO.json before starting (only one build runs at a time).
+for d in "$data"/builds/*/; do
+  if [ -d "$d" ] && [ ! -f "$d/BUILD_INFO.json" ]; then echo "removing incomplete build $d"; rm -rf "$d"; fi
+done
 
 id=$(date -u +%Y%m%dT%H%M%SZ)
 b="$data/builds/$id"
@@ -115,4 +142,4 @@ mv -Tf "$data/current.new" "$data/current"
 ls -1d "$data"/builds/*/ | sort | head -n -2 | xargs -r rm -rf
 
 cat "$b/BUILD_INFO.json"
-echo "total ${SECONDS}s. Restart the service to load it: ./dev valhalla up"
+echo "total ${SECONDS}s. Restart the service to load it: ./dev valhalla up (the desktop service reloads by itself)"

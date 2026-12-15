@@ -102,6 +102,8 @@ case "$cmd" in
     # reaches it as http://valhalla:8002 over the shared `valhalla` network.
     vc() { docker compose -f valhalla/compose.yaml "$@"; }
     sub="${1:-help}"; shift || true
+    # North America on a Docker Desktop machine (docs/valhalla-desktop.md): needs no .env.
+    [ "$sub" = desktop ] && exec valhalla/desktop.sh "$@"
     # The service is shared by every stack: only the main checkout builds, starts or stops it.
     case "$sub" in build|up|down) refuse_in_worktree "./dev valhalla $sub" ;; esac
     case "$sub" in
@@ -283,6 +285,7 @@ case "$cmd" in
 ./dev valhalla build      download the extract (default Kansas) and build routing tiles (docs/valhalla.md)
 ./dev valhalla up|down|status|logs   run / stop / inspect the Valhalla service (valhalla:8002, no ports)
 ./dev valhalla smoke      route + map-match through http://valhalla:8002 from the app's network
+./dev valhalla desktop go|progress|smoke|up|down   North America on Adam's desktop (docs/valhalla-desktop.md)
 HELP
     ;;
 esac
