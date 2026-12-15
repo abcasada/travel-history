@@ -68,12 +68,13 @@ row  A           B                         C       D      E                 …
 |---|---|---|---|
 | Title | text ≤ 200 | the tab name | `trip.title` |
 | Key | text ≤ 100 | the tab name | `trip_sheet_link.key` (§28.9): trimmed, case-folded, spaces collapsed; unique within the workbook and per owner |
-| Start, End | `YYYY-MM-DD` or a date cell; `YYYY-MM` or `YYYY` (precision month/year: first and last day) | earliest / latest local date of the stops and legs; a problem if nothing gives a date | `start_date`, `end_date`, `date_precision` |
+| Start, End | `YYYY-MM-DD` or a date cell; `YYYY-MM` or `YYYY` (precision month/year: first and last day); `~`, `c.`, `ca.`, `circa`, `about`, `around`, `approx.` in front or `?` after (`~1987`, `about 1987-06`, `1987?`) makes the trip's precision `approximate` (item 47) | earliest / latest local date of the stops and legs; a problem if nothing gives a date | `start_date`, `end_date`, `date_precision` |
 | Purpose | one of the caller's purposes (case-insensitive, archived included) | none | `trip.purpose`; unknown → problem listing the known names |
-| People | names separated by `;`; `me` = the caller's own person | nobody | `trip_participant`. Matched by `display_name` (case-insensitive) among the persons the caller can see; unknown or several matches → problem (Q-20); `me` without a linked person → problem ("Add me" first) |
+| People | names separated by `;`; `me` = the caller's own person | nobody | `trip_participant`. Matched by `display_name` or `nickname` (case-insensitive; item 47) among the persons the caller can see; unknown or several matches (two people of that name, or one's name another's nickname) → problem (Q-20), never a guess; `me` without a linked person → problem ("Add me" first) |
 | Tags | names separated by `;` | none | the caller's tags; unknown names are created (the preview lists them) |
 | Visibility | `private`, `participants`, `family` | the purpose's default (D-90) | `trip.visibility`; `public` is refused until phase 8 |
 | Notes | text | none | `trip.notes` |
+| Review (or Needs review) | text ≤ 500 (`no`, `n`, `false`, `0`, `-` count as blank) | nothing | an open review flag (`reason = other`, `details = {source: trip_sheet_marker, note}`) and `needs_review`, so the trip is listed on /review until marked reviewed; once per note (item 47) |
 
 Imported trips are `status = confirmed`, `source = sheet_import` (new choice), owned by the
 caller, with `edited_in_app_at` left empty.
@@ -85,7 +86,7 @@ caller, with `edited_in_app_at` left empty.
 | Stop | optional label ≤ 40, containing a letter | Lets legs say `springs` instead of a row number; unique per tab (case-insensitive). The letter rule keeps a label from reading as a row number. |
 | Place | see below | required on a non-blank stop row |
 | Name | text | the place's display name; default the gazetteer or airport name, or the coordinates |
-| Kind | `lodging`, `destination`, `visit`, `waypoint` | default `destination` |
+| Kind | `lodging`, `destination`, `visit`, `waypoint`; everyday words map to them (item 47): campground, campsite, camping, camp, RV park, hotel, motel, inn, cabin, lodge, B&B, hostel, stay, overnight → lodging; sight, attraction, relatives, family, friends → visit; stopover, stop, pass(ing) through → waypoint | default `destination`; the word itself isn't kept (write "KOA campground" as the Name) |
 | Arrive, Depart | local time (§28.6) | optional |
 | Time zone | IANA name | default from the place (§28.6) |
 | Notes | text ≤ 20,000 | `stop.notes` (item 14b): private, never in a public snapshot (§6.5) |
@@ -401,4 +402,26 @@ apply the sheet's version, all of it, part of it or none of it (D-280).
   `trips/review_api.py`; frontend `review/SheetApply.tsx` and `review/sheetApply.ts`. e2e: the
   changed e2e sheet also adds a stop. The run follows the trip page's link to the flag, unticks
   the stop, applies the notes and checks the trip.
+
+### 28.15 As built (item 47, the family trips check)
+
+Adam is about to import about a hundred family trips (1987–2018) from a private document, owned
+by him at first and then handed to his father's account with the Admin's direct owner change
+(D-500). What they need, checked against the importer:
+
+- **Travellers per trip and per leg** by name: the trip's People and each leg's People (only
+  when they differ from the trip's). Now also by **nickname** (`person.nickname`, D-500); a name
+  that fits two people is a problem, never a guess. Stops have no travellers of their own in the
+  data model (a stop belongs to the trip; who was there follows the legs).
+- **Date precision:** month and year existed; **approximate** dates are new (the markers in
+  §28.3). Only the trip's Start and End take them: stop and leg times stay exact, day, month or
+  year.
+- **Vehicles by name:** the vehicle's nickname in the app (unchanged).
+- **Stop kinds:** the four kinds plus everyday words (§28.4); a campground is lodging.
+- **Free-text notes:** trip, stop and leg Notes (unchanged; private).
+- **"Needs review" marker:** the trip block's Review field (§28.3) puts the trip on /review with
+  the words written there; the trip page's banner covers it. A tag (Tags: `needs review`) still
+  works too, as a filter on the trip list.
+- Bigger gaps, not built here (NEXT-47.md): travellers on a stop, a campground kind of its own,
+  approximate stop and leg times.
 
