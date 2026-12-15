@@ -57,11 +57,11 @@ def test_the_polygon_is_valid_and_small():
     coverage.valhalla_coverage()  # raises unless a valid (multi)polygon
 
 
-@pytest.mark.parametrize(
-    "place",
-    [WICHITA, DENVER, MIAMI, SEATTLE, KEY_WEST, MONTREAL, QUEBEC_CITY, VANCOUVER, ANCHORAGE]
-    + [FAIRBANKS, JUNEAU, MEXICO_CITY, CANCUN, TIJUANA, HONOLULU],
-)
+COVERED = [WICHITA, DENVER, MIAMI, SEATTLE, KEY_WEST, MONTREAL, QUEBEC_CITY, VANCOUVER]
+COVERED += [ANCHORAGE, FAIRBANKS, JUNEAU, MEXICO_CITY, CANCUN, TIJUANA, HONOLULU]
+
+
+@pytest.mark.parametrize("place", COVERED)
 def test_lower_48_canada_alaska_mexico_are_covered(place):
     assert coverage.in_valhalla_coverage([place])
 
