@@ -14,12 +14,16 @@ RATELIMIT_ALIAS = "ratelimit"
 @pytest.fixture(autouse=True)
 def _forget_provider_failures():
     """A test that makes the identity provider unreachable mustn't make the next ones refuse
-    bearer tokens (travel.accounts.oidc backs off for PROVIDER_RETRY_SECONDS)."""
+    bearer tokens (travel.accounts.oidc backs off for PROVIDER_RETRY_SECONDS), nor one that
+    makes Valhalla unreachable skip it in the next ones (VALHALLA_RETRY_SECONDS)."""
     from travel.accounts import oidc
+    from travel.routing import providers
 
     oidc.reset_provider_backoff()
+    providers.reset_valhalla_backoff()
     yield
     oidc.reset_provider_backoff()
+    providers.reset_valhalla_backoff()
 
 
 def _uses_rate_limiter(marker) -> bool:
